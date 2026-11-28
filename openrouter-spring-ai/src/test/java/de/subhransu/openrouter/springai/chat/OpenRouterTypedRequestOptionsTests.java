@@ -159,14 +159,20 @@ class OpenRouterTypedRequestOptionsTests {
 	void responsesRejectsTheChatCompletionsOnlyOptions() {
 		List<OpenRouterChatOptions.Builder> chatOnly = List.of(OpenRouterChatOptions.builder().logprobs(true),
 				OpenRouterChatOptions.builder().logitBias(Map.of("50256", -100)),
-				OpenRouterChatOptions.builder().verbosity("low"), OpenRouterChatOptions.builder().prediction("text"));
-		List<String> names = List.of("logprobs", "logitBias", "verbosity", "prediction");
+				OpenRouterChatOptions.builder().prediction("text"));
+		List<String> names = List.of("logprobs", "logitBias", "prediction");
 
 		for (int index = 0; index < chatOnly.size(); index++) {
 			OpenRouterChatOptions options = chatOnly.get(index).build();
 			assertThatIllegalArgumentException().isThrownBy(() -> responses(options))
 				.withMessage("RESPONSES does not support " + names.get(index) + "; unset it or use CHAT_COMPLETIONS");
 		}
+		// Responses takes verbosity inside text.
+		assertThat(responses(
+				OpenRouterChatOptions.builder().verbosity("low").outputSchema("{\"type\":\"object\"}").build())
+			.path("text")
+			.path("verbosity")
+			.asString()).isEqualTo("low");
 	}
 
 	@Tag("api.request")

@@ -10,10 +10,10 @@ import org.springframework.ai.audio.tts.TextToSpeechOptions;
 /**
  * Options for OpenRouter's text-to-speech endpoint ({@code POST /audio/speech}). The
  * portable {@code format} is sent as {@code response_format}. OpenRouter documents
- * {@code mp3} and {@code pcm} (16-bit little-endian), and the endpoint defaults to
- * {@code pcm}. The OpenRouter-specific fields are {@code instructions}, the
- * {@code provider} routing preferences, {@code user}, {@code session_id} and
- * {@code trace}.
+ * {@code mp3}, {@code pcm} (16-bit little-endian) and {@code wav} (Gemini TTS only), and
+ * the endpoint defaults to {@code pcm}. The OpenRouter-specific fields are
+ * {@code instructions}, the {@code provider} routing preferences, {@code user},
+ * {@code session_id} and {@code trace}.
  *
  * <p>
  * OpenRouter applies only the data policy provider preferences to speech, so of the typed
@@ -26,7 +26,7 @@ import org.springframework.ai.audio.tts.TextToSpeechOptions;
 public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 
 	/** The {@code response_format} values that OpenRouter documents. */
-	public static final List<String> FORMATS = List.of("mp3", "pcm");
+	public static final List<String> FORMATS = List.of("mp3", "pcm", "wav");
 
 	private @Nullable String model;
 
@@ -112,8 +112,8 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 
 	/**
 	 * Return the audio format, sent as {@code response_format}.
-	 * @return {@code mp3}, {@code pcm}, or {@code null} for the endpoint default
-	 * ({@code pcm})
+	 * @return {@code mp3}, {@code pcm}, {@code wav}, or {@code null} for the endpoint
+	 * default ({@code pcm})
 	 */
 	@Override
 	public @Nullable String getFormat() {
@@ -186,14 +186,14 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 
 		/**
 		 * Set the audio format, sent as {@code response_format}.
-		 * @param format {@code mp3} or {@code pcm}, or {@code null} for the endpoint
-		 * default ({@code pcm})
+		 * @param format {@code mp3}, {@code pcm} or {@code wav}, or {@code null} for the
+		 * endpoint default ({@code pcm})
 		 * @return this builder
 		 */
 		public Builder format(@Nullable String format) {
 			if (format != null && !FORMATS.contains(format)) {
 				throw new IllegalArgumentException("speech format " + OptionChecks.describe(format)
-						+ " is not supported; use " + String.join(" or ", FORMATS));
+						+ " is not supported; use " + String.join(", ", FORMATS));
 			}
 			this.options.format = format;
 			return this;

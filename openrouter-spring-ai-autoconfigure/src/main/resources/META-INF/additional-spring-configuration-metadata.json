@@ -355,6 +355,10 @@
         {
           "value": "pcm",
           "description": "Headerless 16-bit little-endian PCM. The endpoint default."
+        },
+        {
+          "value": "wav",
+          "description": "WAV audio. Only Gemini TTS supports it."
         }
       ]
     },

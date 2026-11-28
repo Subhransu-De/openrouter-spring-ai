@@ -9,11 +9,14 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.audio.transcription.AudioTranscription;
 import org.springframework.ai.audio.transcription.AudioTranscriptionResponse;
+import org.springframework.ai.audio.transcription.AudioTranscriptionResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
 
 /**
  * Maps the OpenRouter transcription response to Spring AI. The text becomes the output;
  * usage and the {@code verbose_json} details become
- * {@link OpenRouterTranscriptionMetadata}.
+ * {@link OpenRouterTranscriptionMetadata}, and the token counts are also the standard
+ * response usage.
  *
  * @author Subhransu De
  */
@@ -43,7 +46,16 @@ public final class OpenRouterAudioTranscriptionResponseMapper {
 								word.type(), word.confidence(), word.speaker(), word.speakerLabel(), word.channel())),
 				list(response.entities(), entity -> new OpenRouterTranscriptionMetadata.Entity(entity.text(),
 						entity.type(), entity.startChar(), entity.endChar())));
-		return new AudioTranscriptionResponse(new AudioTranscription(text).withTranscriptionMetadata(metadata));
+		// Spring AI's meter reads the standard usage, so token counts are reported there
+		// too.
+		AudioTranscriptionResponseMetadata responseMetadata = new AudioTranscriptionResponseMetadata();
+		if (usage != null
+				&& (usage.inputTokens() != null || usage.outputTokens() != null || usage.totalTokens() != null)) {
+			responseMetadata
+				.setUsage(new DefaultUsage(usage.inputTokens(), usage.outputTokens(), usage.totalTokens(), usage));
+		}
+		return new AudioTranscriptionResponse(new AudioTranscription(text).withTranscriptionMetadata(metadata),
+				responseMetadata);
 	}
 
 	// Response arrays can hold null entries; drop them rather than fail the transcript.

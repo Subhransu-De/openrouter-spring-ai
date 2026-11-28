@@ -55,8 +55,9 @@ class OpenRouterResponsesMapperTests {
 		assertThat((List<?>) request.input()).hasSize(2);
 		assertThat(((ResponsesInputMessage) ((List<?>) request.input()).get(0)).content().get(0).type())
 			.isEqualTo("input_text");
-		assertThat(((ResponsesOutputItem) ((List<?>) request.input()).get(1)).content().get(0).type())
-			.isEqualTo("output_text");
+		// Plain assistant history takes the easy input shape, as in Spring AI.
+		assertThat((Map<?, ?>) ((List<?>) request.input()).get(1))
+			.isEqualTo(Map.of("type", "message", "role", "assistant", "content", "hi"));
 		assertThat(request.stream()).isTrue();
 	}
 

@@ -58,9 +58,9 @@ if (response.getAnswer("urgent") instanceof YesNoAnswer answer) {
 }
 ```
 
-## Fields, conversations and images
+## Fields, conversations and media
 
-Fields are sent as a JSON object in field order, and a conversation as its messages with their tool calls and results. Images go in a content input.
+Fields are sent as a JSON object in field order, and a conversation as its messages with their tool calls and results. Images, audio, video and PDFs go in a content input.
 
 ```java
 Map<String, Object> fields = new LinkedHashMap<>();
@@ -111,7 +111,7 @@ Double cost = usage.getCost();
 - **No box questions:** OpenRouter's `box` question, which locates an object in an image, has no Spring AI question type, so `DecisionModel` cannot ask it.
 - **Answers that do not fit:** a missing or extra answer, an answer of another type than its question, a value outside the options, levels or probability range, or a null probability fails with `OpenRouterProtocolException`. It is never read as a verdict.
 - **Yes or no confidence:** some providers send a `confidence` with a `noul` answer. Spring AI's `YesNoAnswer` holds only the probability, so the confidence is not kept.
-- **Inputs:** images are sent as `image_url` parts and only in a content input, at the top level of the state. That is the subset this integration supports: every Decisions model reads top-level images, while only some providers, such as TypeSafe for Jev, also read images nested in the state. See OpenRouter's [compatibility table](https://openrouter.ai/docs/guides/community/multimodal-decisions#what-each-endpoint-accepts). Fields and conversations must be text. Audio and video inputs and the `assets` map are not sent. Reasoning parts of a conversation are left out.
+- **Inputs:** media goes only in a content input, at the top level of the state, with the same formats as chat: images as `image_url`, `audio/wav` and `audio/mpeg` as `input_audio`, video as `video_url` and PDFs as `file`. Which media a model reads depends on its provider; see OpenRouter's [compatibility table](https://openrouter.ai/docs/guides/community/multimodal-decisions#what-each-endpoint-accepts). Images nested in the state, which only some providers read, and the `assets` map are not sent. Fields and conversations must be text. Reasoning parts of a conversation are left out.
 - **Metadata:** the response id, model and usage are in `response.getMetadata()`, and the upstream provider name is under `OpenRouterMetadata.PROVIDER`.
 - **Observations:** calls are observed with Spring AI's decision observation, so the standard `gen_ai.client.operation` and token usage meters apply.
 - **Endpoint:** the request goes to `/alpha/decisions` beside the versioned API: a `spring.ai.openrouter.base-url` path that ends in `/v1` maps to its sibling, which is `https://openrouter.ai/api/alpha/decisions` by default, and any other base URL, such as a host-only gateway, gets `/alpha/decisions` appended. It resolves against the same `RestClient` base as the other endpoints, so a custom `UriBuilderFactory` applies.

@@ -225,7 +225,9 @@ class MessagePartsTests {
 	void responsesRebuildsEditedPartsAndSkipsForeignReasoning() {
 		AssistantMessage edited = responsesCall().getResult().getOutput().mutate().content("Edited.").build();
 		JsonNode input = responsesRequest(edited).get("input");
-		assertThat(input.get(2).at("/content/0/text").asString()).isEqualTo("Edited.");
+		// The replaced text part has no item, so it takes the easy input shape.
+		assertThat(input.get(2).get("content").asString()).isEqualTo("Edited.");
+		assertThat(input.get(2).get("role").asString()).isEqualTo("assistant");
 		assertThat(input.get(2).has("id")).isFalse();
 		assertThat(input.get(3).get("id").asString()).isEqualTo("fc1");
 
@@ -237,6 +239,98 @@ class MessagePartsTests {
 		JsonNode chat = chatRequest(responsesCall().getResult().getOutput()).at("/messages/0");
 		assertThat(chat.has("reasoning")).isFalse();
 		assertThat(chat.has("reasoning_details")).isFalse();
+	}
+
+	@Test
+	void responsesRebuildsPartsWhoseValueNoLongerMatchesTheirItem() {
+		List<MessagePart> parts = responsesCall().getResult().getOutput().getParts();
+		TextPart text = (TextPart) parts.get(2);
+		ToolCallPart call = (ToolCallPart) parts.get(3);
+		AssistantMessage edited = AssistantMessage.builder()
+			.parts(List.of(parts.get(0), parts.get(1), new TextPart("Edited.", text.payload(), text.attributes()),
+					new ToolCallPart(
+							new AssistantMessage.ToolCall("call1", "function", "lookup", "{\"city\":\"Bergen\"}"),
+							call.payload(), call.attributes())))
+			.build();
+
+		JsonNode input = responsesRequest(edited).get("input");
+
+		// The kept items are stale, so they are sent with the edited values and keep
+		// their ids.
+		assertThat(input.get(2).at("/content/0/text").asString()).isEqualTo("Edited.");
+		assertThat(input.get(2).at("/content").size()).isEqualTo(1);
+		assertThat(input.get(2).get("id").asString()).isEqualTo("msg1");
+		assertThat(input.get(3).get("arguments").asString()).isEqualTo("{\"city\":\"Bergen\"}");
+		assertThat(input.get(3).get("id").asString()).isEqualTo("fc1");
+		// Unchanged parts still replay their items verbatim.
+		assertThat(input.get(0)).isEqualTo(this.mapper.readTree(RESPONSES_OUTPUT).get(0));
+	}
+
+	@Test
+	void responsesEditedTextKeepsThePhaseAndRefusalOfItsItem() {
+		String item = """
+				{"type":"message","id":"msg1","role":"assistant","status":"completed","phase":"commentary",
+				 "content":[{"type":"output_text","text":"Checking.","annotations":[]},{"type":"refusal","refusal":"No."}]}
+				""";
+		OpaquePayload payload = new OpaquePayload(OpenRouterMetadata.RESPONSES_PROVIDER,
+				OpenRouterMetadata.RESPONSES_OUTPUT_ITEM_KIND, this.mapper.readTree(item).toString());
+		AssistantMessage edited = AssistantMessage.builder()
+			.parts(List.of(new TextPart("Edited.", payload, Map.of())))
+			.build();
+
+		JsonNode message = responsesRequest(edited).at("/input/0");
+
+		assertThat(message.get("id").asString()).isEqualTo("msg1");
+		assertThat(message.get("phase").asString()).isEqualTo("commentary");
+		assertThat(message.at("/content/0/text").asString()).isEqualTo("Edited.");
+		assertThat(message.at("/content/1/refusal").asString()).isEqualTo("No.");
+	}
+
+	@Test
+	void responsesKeepsTheRefusalOfAReplacedMessageItem() {
+		String output = """
+				[{"type":"reasoning","id":"rs1","encrypted_content":"synthetic-encrypted","summary":[]},
+				 {"type":"message","id":"msg1","role":"assistant","status":"completed",
+				  "content":[{"type":"output_text","text":"Checking."},{"type":"refusal","refusal":"No."}]}]
+				""";
+		AssistantMessage reply = new OpenRouterResponsesResponseMapper()
+			.map(this.mapper.readValue("{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":" + output + "}",
+					ResponsesResult.class))
+			.getResult()
+			.getOutput();
+
+		// The reasoning keeps its item, while the message item is replaced with the text.
+		JsonNode input = responsesRequest(reply.mutate().content("Edited.").build()).get("input");
+
+		assertThat(input.get(0).get("id").asString()).isEqualTo("rs1");
+		assertThat(input.get(1).at("/content/0/text").asString()).isEqualTo("Edited.");
+		assertThat(input.get(1).at("/content/1/refusal").asString()).isEqualTo("No.");
+	}
+
+	@Test
+	void responsesReplaysPartsWithoutPayloadsInPartOrder() {
+		AssistantMessage message = AssistantMessage.builder()
+			.parts(List.of(ToolCallPart.of(new AssistantMessage.ToolCall("call1", "function", "lookup", "{}")),
+					TextPart.of("Looked it up.")))
+			.build();
+
+		JsonNode input = responsesRequest(message).get("input");
+
+		assertThat(input.get(0).get("type").asString()).isEqualTo("function_call");
+		assertThat(input.get(1).get("content").asString()).isEqualTo("Looked it up.");
+	}
+
+	@Test
+	void responsesSkipsGeneratedMediaInHistory() {
+		AssistantMessage message = AssistantMessage.builder()
+			.parts(List.of(TextPart.of("Here is the bumper."),
+					MediaPart.of(new Media(MimeTypeUtils.IMAGE_PNG, URI.create("https://example.com/bumper.png")))))
+			.build();
+
+		JsonNode input = responsesRequest(message).get("input");
+
+		assertThat(input.get(0).get("content").asString()).isEqualTo("Here is the bumper.");
+		assertThat(input.get(1).get("type").asString()).isEqualTo("function_call_output");
 	}
 
 	@Test

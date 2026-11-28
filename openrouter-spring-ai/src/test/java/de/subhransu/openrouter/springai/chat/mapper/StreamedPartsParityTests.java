@@ -1,7 +1,6 @@
 package de.subhransu.openrouter.springai.chat.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionChunk;
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionResponse;
@@ -221,8 +220,9 @@ class StreamedPartsParityTests {
 
 		AssistantMessage aggregated = aggregate(responses);
 		assertThat(aggregated.getParts()).isEqualTo(responsesCall("resp_1", output).getParts());
-		assertThatIllegalArgumentException().isThrownBy(() -> responsesRequest(aggregated))
-			.withMessageContaining("assistant media history");
+		// As in Spring AI, generated media is not replayed; the reasoning is.
+		assertThat(responsesRequest(aggregated).path("input"))
+			.isEqualTo(this.mapper.createArrayNode().add(items.get(0)));
 	}
 
 	@Test
@@ -324,7 +324,7 @@ class StreamedPartsParityTests {
 	}
 
 	@Test
-	void responsesStreamedImageIsAggregatedAndRejectedOnReplayAsInACall() {
+	void responsesStreamedImageIsAggregatedAndSkippedOnReplayAsInACall() {
 		String output = """
 				[{"type":"reasoning","id":"rs1","encrypted_content":"synthetic-encrypted","summary":[]},
 				 {"type":"image_generation_call","id":"ig1","status":"completed","result":"AQID","output_format":"png"}]
@@ -337,10 +337,9 @@ class StreamedPartsParityTests {
 		AssistantMessage blocking = responsesCall("resp_1", output);
 		assertThat(aggregated.getParts()).isEqualTo(blocking.getParts());
 		assertThat(aggregated.getMedia()).hasSize(1);
-		assertThatIllegalArgumentException().isThrownBy(() -> responsesRequest(blocking))
-			.withMessageContaining("assistant media history");
-		assertThatIllegalArgumentException().isThrownBy(() -> responsesRequest(aggregated))
-			.withMessageContaining("assistant media history");
+		// As in Spring AI, generated media is not replayed; the reasoning is.
+		assertThat(responsesRequest(blocking).path("input")).isEqualTo(this.mapper.createArrayNode().add(items.get(0)));
+		assertThat(responsesRequest(aggregated).path("input")).isEqualTo(responsesRequest(blocking).path("input"));
 	}
 
 	@Test

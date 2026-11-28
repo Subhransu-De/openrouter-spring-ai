@@ -15,7 +15,7 @@ import org.springframework.ai.content.Media;
  *
  * @author Subhransu De
  */
-final class MediaContentMapper {
+public final class MediaContentMapper {
 
 	static final int MAX_INLINE_BYTES = 20 * 1024 * 1024;
 
@@ -24,7 +24,13 @@ final class MediaContentMapper {
 	private MediaContentMapper() {
 	}
 
-	static ContentPart chat(Media media) {
+	/**
+	 * The Chat Completions content part for the media: {@code image_url}, {@code file},
+	 * {@code input_audio} or {@code video_url}. The Decisions API takes the same parts.
+	 * @param media the media to send
+	 * @return its content part
+	 */
+	public static ContentPart chat(Media media) {
 		String mime = media.getMimeType().toString();
 		if ("image".equals(media.getMimeType().getType())) {
 			return ContentPart.image(MediaUrlMapper.imageUrl(media));

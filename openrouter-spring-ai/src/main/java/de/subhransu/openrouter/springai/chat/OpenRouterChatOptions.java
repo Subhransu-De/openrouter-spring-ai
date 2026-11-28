@@ -707,7 +707,7 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 
 		/**
 		 * Response length and detail: low, medium, high, xhigh or max, sent as
-		 * {@code verbosity}. Chat Completions only.
+		 * {@code verbosity} in Chat Completions and {@code text.verbosity} in Responses.
 		 */
 		public Builder verbosity(@Nullable String verbosity) {
 			OptionChecks.verbosity("verbosity", verbosity);

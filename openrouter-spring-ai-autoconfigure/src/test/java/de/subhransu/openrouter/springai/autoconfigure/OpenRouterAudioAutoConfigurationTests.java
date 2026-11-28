@@ -201,7 +201,7 @@ class OpenRouterAudioAutoConfigurationTests {
 
 	@Tag("configuration.properties")
 	@ParameterizedTest
-	@ValueSource(strings = { SPEECH + "format=wav", SPEECH + "speed=0", TRANSCRIPTION + "temperature=2",
+	@ValueSource(strings = { SPEECH + "format=flac", SPEECH + "speed=0", TRANSCRIPTION + "temperature=2",
 			TRANSCRIPTION + "audio-format=wav;base64", TRANSCRIPTION + "max-inline-audio-size=0B",
 			TRANSCRIPTION + "max-inline-audio-size=2GB", TRANSCRIPTION + "response-format=text" })
 	void invalidDefaultsFailAtStartup(String property) {
