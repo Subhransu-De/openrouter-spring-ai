@@ -56,13 +56,14 @@ ChatClient chatClient(ChatClient.Builder builder) {
 
 ### Opt-in models
 
-Speech, transcription and document embeddings are off until selected.
+Speech, transcription, document embeddings and decisions are off until selected.
 
 ```yaml
 spring:
   ai:
     model:
       embedding.multimodal: openrouter
+      decision: openrouter
       audio:
         speech: openrouter
         transcription: openrouter
@@ -75,6 +76,8 @@ spring:
           voice: af_heart
         transcription:
           model: openai/whisper-1
+      decision:
+        model: typesafe/jev-1.14
 ```
 
 ## Model beans
