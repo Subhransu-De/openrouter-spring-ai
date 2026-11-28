@@ -6,7 +6,9 @@ import de.subhransu.openrouter.springai.api.dto.ResponsesOutputItem;
 import de.subhransu.openrouter.springai.errors.OpenRouterDiagnosticSanitizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -17,7 +19,10 @@ import org.springframework.ai.chat.messages.part.StreamingParts;
 import org.springframework.ai.chat.messages.part.TextPart;
 import org.springframework.ai.chat.messages.part.ToolCallPart;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Maps an assistant message of the history to Responses input items.
@@ -27,9 +32,11 @@ import tools.jackson.databind.ObjectMapper;
  * {@code OpenAiResponsesChatModel}. A part that carries the output item it was mapped
  * from replays that item verbatim, so reasoning keeps its encrypted content and its
  * position before the calls it led to. A text or tool call part whose value no longer
- * matches its item, because it was edited, or that has none, is rebuilt from its value.
- * Reasoning without a Responses payload is skipped, as is generated media: the API
- * accepts neither as input. A message stored by 0.3.0 replays its output snapshot.
+ * matches its item, because it was edited, replays that item with the new value, so its
+ * id, phase and refusal stay; a part without an item is rebuilt, plain text in the easy
+ * input shape. Reasoning without a Responses payload is skipped, as is generated media:
+ * the API accepts neither as input. A message stored by 0.3.0 replays its output
+ * snapshot.
  *
  * @author Subhransu De
  */
@@ -116,25 +123,67 @@ final class ResponsesAssistantReplay {
 	/** Returns whether the refusal was sent with this text. */
 	private boolean replayText(TextPart text, @Nullable String refusal, List<Object> items) {
 		String item = MessageParts.responsesItem(text);
-		if (item != null && text.text().equals(OpenRouterResponsesResponseMapper.text(List.of(readItem(item))))) {
-			items.add(this.objectMapper.readTree(item));
+		if (item != null) {
+			if (text.text().equals(OpenRouterResponsesResponseMapper.text(List.of(readItem(item))))) {
+				items.add(this.objectMapper.readTree(item));
+			}
+			else {
+				editedMessage((ObjectNode) this.objectMapper.readTree(item), text.text(), items);
+			}
 			return false;
 		}
-		if (StringUtils.hasLength(text.text()) || refusal != null) {
+		if (refusal != null) {
 			items.add(messageItem(text.text(), refusal));
 			return true;
 		}
+		if (StringUtils.hasLength(text.text())) {
+			// Plain assistant history takes the easy input shape, as in Spring AI.
+			Map<String, Object> message = new LinkedHashMap<>();
+			message.put("type", MESSAGE_TYPE);
+			message.put("role", "assistant");
+			message.put("content", text.text());
+			items.add(message);
+		}
 		return false;
+	}
+
+	/**
+	 * The original message item with its text replaced, so its id, phase and refusal
+	 * stay. The annotations of the old text are dropped with it.
+	 */
+	private static void editedMessage(ObjectNode message, String text, List<Object> items) {
+		ArrayNode content = message.arrayNode();
+		if (StringUtils.hasLength(text)) {
+			content.addObject().put("type", "output_text").put("text", text).putArray("annotations");
+		}
+		JsonNode original = message.get("content");
+		if (original != null) {
+			for (JsonNode entry : original) {
+				if ("refusal".equals(entry.path("type").asString())) {
+					content.add(entry);
+				}
+			}
+		}
+		if (!content.isEmpty()) {
+			message.set("content", content);
+			items.add(message);
+		}
 	}
 
 	private void replayToolCall(ToolCallPart toolCall, List<Object> items) {
 		AssistantMessage.ToolCall call = toolCall.toolCall();
 		String item = MessageParts.responsesItem(toolCall);
-		if (item != null && call.equals(OpenRouterResponsesResponseMapper.toolCall(readItem(item)))) {
+		if (item == null) {
+			items.add(new ResponsesFunctionCall("function_call", call.id(), call.name(), call.arguments()));
+		}
+		else if (call.equals(OpenRouterResponsesResponseMapper.toolCall(readItem(item)))) {
 			items.add(this.objectMapper.readTree(item));
 		}
 		else {
-			items.add(new ResponsesFunctionCall("function_call", call.id(), call.name(), call.arguments()));
+			// The original item with the edited call, so its id and status stay.
+			ObjectNode edited = (ObjectNode) this.objectMapper.readTree(item);
+			edited.put("call_id", call.id()).put("name", call.name()).put("arguments", call.arguments());
+			items.add(edited);
 		}
 	}
 

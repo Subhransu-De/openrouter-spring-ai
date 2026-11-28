@@ -309,6 +309,16 @@ class OpenRouterAudioTranscriptionModelTests {
 	}
 
 	@Test
+	void aTotalOnlyTokenCountIsTheStandardUsage() {
+		Fixture fixture = fixture(OpenRouterAudioTranscriptionOptions.builder().model(MODEL).build());
+		fixture.expectSuccess("{\"text\":\"Pads worn.\",\"usage\":{\"total_tokens\":8}}");
+
+		AudioTranscriptionResponse response = fixture.model().call(new AudioTranscriptionPrompt(wav("bay.wav")));
+
+		assertThat(response.getMetadata().getUsage().getTotalTokens()).isEqualTo(8);
+	}
+
+	@Test
 	void providerErrorsAndMissingTextAreClassified() {
 		Fixture fixture = fixture(OpenRouterAudioTranscriptionOptions.builder().model(MODEL).build());
 		fixture.server()

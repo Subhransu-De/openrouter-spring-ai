@@ -148,12 +148,12 @@ class GeneratedImageReuseTests {
 		assertThat(request.messages().get(0).content()).isEqualTo("Generated image");
 		assertThat(request.messages().get(0).toolCalls()).hasSize(1);
 		assertThat(request.messages().get(0).reasoning()).isEqualTo("Synthetic reasoning");
-		// Responses has no input for a generated image, so, as in Spring AI, it is not
+		// As in Spring AI's OpenAI model, a generated image is not
 		// replayed.
 		JsonNode responses = this.json.valueToTree(new OpenRouterResponsesRequestMapper(this.json)
 			.map(List.of(assistant), this.options, stream, List.of()));
 		assertThat(responses.at("/input").toString()).doesNotContain("AQID");
-		assertThat(responses.at("/input/0/content/0/text").asString()).isEqualTo("Generated image");
+		assertThat(responses.at("/input/0/content").asString()).isEqualTo("Generated image");
 		assertThat(responses.at("/input/1/type").asString()).isEqualTo("function_call");
 	}
 

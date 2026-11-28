@@ -49,7 +49,8 @@ public final class OpenRouterAudioTranscriptionResponseMapper {
 		// Spring AI's meter reads the standard usage, so token counts are reported there
 		// too.
 		AudioTranscriptionResponseMetadata responseMetadata = new AudioTranscriptionResponseMetadata();
-		if (usage != null && (usage.inputTokens() != null || usage.outputTokens() != null)) {
+		if (usage != null
+				&& (usage.inputTokens() != null || usage.outputTokens() != null || usage.totalTokens() != null)) {
 			responseMetadata
 				.setUsage(new DefaultUsage(usage.inputTokens(), usage.outputTokens(), usage.totalTokens(), usage));
 		}

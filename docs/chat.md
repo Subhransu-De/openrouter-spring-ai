@@ -145,7 +145,7 @@ String answer =
         .content();
 ```
 
-Each output item becomes one part, in order, and carries the item, so an assistant message replays its reasoning, messages and calls verbatim. Server-side items such as a web search call are kept as an `UnknownPart` and replayed too. A text or tool call part whose value you change is rebuilt from that value, where 0.3.0 rejected the edited message as a stale output snapshot, and parts without an item replay in part order. Generated images are not replayed, as in Spring AI: Responses has no input item for them.
+Each output item becomes one part, in order, and carries the item, so an assistant message replays its reasoning, messages and calls verbatim. Server-side items such as a web search call are kept as an `UnknownPart` and replayed too. A text or tool call part whose value you change replays its item with the new value, so the item keeps its id, where 0.3.0 rejected the edited message as a stale output snapshot. Parts without an item are rebuilt, in part order. Generated images are left out, as in Spring AI's OpenAI model; a message stored by 0.3.0 that holds both reasoning and an image is still rejected.
 
 ### Log probabilities
 

@@ -10,7 +10,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - Streamed Chat Completions tool calls now send partial `ToolCallPart` chunks with the arguments before the complete call. `getToolCalls()` and `ToolCallingAdvisor` ignore them; code that counts raw chunks sees more of them.
 - A tool-call-only reply no longer has an empty `TextPart`; `getText()` is still `""`.
 - A refusal now reports the finish reason category `FILTERED` instead of `COMPLETED`.
-- In Responses mode, an assistant message whose text or tool calls you edit now replays with those parts rebuilt from their values; 0.3.0 rejected it as a stale output snapshot. Parts replay in part order.
+- In Responses mode, an assistant message whose text or tool calls you edit now replays its items with the edited values; 0.3.0 rejected it as a stale output snapshot. Parts replay in part order.
 - In Responses mode, a generated image in an assistant message is skipped on replay, as in Spring AI; 0.3.0 rejected the message.
 - A Responses stream whose first event is not `response.created` is grouped under a generated id, so its aggregated message has that id instead of the response id, even if `response.created` arrives later.
 - A Responses `response.output_item.done` event without `output_index` no longer emits its text, image or refusal; the terminal output places the item. OpenRouter always sends the index.

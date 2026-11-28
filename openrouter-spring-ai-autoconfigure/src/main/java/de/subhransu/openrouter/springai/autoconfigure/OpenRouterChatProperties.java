@@ -126,8 +126,8 @@ public class OpenRouterChatProperties {
 	private @Nullable Map<String, Integer> logitBias;
 
 	/**
-	 * Response length and detail: low, medium, high, xhigh or max, sent as verbosity.
-	 * Chat Completions only.
+	 * Response length and detail: low, medium, high, xhigh or max, sent as verbosity, or
+	 * as text.verbosity in Responses mode.
 	 */
 	private @Nullable String verbosity;
 
