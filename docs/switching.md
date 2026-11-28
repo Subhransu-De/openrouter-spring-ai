@@ -10,7 +10,7 @@ Replace the provider's starter with this one. See [Install](getting-started.md#i
 <dependency>
     <groupId>de.subhransu</groupId>
     <artifactId>openrouter-spring-ai-starter</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
@@ -64,10 +64,11 @@ Each provider writes its own metadata keys. This library writes `openrouter.*` k
 
 ```java
 ChatResponse response = chatClient.prompt().user("Say hello.").call().chatResponse();
-Optional<String> reasoning = OpenRouterMetadata.reasoning(response.getResult());
 Optional<String> refusal = OpenRouterMetadata.refusal(response.getResult());
 Double cost = OpenRouterUsage.from(response).getCost();
 ```
+
+Reasoning is a part of the assistant message, not metadata. See [Reasoning](chat.md#reasoning).
 
 ## Catch the library's failures
 
