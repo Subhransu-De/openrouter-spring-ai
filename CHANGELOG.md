@@ -2,6 +2,8 @@
 
 Notable changes in each release. The full notes for each release are on the [Releases page](https://github.com/Subhransu-De/openrouter-spring-ai/releases).
 
+## Unreleased
+
 ## [0.4.0](https://github.com/Subhransu-De/openrouter-spring-ai/releases/tag/v0.4.0) - 2026-11-29
 
 Adds an experimental `DecisionModel` on OpenRouter's Decisions API, maps chat replies to Spring AI 2.1 message parts, and adds per-call chat headers and `OpenRouterConnectionDetails`.
