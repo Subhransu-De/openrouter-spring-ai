@@ -148,10 +148,12 @@ class OpenRouterAudioSpeechModelTests {
 		assertThat(converted.getVoice()).isEqualTo("alloy");
 		assertThat(converted.getFormat()).isEqualTo("mp3");
 		assertThat(converted.getSpeed()).isEqualTo(1.25);
+		assertThat(OpenRouterAudioSpeechOptions.fromOptions(TextToSpeechOptions.builder().format("wav").build())
+			.getFormat()).isEqualTo("wav");
 		assertThatThrownBy(
-				() -> OpenRouterAudioSpeechOptions.fromOptions(TextToSpeechOptions.builder().format("wav").build()))
+				() -> OpenRouterAudioSpeechOptions.fromOptions(TextToSpeechOptions.builder().format("flac").build()))
 			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining("speech format \"wav\" is not supported; use mp3 or pcm");
+			.hasMessageContaining("speech format \"flac\" is not supported; use mp3, pcm, wav");
 		assertThatThrownBy(() -> OpenRouterAudioSpeechOptions.builder().speed(0.0))
 			.isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> OpenRouterAudioSpeechOptions.builder().voice(""))

@@ -748,7 +748,7 @@ class OpenRouterChatRequestSerializationTests {
 						"/trace/trace_id" },
 				{ "logprobs", false, "/logprobs", "rejected" }, { "topLogprobs", 0, "rejected", "/top_logprobs" },
 				{ "logitBias", Map.of("50256", -100), "/logit_bias/50256", "rejected" },
-				{ "verbosity", "low", "/verbosity", "rejected" },
+				{ "verbosity", "low", "/verbosity", "/text/verbosity" },
 				{ "promptCacheKey", "synthetic-key", PROMPT_CACHE_KEY, PROMPT_CACHE_KEY },
 				{ "promptCacheOptions", OpenRouterPromptCacheOptions.explicit("12h"), "/prompt_cache_options/ttl",
 						"/prompt_cache_options/ttl" },

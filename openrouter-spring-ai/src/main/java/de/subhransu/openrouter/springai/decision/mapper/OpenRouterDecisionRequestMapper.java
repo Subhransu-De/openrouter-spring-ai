@@ -1,10 +1,9 @@
 package de.subhransu.openrouter.springai.decision.mapper;
 
-import de.subhransu.openrouter.springai.api.dto.ContentPart;
 import de.subhransu.openrouter.springai.api.dto.DecisionsRequest;
 import de.subhransu.openrouter.springai.api.dto.ProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
-import de.subhransu.openrouter.springai.chat.mapper.MediaUrlMapper;
+import de.subhransu.openrouter.springai.chat.mapper.MediaContentMapper;
 import de.subhransu.openrouter.springai.chat.mapper.TraceMapper;
 import de.subhransu.openrouter.springai.decision.OpenRouterDecisionOptions;
 import java.util.ArrayList;
@@ -35,13 +34,13 @@ import org.springframework.util.StringUtils;
  * Maps a {@link DecisionPrompt} and merged options to the Decisions API request.
  *
  * <p>
- * The input becomes the request {@code state}: a text as a string, or, with images, an
- * array of strings and {@code image_url} parts in order; fields as a JSON object in field
- * order; a conversation as {@code {"messages": [...]}} with each message's role, text,
- * tool calls and tool results. OpenRouter reads images only as top-level state parts, so
- * fields and conversations must be text, and media other than images is rejected.
- * Reasoning and unknown parts of a conversation are not sent; elsewhere they are
- * rejected.
+ * The input becomes the request {@code state}: a text as a string, or, with media, an
+ * array of strings and media parts in order ({@code image_url}, {@code input_audio},
+ * {@code video_url} or {@code file}, as in Chat Completions); fields as a JSON object in
+ * field order; a conversation as {@code {"messages": [...]}} with each message's role,
+ * text, tool calls and tool results. OpenRouter reads media only as top-level state
+ * parts, so fields and conversations must be text. Reasoning and unknown parts of a
+ * conversation are not sent; elsewhere they are rejected.
  *
  * <p>
  * A {@link YesNoQuestion} becomes a {@code noul} whose criteria are its {@code true} and
@@ -70,7 +69,7 @@ public final class OpenRouterDecisionRequestMapper {
 			boolean media = false;
 			for (MessagePart part : textInput.getParts()) {
 				if (part instanceof MediaPart mediaPart) {
-					items.add(ContentPart.image(MediaUrlMapper.imageUrl(mediaPart.media())));
+					items.add(MediaContentMapper.chat(mediaPart.media()));
 					media = true;
 				}
 				else {
@@ -110,7 +109,7 @@ public final class OpenRouterDecisionRequestMapper {
 
 	/**
 	 * The text of the given parts. Media is rejected, since only a content input can
-	 * carry images, and so is any other kind of part.
+	 * carry media, and so is any other kind of part.
 	 */
 	private static String text(List<? extends MessagePart> parts, String what) {
 		StringBuilder text = new StringBuilder();
@@ -119,9 +118,8 @@ public final class OpenRouterDecisionRequestMapper {
 				text.append(textPart.text());
 			}
 			else if (part instanceof MediaPart) {
-				throw new IllegalArgumentException(
-						"OpenRouter reads decision images only as top-level state parts, but " + what
-								+ " carries media; pass images in a content input, DecisionInput.content(...)");
+				throw new IllegalArgumentException("OpenRouter reads decision media only as top-level state parts, but "
+						+ what + " carries media; pass media in a content input, DecisionInput.content(...)");
 			}
 			else {
 				throw new IllegalArgumentException("Unsupported decision input part " + part.getClass().getSimpleName()

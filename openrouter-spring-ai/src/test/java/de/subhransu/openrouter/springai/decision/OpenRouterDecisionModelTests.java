@@ -192,6 +192,30 @@ class OpenRouterDecisionModelTests {
 	}
 
 	@Test
+	void audioVideoAndDocumentsInAContentInputAreSentAsStateParts() {
+		Fixture fixture = fixture(OpenRouterDecisionOptions.builder().model(MODEL).build());
+		fixture.expectSuccess(noulAnswer());
+
+		fixture.model()
+			.call(DecisionInput.content(TextPart.of("The inspection:"),
+					MediaPart.of(media(MimeTypeUtils.parseMimeType("audio/wav"), new byte[] { 1, 2, 3 })),
+					MediaPart.of(media(MimeTypeUtils.parseMimeType("video/mp4"), new byte[] { 1, 2, 3 })),
+					MediaPart.of(media(MimeTypeUtils.parseMimeType("application/pdf"), new byte[] { 1, 2, 3 }))),
+					Map.of("urgent", YesNoQuestion.of("Does the mechanic report a safety issue?")));
+
+		JsonNode state = this.requests.get(0).path("state");
+		assertThat(state.get(0).asString()).isEqualTo("The inspection:");
+		assertThat(state.get(1).path("type").asString()).isEqualTo("input_audio");
+		assertThat(state.get(1).path("input_audio").path("data").asString()).isEqualTo("AQID");
+		assertThat(state.get(1).path("input_audio").path("format").asString()).isEqualTo("wav");
+		assertThat(state.get(2).path("type").asString()).isEqualTo("video_url");
+		assertThat(state.get(2).path("video_url").path("url").asString()).isEqualTo("data:video/mp4;base64,AQID");
+		assertThat(state.get(3).path("type").asString()).isEqualTo("file");
+		assertThat(state.get(3).path("file").path("file_data").asString())
+			.isEqualTo("data:application/pdf;base64,AQID");
+	}
+
+	@Test
 	void fieldsAreSentAsAnOrderedObject() {
 		Fixture fixture = fixture(OpenRouterDecisionOptions.builder().model(MODEL).build());
 		fixture.expectSuccess(noulAnswer());
@@ -240,7 +264,7 @@ class OpenRouterDecisionModelTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "fields", "conversation", "audio" })
+	@ValueSource(strings = { "fields", "conversation", "unsupported" })
 	void mediaOutsideAContentInputIsRejectedBeforeTheRequest(String input) {
 		Fixture fixture = fixture(OpenRouterDecisionOptions.builder().model(MODEL).build());
 		MediaPart image = MediaPart.of(media(MimeTypeUtils.IMAGE_PNG, new byte[] { 1 }));
@@ -251,7 +275,7 @@ class OpenRouterDecisionModelTests {
 				.media(media(MimeTypeUtils.IMAGE_PNG, new byte[] { 1 }))
 				.build()));
 			default ->
-				DecisionInput.content(MediaPart.of(media(MimeTypeUtils.parseMimeType("audio/wav"), new byte[] { 1 })));
+				DecisionInput.content(MediaPart.of(media(MimeTypeUtils.parseMimeType("text/csv"), new byte[] { 1 })));
 		};
 
 		assertThatThrownBy(() -> fixture.model().call(decisionInput, Map.of("q", YesNoQuestion.of("Is it?"))))

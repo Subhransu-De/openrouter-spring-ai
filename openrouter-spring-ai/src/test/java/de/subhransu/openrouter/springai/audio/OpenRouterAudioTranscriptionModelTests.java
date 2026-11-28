@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.audio.transcription.AudioTranscriptionPrompt;
 import org.springframework.ai.audio.transcription.AudioTranscriptionResponse;
+import org.springframework.ai.chat.metadata.EmptyUsage;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.InputStreamResource;
@@ -84,6 +85,10 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThat(response.getResult().getOutput()).isEqualTo("The brake pads are worn.");
 		OpenRouterTranscriptionMetadata metadata = OpenRouterTranscriptionMetadata.from(response.getResult());
 		assertThat(metadata.usage()).isEqualTo(new OpenRouterTranscriptionMetadata.Usage(2.5, 0.0004, 12, 6, 18));
+		// Spring AI's meter reads the standard usage.
+		assertThat(response.getMetadata().getUsage().getPromptTokens()).isEqualTo(12);
+		assertThat(response.getMetadata().getUsage().getCompletionTokens()).isEqualTo(6);
+		assertThat(response.getMetadata().getUsage().getTotalTokens()).isEqualTo(18);
 		assertThat(metadata.segments()).isEmpty();
 		assertThat(metadata.language()).isNull();
 		JsonNode request = this.requests.get(0);
@@ -131,6 +136,7 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThat(metadata.entities())
 			.containsExactly(new OpenRouterTranscriptionMetadata.Entity("Rotor", "part", 11, 16));
 		assertThat(metadata.usage()).isEqualTo(new OpenRouterTranscriptionMetadata.Usage(3.1, null, null, null, null));
+		assertThat(response.getMetadata().getUsage()).isInstanceOf(EmptyUsage.class);
 		JsonNode request = this.requests.get(0);
 		assertThat(request.path("response_format").asString()).isEqualTo("verbose_json");
 		assertThat(request.path("timestamp_granularities").toString()).isEqualTo("[\"word\",\"segment\"]");

@@ -240,6 +240,55 @@ class MessagePartsTests {
 	}
 
 	@Test
+	void responsesRebuildsPartsWhoseValueNoLongerMatchesTheirItem() {
+		List<MessagePart> parts = responsesCall().getResult().getOutput().getParts();
+		TextPart text = (TextPart) parts.get(2);
+		ToolCallPart call = (ToolCallPart) parts.get(3);
+		AssistantMessage edited = AssistantMessage.builder()
+			.parts(List.of(parts.get(0), parts.get(1), new TextPart("Edited.", text.payload(), text.attributes()),
+					new ToolCallPart(
+							new AssistantMessage.ToolCall("call1", "function", "lookup", "{\"city\":\"Bergen\"}"),
+							call.payload(), call.attributes())))
+			.build();
+
+		JsonNode input = responsesRequest(edited).get("input");
+
+		// The kept payloads are stale, so the edited values are sent, not the originals.
+		assertThat(input.get(2).at("/content/0/text").asString()).isEqualTo("Edited.");
+		assertThat(input.get(2).has("id")).isFalse();
+		assertThat(input.get(3).get("arguments").asString()).isEqualTo("{\"city\":\"Bergen\"}");
+		assertThat(input.get(3).has("id")).isFalse();
+		// Unchanged parts still replay their items verbatim.
+		assertThat(input.get(0)).isEqualTo(this.mapper.readTree(RESPONSES_OUTPUT).get(0));
+	}
+
+	@Test
+	void responsesReplaysPartsWithoutPayloadsInPartOrder() {
+		AssistantMessage message = AssistantMessage.builder()
+			.parts(List.of(ToolCallPart.of(new AssistantMessage.ToolCall("call1", "function", "lookup", "{}")),
+					TextPart.of("Looked it up.")))
+			.build();
+
+		JsonNode input = responsesRequest(message).get("input");
+
+		assertThat(input.get(0).get("type").asString()).isEqualTo("function_call");
+		assertThat(input.get(1).at("/content/0/text").asString()).isEqualTo("Looked it up.");
+	}
+
+	@Test
+	void responsesSkipsGeneratedMediaInHistory() {
+		AssistantMessage message = AssistantMessage.builder()
+			.parts(List.of(TextPart.of("Here is the bumper."),
+					MediaPart.of(new Media(MimeTypeUtils.IMAGE_PNG, URI.create("https://example.com/bumper.png")))))
+			.build();
+
+		JsonNode input = responsesRequest(message).get("input");
+
+		assertThat(input.get(0).at("/content/0/text").asString()).isEqualTo("Here is the bumper.");
+		assertThat(input.get(1).get("type").asString()).isEqualTo("function_call_output");
+	}
+
+	@Test
 	void responsesStreamAggregatesToTheBlockingParts() {
 		ResponsesResult terminal = terminal();
 		Flux<ResponsesStreamEvent> events = Flux.just(

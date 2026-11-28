@@ -10,7 +10,8 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - Streamed Chat Completions tool calls now send partial `ToolCallPart` chunks with the arguments before the complete call. `getToolCalls()` and `ToolCallingAdvisor` ignore them; code that counts raw chunks sees more of them.
 - A tool-call-only reply no longer has an empty `TextPart`; `getText()` is still `""`.
 - A refusal now reports the finish reason category `FILTERED` instead of `COMPLETED`.
-- In Responses mode, an assistant message whose text or tool calls you edit now replays with those parts rebuilt; 0.3.0 rejected it as a stale output snapshot.
+- In Responses mode, an assistant message whose text or tool calls you edit now replays with those parts rebuilt from their values; 0.3.0 rejected it as a stale output snapshot. Parts replay in part order.
+- In Responses mode, a generated image in an assistant message is skipped on replay, as in Spring AI; 0.3.0 rejected the message.
 - A Responses stream whose first event is not `response.created` is grouped under a generated id, so its aggregated message has that id instead of the response id, even if `response.created` arrives later.
 - A Responses `response.output_item.done` event without `output_index` no longer emits its text, image or refusal; the terminal output places the item. OpenRouter always sends the index.
 
@@ -20,8 +21,11 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - Streamed chunks carry the response id and indexed partial parts, so Spring AI's `MessageAggregator` rebuilds the message that `call` returns. Chat Completions media stays on its chunk and is not aggregated, as in Spring AI's OpenAI model, so an aggregated message replays without it while the `call` message replays it.
 - `UserMessage` text and media are sent in their part order.
 - `customHeaders` on `OpenRouterChatOptions` and `spring.ai.openrouter.chat.custom-headers` for HTTP headers on chat requests, in both request modes, in calls and streams. Request headers merge into the defaults by name. Headers the client sets itself, such as `Authorization`, and malformed names or values are rejected. HTTP error details redact header values of eight or more characters. `OpenRouterApi` has matching overloads that take headers. See [Custom headers](docs/chat.md#custom-headers).
+- `verbosity` in Responses mode, sent as `text.verbosity`. 0.3.0 rejected it there.
+- The `wav` speech format, which OpenRouter supports for Gemini TTS.
+- Transcription token counts are also the standard `Usage` of the response, so Spring AI's model usage metrics count them.
 - `OpenRouterConnectionDetails`, a Spring Boot `ConnectionDetails` bean that supplies the base URL and API key of the auto-configured `OpenRouterApi`. The default bean reads `spring.ai.openrouter.base-url` and `spring.ai.openrouter.api-key`; an application bean replaces it. See [Connection details](docs/production.md#connection-details).
-- `OpenRouterDecisionModel`, an experimental Spring AI `DecisionModel` on OpenRouter's alpha Decisions API, with yes or no, choice and score questions, refusals, usage with cost and decision observations. It is opt-in with `spring.ai.model.decision=openrouter` and configured under `spring.ai.openrouter.decision.*`. See [Decisions](docs/decisions.md).
+- `OpenRouterDecisionModel`, an experimental Spring AI `DecisionModel` on OpenRouter's alpha Decisions API, with yes or no, choice and score questions, text, field, conversation and media inputs (images, audio, video and PDFs), refusals, usage with cost and decision observations. It is opt-in with `spring.ai.model.decision=openrouter` and configured under `spring.ai.openrouter.decision.*`. See [Decisions](docs/decisions.md).
 
 ## [0.3.0](https://github.com/Subhransu-De/openrouter-spring-ai/releases/tag/v0.3.0) - 2026-11-25
 

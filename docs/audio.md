@@ -63,6 +63,6 @@ List<OpenRouterTranscriptionMetadata.Word> words = metadata.words();
 
 ## Good to know
 
-- **Speech format:** the endpoint returns `pcm` by default, which is headerless 16-bit audio and not a WAV file.
+- **Speech format:** the endpoint returns `pcm` by default, which is headerless 16-bit audio and not a WAV file. Set `mp3`, or `wav` on Gemini TTS, for a playable file.
 - **Transcription size:** the audio is sent inline as base64, up to 25 MiB. `spring.ai.openrouter.audio.transcription.max-inline-audio-size` raises the limit.
 - **No streaming transcription:** OpenRouter has none, so `TranscriptionModel.stream(...)` fails with `UnsupportedOperationException`.

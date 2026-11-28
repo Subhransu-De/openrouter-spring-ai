@@ -19,6 +19,7 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.content.Media;
 import org.springframework.util.MimeTypeUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Tag("multimodal")
@@ -132,7 +133,7 @@ class GeneratedImageReuseTests {
 	@Tag("multimodal.input")
 	@ParameterizedTest
 	@ValueSource(booleans = { false, true })
-	void assistantImagesArePreservedOrExplicitlyRejected(boolean stream) {
+	void assistantImagesArePreservedInChatCompletionsAndSkippedInResponses(boolean stream) {
 		Media media = Media.builder().mimeType(MimeTypeUtils.IMAGE_PNG).data(new byte[] { 1, 2, 3 }).build();
 		AssistantMessage assistant = AssistantMessage.builder()
 			.content("Generated image")
@@ -147,10 +148,13 @@ class GeneratedImageReuseTests {
 		assertThat(request.messages().get(0).content()).isEqualTo("Generated image");
 		assertThat(request.messages().get(0).toolCalls()).hasSize(1);
 		assertThat(request.messages().get(0).reasoning()).isEqualTo("Synthetic reasoning");
-		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new OpenRouterResponsesRequestMapper(this.json).map(List.of(assistant), this.options,
-					stream, List.of()))
-			.withMessageContaining("UserMessage");
+		// Responses has no input for a generated image, so, as in Spring AI, it is not
+		// replayed.
+		JsonNode responses = this.json.valueToTree(new OpenRouterResponsesRequestMapper(this.json)
+			.map(List.of(assistant), this.options, stream, List.of()));
+		assertThat(responses.at("/input").toString()).doesNotContain("AQID");
+		assertThat(responses.at("/input/0/content/0/text").asString()).isEqualTo("Generated image");
+		assertThat(responses.at("/input/1/type").asString()).isEqualTo("function_call");
 	}
 
 }

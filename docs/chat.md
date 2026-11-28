@@ -145,7 +145,7 @@ String answer =
         .content();
 ```
 
-Each output item becomes one part, in order, and carries the item, so an assistant message replays its reasoning, messages and calls verbatim. Server-side items such as a web search call are kept as an `UnknownPart` and replayed too. A text or tool call part that you replace is rebuilt instead, where 0.3.0 rejected the edited message as a stale output snapshot.
+Each output item becomes one part, in order, and carries the item, so an assistant message replays its reasoning, messages and calls verbatim. Server-side items such as a web search call are kept as an `UnknownPart` and replayed too. A text or tool call part whose value you change is rebuilt from that value, where 0.3.0 rejected the edited message as a stale output snapshot, and parts without an item replay in part order. Generated images are not replayed, as in Spring AI: Responses has no input item for them.
 
 ### Log probabilities
 
@@ -242,6 +242,22 @@ String answer =
             OpenRouterChatOptions.builder()
                 .sessionId(conversationId)
                 .trace(OpenRouterTrace.builder().traceId(runId).build()))
+        .call()
+        .content();
+```
+
+`sessionId` only groups requests at OpenRouter. To keep the history, use Spring AI's [session memory](https://docs.spring.io/spring-ai/reference/api/session.html) from `spring-ai-session-advisor`. It stores the message parts, so reasoning replays on the next turn.
+
+```java
+ChatClient chatClient =
+    ChatClient.builder(chatModel)
+        .defaultAdvisors(SessionAdvisors.builder(sessionService).build())
+        .build();
+String answer =
+    chatClient
+        .prompt()
+        .user(question)
+        .advisors(SessionAdvisors.session(conversationId))
         .call()
         .content();
 ```

@@ -1,6 +1,5 @@
 package de.subhransu.openrouter.springai.chat.mapper;
 
-import java.util.Objects;
 import de.subhransu.openrouter.springai.support.OptionChecks;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -9,32 +8,26 @@ import tools.jackson.databind.ObjectMapper;
 import de.subhransu.openrouter.springai.api.dto.ProviderPreferences;
 import de.subhransu.openrouter.springai.api.dto.ReasoningOptions;
 import de.subhransu.openrouter.springai.api.dto.ResponsesContent;
-import de.subhransu.openrouter.springai.api.dto.ResponsesFunctionCall;
 import de.subhransu.openrouter.springai.api.dto.ResponsesFunctionCallOutput;
 import de.subhransu.openrouter.springai.api.dto.ResponsesInputMessage;
-import de.subhransu.openrouter.springai.api.dto.ResponsesOutputItem;
 import de.subhransu.openrouter.springai.api.dto.ResponsesRequest;
 import de.subhransu.openrouter.springai.api.dto.ResponsesTool;
 import de.subhransu.openrouter.springai.chat.OpenRouterChatOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterCacheBreakpoint;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
-import de.subhransu.openrouter.springai.errors.OpenRouterDiagnosticSanitizer;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.node.ObjectNode;
-import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.messages.part.MediaPart;
 import org.springframework.ai.chat.messages.part.MessagePart;
-import org.springframework.ai.chat.messages.part.StreamingParts;
 import org.springframework.ai.chat.messages.part.TextPart;
-import org.springframework.ai.chat.messages.part.ToolCallPart;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -47,8 +40,11 @@ public final class OpenRouterResponsesRequestMapper {
 
 	private final ObjectMapper objectMapper;
 
+	private final ResponsesAssistantReplay assistantReplay;
+
 	public OpenRouterResponsesRequestMapper(ObjectMapper objectMapper) {
 		this.objectMapper = objectMapper;
+		this.assistantReplay = new ResponsesAssistantReplay(objectMapper);
 	}
 
 	public ResponsesRequest map(List<Message> messages, OpenRouterChatOptions options, boolean stream,
@@ -68,8 +64,6 @@ public final class OpenRouterResponsesRequestMapper {
 		rejectUnsupported("includeUsage", options.getIncludeUsage());
 		rejectUnsupported("logprobs", options.getLogprobs());
 		rejectUnsupported("logitBias", options.getLogitBias());
-		// Responses takes verbosity inside text, which this mode does not expose.
-		rejectUnsupported("verbosity", options.getVerbosity());
 		rejectUnsupported("prediction", options.getPrediction());
 		var serviceTier = options.getServiceTier();
 		return ResponsesRequest.builder()
@@ -128,16 +122,21 @@ public final class OpenRouterResponsesRequestMapper {
 	}
 
 	private @Nullable Map<String, @Nullable Object> mapText(OpenRouterChatOptions options) {
+		// Responses takes the output format and the verbosity inside text.
+		Map<String, @Nullable Object> text = new LinkedHashMap<>();
 		ObjectNode format = new OutputFormatMapper(this.objectMapper).map(options);
-		if (format == null) {
-			return null;
-		}
-		if (format.has("json_schema")) {
+		if (format != null && format.has("json_schema")) {
 			ObjectNode schema = (ObjectNode) format.remove("json_schema");
 			schema.put("type", "json_schema");
 			format = schema;
 		}
-		return Map.of("format", format);
+		if (format != null) {
+			text.put("format", format);
+		}
+		if (options.getVerbosity() != null) {
+			text.put("verbosity", options.getVerbosity());
+		}
+		return text.isEmpty() ? null : text;
 	}
 
 	private @Nullable List<ResponsesTool> mapTools(List<ToolDefinition> toolDefinitions, @Nullable Boolean strict) {
@@ -181,106 +180,11 @@ public final class OpenRouterResponsesRequestMapper {
 	}
 
 	private void mapMessage(Message message, List<Object> items) {
-		if (message instanceof AssistantMessage assistant && !CollectionUtils.isEmpty(assistant.getMedia())) {
-			throw new IllegalArgumentException("RESPONSES does not support assistant media history; "
-					+ "attach the media to a UserMessage or use CHAT_COMPLETIONS");
-		}
 		if (message.getMessageType() == MessageType.ASSISTANT) {
-			assistant(message, items);
+			this.assistantReplay.map(message, items);
 		}
 		else {
 			items.add(inputMessage(mapRole(message.getMessageType()), message));
-		}
-	}
-
-	private void assistant(Message message, List<Object> items) {
-		if (message instanceof AssistantMessage assistant && assistant.getParts()
-			.stream()
-			.anyMatch(part -> !StreamingParts.isPartial(part) && MessageParts.responsesItem(part) != null)) {
-			replayParts(assistant, items);
-			return;
-		}
-		// A message without complete Responses parts, such as one stored by 0.3.0 or a
-		// single stream chunk, replays its legacy output snapshot.
-		Object reasoning = message.getMetadata().get(ReasoningMetadata.RESPONSES_ITEMS);
-		if (reasoning instanceof List<?> reasoningItems && !reasoningItems.isEmpty()) {
-			Object output = message.getMetadata().get(ReasoningMetadata.RESPONSES_OUTPUT_ITEMS);
-			if (output instanceof List<?> outputItems && !outputItems.isEmpty()) {
-				validateSnapshot(message, outputItems);
-				// Reasoning must retain its position relative to messages and calls.
-				// Rebuilding these separately changes the provider's continuation.
-				items.addAll(outputItems);
-				return;
-			}
-			throw new IllegalArgumentException("RESPONSES cannot replay reasoning without an output snapshot; "
-					+ "retain the original assistant message or start a new conversation without its reasoning state");
-		}
-		List<@Nullable ResponsesContent> content = new ArrayList<>();
-		if (StringUtils.hasLength(message.getText())) {
-			content.add(new ResponsesContent("output_text", message.getText()));
-		}
-		if (message.getMetadata().get(RefusalMetadata.REFUSAL) instanceof String refusal) {
-			content.add(new ResponsesContent("refusal", null, null, refusal));
-		}
-		if (!content.isEmpty()) {
-			items.add(new ResponsesOutputItem(null, MESSAGE_TYPE, "completed", "assistant", content));
-		}
-		if (message instanceof AssistantMessage assistantMessage) {
-			for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
-				items.add(new ResponsesFunctionCall("function_call", toolCall.id(), toolCall.name(),
-						toolCall.arguments()));
-			}
-		}
-	}
-
-	/**
-	 * One input item per part, in part order. A part that carries the output item it was
-	 * mapped from replays that item verbatim, so reasoning keeps its encrypted content
-	 * and its position before the calls it led to. A text or tool call part without one,
-	 * for example after the text was rewritten, is rebuilt. Reasoning without a Responses
-	 * payload is skipped, as in Spring AI's {@code OpenAiResponsesChatModel}: the API
-	 * does not accept reasoning that another provider or mode produced.
-	 */
-	private void replayParts(AssistantMessage message, List<Object> items) {
-		for (MessagePart part : message.getParts()) {
-			String item = MessageParts.responsesItem(part);
-			if (StreamingParts.isPartial(part)) {
-				continue;
-			}
-			if (item != null) {
-				items.add(this.objectMapper.readTree(item));
-			}
-			else if (part instanceof TextPart text && StringUtils.hasLength(text.text())) {
-				items.add(new ResponsesOutputItem(null, MESSAGE_TYPE, "completed", "assistant",
-						List.of(new ResponsesContent("output_text", text.text()))));
-			}
-			else if (part instanceof ToolCallPart toolCall) {
-				AssistantMessage.ToolCall call = toolCall.toolCall();
-				items.add(new ResponsesFunctionCall("function_call", call.id(), call.name(), call.arguments()));
-			}
-		}
-	}
-
-	private void validateSnapshot(Message message, List<?> outputItems) {
-		// Validate the serialized shape, including raw items and deserialized metadata.
-		List<ResponsesOutputItem> snapshot = Arrays
-			.asList(this.objectMapper.convertValue(outputItems, ResponsesOutputItem[].class));
-		if (!GeneratedImageMapper.responsesMedia(snapshot).isEmpty()) {
-			throw new IllegalArgumentException(
-					"RESPONSES does not support assistant media history in output snapshots; "
-							+ "start a new conversation without its reasoning state");
-		}
-		List<AssistantMessage.ToolCall> calls = message instanceof AssistantMessage assistant ? assistant.getToolCalls()
-				: List.of();
-		if (!Objects.equals(OpenRouterResponsesResponseMapper.text(snapshot),
-				message.getText() != null ? message.getText() : "")
-				|| !Objects.equals(OpenRouterResponsesResponseMapper.toolCalls(null, null, snapshot,
-						OpenRouterDiagnosticSanitizer.keyless()), calls)
-				|| !Objects.equals(RefusalMetadata.responses(snapshot),
-						message.getMetadata().get(RefusalMetadata.REFUSAL))) {
-			throw new IllegalArgumentException("RESPONSES cannot replay a stale assistant output snapshot: "
-					+ "text, tool calls, or refusal metadata changed; retain the original assistant message "
-					+ "or start a new conversation without its reasoning state");
 		}
 	}
 
