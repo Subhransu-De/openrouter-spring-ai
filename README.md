@@ -52,12 +52,12 @@ Add the starter from Maven Central:
 <dependency>
     <groupId>de.subhransu</groupId>
     <artifactId>openrouter-spring-ai-starter</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("de.subhransu:openrouter-spring-ai-starter:0.3.0")
+implementation("de.subhransu:openrouter-spring-ai-starter:0.4.0")
 ```
 
 Use Java 17 or later. See [release compatibility](docs/getting-started.md#release-compatibility) for Spring Boot and Spring AI versions.
@@ -298,7 +298,7 @@ String text = transcriptionModel.transcribe(new FileSystemResource("inspection-n
 | [Images](docs/images.md)                                       | `ImageModel`                               | Generation, streaming, image to image                                                                       |
 | [Embeddings](docs/embeddings.md)                               | `EmbeddingModel`, `DocumentEmbeddingModel` | Text, batches, text and image documents                                                                     |
 | [Speech and transcription](docs/audio.md)                      | `TextToSpeechModel`, `TranscriptionModel`  | Speech, streamed speech, transcription                                                                      |
-| [Decisions](docs/decisions.md)                                 | `DecisionModel`                            | Yes or no, choice and score questions, refusals, fields, conversations and images                           |
+| [Decisions](docs/decisions.md)                                 | `DecisionModel`                            | Yes or no, choice and score questions, refusals, fields, conversations and media                            |
 | [Production](docs/production.md)                               |                                            | Retries, timeouts, limits, cost                                                                             |
 | [Supported API](docs/api.md)                                   |                                            | Types that applications can depend on                                                                       |
 | [Switching from another Spring AI provider](docs/switching.md) |                                            | What to change and what differs                                                                             |
