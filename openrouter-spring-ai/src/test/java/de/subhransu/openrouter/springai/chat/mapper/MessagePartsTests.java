@@ -287,6 +287,27 @@ class MessagePartsTests {
 	}
 
 	@Test
+	void responsesKeepsTheRefusalOfAReplacedMessageItem() {
+		String output = """
+				[{"type":"reasoning","id":"rs1","encrypted_content":"synthetic-encrypted","summary":[]},
+				 {"type":"message","id":"msg1","role":"assistant","status":"completed",
+				  "content":[{"type":"output_text","text":"Checking."},{"type":"refusal","refusal":"No."}]}]
+				""";
+		AssistantMessage reply = new OpenRouterResponsesResponseMapper()
+			.map(this.mapper.readValue("{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":" + output + "}",
+					ResponsesResult.class))
+			.getResult()
+			.getOutput();
+
+		// The reasoning keeps its item, while the message item is replaced with the text.
+		JsonNode input = responsesRequest(reply.mutate().content("Edited.").build()).get("input");
+
+		assertThat(input.get(0).get("id").asString()).isEqualTo("rs1");
+		assertThat(input.get(1).at("/content/0/text").asString()).isEqualTo("Edited.");
+		assertThat(input.get(1).at("/content/1/refusal").asString()).isEqualTo("No.");
+	}
+
+	@Test
 	void responsesReplaysPartsWithoutPayloadsInPartOrder() {
 		AssistantMessage message = AssistantMessage.builder()
 			.parts(List.of(ToolCallPart.of(new AssistantMessage.ToolCall("call1", "function", "lookup", "{}")),

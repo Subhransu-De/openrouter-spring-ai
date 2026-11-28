@@ -34,9 +34,9 @@ import tools.jackson.databind.node.ObjectNode;
  * position before the calls it led to. A text or tool call part whose value no longer
  * matches its item, because it was edited, replays that item with the new value, so its
  * id, phase and refusal stay; a part without an item is rebuilt, plain text in the easy
- * input shape. Reasoning without a Responses payload is skipped, as is generated media:
- * the API accepts neither as input. A message stored by 0.3.0 replays its output
- * snapshot.
+ * input shape. Reasoning without a Responses payload is skipped, since the API does not
+ * accept reasoning another provider produced, and generated media is left out, as in
+ * Spring AI's OpenAI model. A message stored by 0.3.0 replays its output snapshot.
  *
  * @author Subhransu De
  */
@@ -57,16 +57,27 @@ final class ResponsesAssistantReplay {
 		if (!responsesParts && replaySnapshot(message, items)) {
 			return;
 		}
-		// A refusal from another mode is only in the metadata; a Responses message item
-		// carries its own.
-		String refusal = !responsesParts && message.getMetadata().get(RefusalMetadata.REFUSAL) instanceof String text
-				? text : null;
+		// A Responses message item carries its own refusal. The metadata holds it when it
+		// came from another mode, or when the item that carried it was replaced.
+		String refusal = message.getMetadata().get(RefusalMetadata.REFUSAL) instanceof String text
+				&& !(responsesParts && carriesRefusal((AssistantMessage) message)) ? text : null;
 		if (message instanceof AssistantMessage assistant) {
 			replayParts(assistant, refusal, items);
 		}
 		else if (StringUtils.hasLength(message.getText()) || refusal != null) {
 			items.add(messageItem(message.getText(), refusal));
 		}
+	}
+
+	private boolean carriesRefusal(AssistantMessage message) {
+		List<ResponsesOutputItem> stored = message.getParts()
+			.stream()
+			.filter(part -> !StreamingParts.isPartial(part))
+			.map(MessageParts::responsesItem)
+			.filter(Objects::nonNull)
+			.map(this::readItem)
+			.toList();
+		return RefusalMetadata.responses(stored) != null;
 	}
 
 	/**
