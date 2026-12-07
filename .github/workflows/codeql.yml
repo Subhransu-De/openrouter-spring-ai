@@ -51,7 +51,7 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
 
       - name: Build library production code for CodeQL
-        # Manual Java extraction follows compilation: omit Garage and do not compile tests.
+        # Manual Java extraction follows compilation: do not compile tests.
         run: >-
           mvn -B
           -pl openrouter-spring-ai,openrouter-spring-ai-autoconfigure,openrouter-spring-ai-starter

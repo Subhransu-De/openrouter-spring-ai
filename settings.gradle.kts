@@ -13,8 +13,6 @@ pluginManagement {
 	}
 	plugins {
 		id("net.ltgt.errorprone") version pomProperty("error-prone-gradle-plugin.version")
-		id("org.springframework.boot") version pomProperty("spring-boot.version")
-		id("org.graalvm.buildtools.native") version pomProperty("graalvm-buildtools.version")
 	}
 }
 
@@ -38,5 +36,4 @@ include(
 	"openrouter-spring-ai",
 	"openrouter-spring-ai-autoconfigure",
 	"openrouter-spring-ai-starter",
-	"openrouter-spring-ai-samples",
 )

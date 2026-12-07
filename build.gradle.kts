@@ -21,8 +21,6 @@ import org.gradle.testing.jacoco.plugins.JacocoPluginExtension
 plugins {
 	base
 	id("net.ltgt.errorprone") apply false
-	id("org.springframework.boot") apply false
-	id("org.graalvm.buildtools.native") apply false
 }
 
 val pomText = file("pom.xml").readText()
@@ -54,8 +52,6 @@ val libraryProjects =
 	setOf("openrouter-spring-ai", "openrouter-spring-ai-autoconfigure", "openrouter-spring-ai-starter")
 
 extra["archunitVersion"] = archunitVersion
-extra["lombokVersion"] = pomProperty("lombok.version")
-extra["twelveMonkeysVersion"] = pomProperty("twelvemonkeys.version")
 extra["wiremockVersion"] = pomProperty("wiremock.version")
 extra["pitestVersion"] = pomProperty("pitest.version")
 extra["pitestJunitVersion"] = pomProperty("pitest-junit5.version")
@@ -269,17 +265,6 @@ subprojects {
 		}
 		tasks.named("check") {
 			dependsOn(coverageVerification)
-		}
-	}
-
-	if (name == "openrouter-spring-ai-samples") {
-		tasks.withType<Checkstyle>().configureEach {
-			configFile = rootProject.file("config/checkstyle/checkstyle-samples.xml")
-			// Spring AOT sources are generated, not maintained sample code.
-			enabled = JavaVersion.current() >= JavaVersion.VERSION_21 && name in setOf("checkstyleMain", "checkstyleTest")
-		}
-		tasks.withType<Pmd>().configureEach {
-			enabled = name in setOf("pmdMain", "pmdTest")
 		}
 	}
 
