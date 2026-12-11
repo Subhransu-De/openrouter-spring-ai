@@ -28,6 +28,7 @@ public record OpenRouterHttpFailureDetails(@Nullable HttpStatusCode statusCode, 
 	 * Return the parsed error details.
 	 * @return the details, empty when the failure has none; never {@code null}
 	 */
+	@Override
 	public OpenRouterErrorDetails errorDetails() {
 		return Objects.requireNonNull(this.errorDetails);
 	}

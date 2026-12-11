@@ -19,4 +19,14 @@
             com.puppycrawl.tools.checkstyle.checks.coding.RequireThisCheck,
             com.puppycrawl.tools.checkstyle.checks.regexp.RegexpSinglelineJavaCheck"/>
   </module>
+  <module name="com.puppycrawl.tools.checkstyle.TreeWalker">
+    <!-- Suppress one named finding with a reason, never a whole tool or every warning. -->
+    <module name="com.puppycrawl.tools.checkstyle.checks.annotation.SuppressWarningsCheck">
+      <property name="format" value="^\s*+$|^all$|^PMD$"/>
+    </module>
+    <module name="com.puppycrawl.tools.checkstyle.checks.regexp.RegexpSinglelineJavaCheck">
+      <property name="format" value="\bNOPMD\b"/>
+      <property name="message" value="NOPMD silences every PMD rule; use @SuppressWarnings(&quot;PMD.RuleName&quot;) with a reason."/>
+    </module>
+  </module>
 </module>

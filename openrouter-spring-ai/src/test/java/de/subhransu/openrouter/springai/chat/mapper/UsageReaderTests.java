@@ -12,8 +12,6 @@ import de.subhransu.openrouter.springai.api.dto.ResponsesStreamEvent;
 import de.subhransu.openrouter.springai.chat.OpenRouterCostDetails;
 import de.subhransu.openrouter.springai.chat.OpenRouterMetadata;
 import de.subhransu.openrouter.springai.chat.OpenRouterUsage;
-import de.subhransu.openrouter.springai.embedding.mapper.OpenRouterEmbeddingResponseMapper;
-import de.subhransu.openrouter.springai.image.mapper.OpenRouterImageResponseMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
@@ -38,15 +36,15 @@ class UsageReaderTests {
 
 	@Test
 	void readsChatUsageInBothModesForCallsAndStreams() {
-		ChatResponse completion = new OpenRouterChatResponseMapper().map(this.json.readValue("""
+		ChatResponse completion = ResponseMappers.chat().map(this.json.readValue("""
 				{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hi"}}],
 				 "usage":%s}""".formatted(USAGE), ChatCompletionResponse.class));
-		ChatResponse chunk = new OpenRouterStreamingResponseMapper()
-			.map(this.json.readValue("{\"choices\":[],\"usage\":%s}".formatted(USAGE), ChatCompletionChunk.class));
-		ChatResponse responses = new OpenRouterResponsesResponseMapper().map(this.json.readValue("""
+		ChatResponse chunk = ResponseMappers
+			.chunk(this.json.readValue("{\"choices\":[],\"usage\":%s}".formatted(USAGE), ChatCompletionChunk.class));
+		ChatResponse responses = ResponseMappers.responses().map(this.json.readValue("""
 				{"status":"completed","output":[],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15,
 				 "cost":0.002}}""", ResponsesResult.class));
-		ChatResponse responsesStream = new OpenRouterResponsesStreamingResponseMapper().map(this.json.readValue("""
+		ChatResponse responsesStream = ResponseMappers.responsesEvent(this.json.readValue("""
 				{"type":"response.completed","response":{"status":"completed","output":[],
 				 "usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15,"cost":0.002}}}""",
 				ResponsesStreamEvent.class));
@@ -62,9 +60,10 @@ class UsageReaderTests {
 
 	@Test
 	void absentChatUsageReadsAsZeroCountsAndNullValues() {
-		ChatResponse response = new OpenRouterChatResponseMapper().map(this.json.readValue("""
-				{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hi"}}]}""",
-				ChatCompletionResponse.class));
+		ChatResponse response = ResponseMappers.chat()
+			.map(this.json.readValue("""
+					{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hi"}}]}""",
+					ChatCompletionResponse.class));
 
 		assertEmpty(OpenRouterUsage.from(response));
 	}
@@ -85,14 +84,13 @@ class UsageReaderTests {
 
 	@Test
 	void readsEmbeddingUsageOrAnEmptyUsage() {
-		var mapper = new OpenRouterEmbeddingResponseMapper();
 		String body = """
 				{"model":"synthetic/embed","data":[{"index":0,"embedding":[0.1,0.2]}]%s}""";
 
-		OpenRouterUsage reported = OpenRouterUsage
-			.from(mapper.map(this.json.readValue(body.formatted(",\"usage\":" + USAGE), EmbeddingsResponse.class)));
+		OpenRouterUsage reported = OpenRouterUsage.from(ResponseMappers
+			.embed(this.json.readValue(body.formatted(",\"usage\":" + USAGE), EmbeddingsResponse.class)));
 		OpenRouterUsage absent = OpenRouterUsage
-			.from(mapper.map(this.json.readValue(body.formatted(""), EmbeddingsResponse.class)));
+			.from(ResponseMappers.embed(this.json.readValue(body.formatted(""), EmbeddingsResponse.class)));
 
 		assertThat(reported.getCost()).isEqualTo(0.002);
 		assertEmpty(absent);
@@ -100,7 +98,7 @@ class UsageReaderTests {
 
 	@Test
 	void readsImageUsageFromCallsAndStreamEventsUnderThePublicKey() {
-		var mapper = new OpenRouterImageResponseMapper();
+		var mapper = ResponseMappers.image();
 		ImageResponse call = mapper.map(this.json.readValue("""
 				{"created":1,"data":[{"b64_json":"aW1n"}],"usage":%s}""".formatted(USAGE), ImagesResponse.class));
 		ImageResponse completed = mapper.map(this.json.readValue("""

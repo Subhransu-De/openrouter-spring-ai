@@ -4,6 +4,14 @@ Notable changes in each release. The full notes for each release are on the [Rel
 
 ## Unreleased
 
+### Changed
+
+- Minimum Java release target is now Java 21 (0.4.0 and earlier target Java 17).
+
+### Added
+
+- Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
+
 ## [0.4.0](https://github.com/Subhransu-De/openrouter-spring-ai/releases/tag/v0.4.0) - 2026-11-29
 
 Adds an experimental `DecisionModel` on OpenRouter's Decisions API, maps chat replies to Spring AI 2.1 message parts, and adds per-call chat headers and `OpenRouterConnectionDetails`.

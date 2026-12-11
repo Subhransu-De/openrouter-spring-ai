@@ -58,8 +58,8 @@ class ChatStreamBudgetTests {
 		ChatCompletionChunk chunk = chunk("{\"index\":0,\"delta\":{\"reasoning\":\"é😀\"}}");
 		long charge = JSON.writeValueAsBytes(Map.of(ReasoningMetadata.REASONING, "é😀")).length;
 		AtomicBoolean cancelled = new AtomicBoolean();
-		var stream = new OpenRouterStreamingResponseMapper(DIAGNOSTIC + charge * 2, 1)
-			.map(Flux.just(chunk, chunk, chunk).doOnCancel(() -> cancelled.set(true)));
+		var stream = ResponseMappers.chatStream(ResponseMappers.chatStreaming(DIAGNOSTIC + charge * 2, 1),
+				Flux.just(chunk, chunk, chunk).doOnCancel(() -> cancelled.set(true)));
 		for (int subscription = 0; subscription < 2; subscription++) {
 			cancelled.set(false);
 			StepVerifier.create(stream)
@@ -87,8 +87,8 @@ class ChatStreamBudgetTests {
 	void smallMetadataDeltasCannotBypassBudget(String choice) {
 		AtomicBoolean cancelled = new AtomicBoolean();
 		StepVerifier
-			.create(new OpenRouterStreamingResponseMapper(DIAGNOSTIC + 256, 1)
-				.map(Flux.range(0, 1200).map(index -> chunk(choice)).doOnCancel(() -> cancelled.set(true))))
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(DIAGNOSTIC + 256, 1),
+					Flux.range(0, 1200).map(index -> chunk(choice)).doOnCancel(() -> cancelled.set(true))))
 			.thenConsumeWhile(response -> true)
 			.expectError(OpenRouterLimitExceededException.class)
 			.verify();
@@ -99,12 +99,13 @@ class ChatStreamBudgetTests {
 	void rootExtensionsAreChargedWithoutChoices() {
 		var chunk = JSON.readValue("{\"choices\":[],\"opaque\":\"é\"}", ChatCompletionChunk.class);
 		long charge = JSON.writeValueAsBytes(chunk.extensions()).length;
-		StepVerifier.create(new OpenRouterStreamingResponseMapper(charge, 1).map(Flux.just(chunk, chunk)))
+		StepVerifier
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(charge, 1), Flux.just(chunk, chunk)))
 			.expectNextCount(1)
 			.expectError(OpenRouterLimitExceededException.class)
 			.verify();
 		StepVerifier
-			.create(new OpenRouterStreamingResponseMapper(100, 1).map(Flux.range(0, 100)
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(100, 1), Flux.range(0, 100)
 				.map(index -> JSON.readValue("{\"choices\":[],\"key" + index + "\":true}", ChatCompletionChunk.class))))
 			.thenConsumeWhile(response -> true)
 			.expectError(OpenRouterLimitExceededException.class)
@@ -116,14 +117,17 @@ class ChatStreamBudgetTests {
 		var first = chunk("{\"index\":0,\"delta\":{\"content\":\"a\"}}");
 		var second = chunk("{\"index\":1,\"delta\":{\"content\":\"b\"}}");
 		var finish = chunk("{\"index\":0,\"finish_reason\":\"stop\"}");
-		var mapper = new OpenRouterStreamingResponseMapper(DIAGNOSTIC, 1);
-		StepVerifier.create(mapper.map(Flux.just(first, second)))
+		var mapper = ResponseMappers.chatStreaming(DIAGNOSTIC, 1);
+		StepVerifier.create(ResponseMappers.chatStream(mapper, Flux.just(first, second)))
 			.expectNextCount(1)
 			.expectErrorSatisfies(error -> assertThat(((OpenRouterLimitExceededException) error).getLimit())
 				.isEqualTo(Limit.CHAT_STATE_CHOICES))
 			.verify();
-		StepVerifier.create(mapper.map(Flux.just(first, finish, second))).expectNextCount(3).verifyComplete();
-		StepVerifier.create(new OpenRouterStreamingResponseMapper(DIAGNOSTIC, 2).map(Flux.just(first, second)))
+		StepVerifier.create(ResponseMappers.chatStream(mapper, Flux.just(first, finish, second)))
+			.expectNextCount(3)
+			.verifyComplete();
+		StepVerifier
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(DIAGNOSTIC, 2), Flux.just(first, second)))
 			.expectNextCount(1)
 			.expectErrorSatisfies(error -> assertThat(((OpenRouterLimitExceededException) error).getLimit())
 				.isEqualTo(Limit.CHAT_STATE_BYTES))
@@ -136,13 +140,15 @@ class ChatStreamBudgetTests {
 		var second = chunk("{\"index\":1,\"delta\":{\"reasoning\":\"b\"}}");
 		var finish = chunk("{\"index\":0,\"finish_reason\":\"stop\"}");
 		long charge = JSON.writeValueAsBytes(Map.of(ReasoningMetadata.REASONING, "a")).length;
-		var mapper = new OpenRouterStreamingResponseMapper(2 * (DIAGNOSTIC + charge), 2);
-		StepVerifier.create(mapper.map(Flux.just(first, second, first)))
+		var mapper = ResponseMappers.chatStreaming(2 * (DIAGNOSTIC + charge), 2);
+		StepVerifier.create(ResponseMappers.chatStream(mapper, Flux.just(first, second, first)))
 			.expectNextCount(2)
 			.expectError(OpenRouterLimitExceededException.class)
 			.verify();
 		var secondFinished = chunk("{\"index\":1,\"delta\":{\"reasoning\":\"b\"},\"finish_reason\":\"stop\"}");
-		var responses = mapper.map(Flux.just(first, second, finish, secondFinished, first)).collectList().block();
+		var responses = ResponseMappers.chatStream(mapper, Flux.just(first, second, finish, secondFinished, first))
+			.collectList()
+			.block();
 		assertThat(responses).hasSize(5);
 		assertThat(responses.get(0).getResult().getOutput().getMetadata()).containsEntry(ReasoningMetadata.REASONING,
 				"a");
@@ -161,14 +167,15 @@ class ChatStreamBudgetTests {
 		AtomicBoolean cancelled = new AtomicBoolean();
 		var chunk = chunk("{\"index\":0,\"delta\":{\"content\":\"hello\"}}");
 		StepVerifier
-			.create(new OpenRouterStreamingResponseMapper(DIAGNOSTIC, 1)
-				.map(Flux.range(0, 10000).map(index -> chunk).doOnCancel(() -> cancelled.set(true))), 0)
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(DIAGNOSTIC, 1),
+					Flux.range(0, 10000).map(index -> chunk).doOnCancel(() -> cancelled.set(true))), 0)
 			.thenRequest(2000)
 			.expectNextCount(2000)
 			.thenCancel()
 			.verify();
 		assertThat(cancelled).isTrue();
-		StepVerifier.create(new OpenRouterStreamingResponseMapper(DIAGNOSTIC, 1).map(Flux.just(chunk, chunk)))
+		StepVerifier
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(DIAGNOSTIC, 1), Flux.just(chunk, chunk)))
 			.assertNext(response -> assertThat(response.getResult().getOutput().getText()).isEqualTo("hello"))
 			.assertNext(response -> assertThat(response.getResult().getOutput().getText()).isEqualTo("hello"))
 			.verifyComplete();
@@ -182,7 +189,8 @@ class ChatStreamBudgetTests {
 				 "choices":[{"index":0,"delta":{"content":"failure"},
 				 "error":{"code":"502","message":"synthetic"}}]}
 				""", ChatCompletionChunk.class);
-		StepVerifier.create(new OpenRouterStreamingResponseMapper(DIAGNOSTIC, 1).map(Flux.just(first, failed)))
+		StepVerifier
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(DIAGNOSTIC, 1), Flux.just(first, failed)))
 			.expectNextCount(1)
 			.expectErrorSatisfies(error -> assertThat(error).isInstanceOfSatisfying(
 					OpenRouterTransientChoiceException.class,
@@ -199,8 +207,8 @@ class ChatStreamBudgetTests {
 				""".formatted(status), ChatCompletionChunk.class);
 		AtomicBoolean cancelled = new AtomicBoolean();
 		StepVerifier
-			.create(new OpenRouterStreamingResponseMapper(maxBytes, maxChoices)
-				.map(Flux.just(failed).doOnCancel(() -> cancelled.set(true))))
+			.create(ResponseMappers.chatStream(ResponseMappers.chatStreaming(maxBytes, maxChoices),
+					Flux.just(failed).doOnCancel(() -> cancelled.set(true))))
 			.expectError(status == 502 ? OpenRouterTransientChoiceException.class
 					: OpenRouterNonTransientChoiceException.class)
 			.verify();
@@ -209,10 +217,8 @@ class ChatStreamBudgetTests {
 
 	@Test
 	void rejectsNonPositiveLimits() {
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper(0, 1))
-			.isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper(1, 0))
-			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ResponseMappers.chatStreaming(0, 1)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ResponseMappers.chatStreaming(1, 0)).isInstanceOf(IllegalArgumentException.class);
 	}
 
 	private static ChatCompletionChunk chunk(String choice) {

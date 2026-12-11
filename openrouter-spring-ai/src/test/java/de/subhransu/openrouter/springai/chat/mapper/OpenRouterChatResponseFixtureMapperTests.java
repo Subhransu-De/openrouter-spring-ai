@@ -44,9 +44,9 @@ class OpenRouterChatResponseFixtureMapperTests {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
-	private final OpenRouterChatResponseMapper responseMapper = new OpenRouterChatResponseMapper();
+	private final OpenRouterChatResponseMapper responseMapper = ResponseMappers.chat();
 
-	private final OpenRouterStreamingResponseMapper streamingMapper = new OpenRouterStreamingResponseMapper();
+	private final OpenRouterStreamingResponseMapper streamingMapper = ResponseMappers.chatStreaming();
 
 	@Tag("api")
 	@Tag("api.response")
@@ -111,7 +111,8 @@ class OpenRouterChatResponseFixtureMapperTests {
 		ChatCompletionChunk chunk = new ChatCompletionChunk("gen-native", "chat.completion.chunk", 1L, "m", "p",
 				List.of(choice), null, null);
 
-		assertThatThrownBy(() -> this.streamingMapper.map(chunk)).isInstanceOf(OpenRouterChoiceFailure.class)
+		assertThatThrownBy(() -> ResponseMappers.chunk(this.streamingMapper, chunk))
+			.isInstanceOf(OpenRouterChoiceFailure.class)
 			.satisfies(thrown -> {
 				OpenRouterChoiceFailure failure = (OpenRouterChoiceFailure) thrown;
 				assertThat(failure.getCategory()).isEqualTo(category);
@@ -418,7 +419,7 @@ class OpenRouterChatResponseFixtureMapperTests {
 	void mapsStreamingChunkFixtureWithReasoningAndUnknownFields() throws IOException {
 		ChatCompletionChunk chunk = parseFixture("chat-completion-chunk.json", ChatCompletionChunk.class);
 
-		ChatResponse mapped = this.streamingMapper.map(chunk);
+		ChatResponse mapped = ResponseMappers.chunk(this.streamingMapper, chunk);
 
 		assertThat(mapped.getResult().getOutput().getText()).isEqualTo("Hello");
 		assertThat(mapped.getResult().getMetadata().<String>get("openrouter.reasoning")).isEqualTo("warming up");
@@ -446,7 +447,7 @@ class OpenRouterChatResponseFixtureMapperTests {
 	void mapsFinalStreamingUsageChunkFixture() throws IOException {
 		ChatCompletionChunk chunk = parseFixture("chat-completion-chunk-usage.json", ChatCompletionChunk.class);
 
-		ChatResponse mapped = this.streamingMapper.map(chunk);
+		ChatResponse mapped = ResponseMappers.chunk(this.streamingMapper, chunk);
 
 		assertThat(mapped.getResults()).isEmpty();
 		assertThat(mapped.getMetadata().getUsage().getTotalTokens()).isEqualTo(26);
@@ -458,7 +459,7 @@ class OpenRouterChatResponseFixtureMapperTests {
 	void streamingErrorChunkFixtureRaisesApiException() throws IOException {
 		ChatCompletionChunk chunk = parseFixture("chat-completion-chunk-error.json", ChatCompletionChunk.class);
 
-		assertThatThrownBy(() -> this.streamingMapper.map(chunk))
+		assertThatThrownBy(() -> ResponseMappers.chunk(this.streamingMapper, chunk))
 			.isInstanceOfSatisfying(OpenRouterInBandErrorException.class, exception -> {
 				assertThat(exception.getMessage()).isEqualTo(
 						"OpenRouter chat completion stream failed in /chat/completions with status 500 INTERNAL_SERVER_ERROR, category PROVIDER_UNAVAILABLE");

@@ -83,6 +83,6 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           java .github/scripts/TestReport.java diff --head head --base base --pr "$PR" \
-            --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --java 25,21,17 --tables-from 25 --out comments
+            --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --java 25,21 --tables-from 25 --out comments
           cat comments/counts.md comments/timing.md >> "$GITHUB_STEP_SUMMARY"
           bash .github/scripts/post-test-report.sh "$PR" "$HEAD_SHA" comments

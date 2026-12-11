@@ -12,6 +12,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
  *
  * @author Subhransu De
  */
+// AnyNestedCondition reads the nested conditions reflectively.
+@SuppressWarnings("UnusedNestedClass")
 final class OpenRouterModelSelectionCondition extends AnyNestedCondition {
 
 	OpenRouterModelSelectionCondition() {

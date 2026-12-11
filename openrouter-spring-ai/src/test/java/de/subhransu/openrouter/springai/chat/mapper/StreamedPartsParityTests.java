@@ -375,14 +375,14 @@ class StreamedPartsParityTests {
 	}
 
 	private List<ChatResponse> chatStream(ChatCompletionChunk... chunks) {
-		return new OpenRouterStreamingResponseMapper()
-			.map(Flux.just(chunks), new OpenRouterStreamingToolCallAggregator(), null)
+		return ResponseMappers.chatStreaming()
+			.map(Flux.just(chunks), ResponseMappers.aggregator(), null)
 			.collectList()
 			.block();
 	}
 
 	private List<ChatResponse> responsesStream(ResponsesStreamEvent... events) {
-		return new OpenRouterResponsesStreamingResponseMapper().map(Flux.just(events)).collectList().block();
+		return ResponseMappers.responsesStreaming().map(Flux.just(events)).collectList().block();
 	}
 
 	private static List<MessagePart> toolCallDeltas(List<ChatResponse> responses) {
@@ -411,15 +411,16 @@ class StreamedPartsParityTests {
 	}
 
 	private AssistantMessage chatCall(String message) {
-		return new OpenRouterChatResponseMapper().map(this.mapper
-			.readValue("{\"id\":\"gen-1\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"message\":"
-					+ message + "}]}", ChatCompletionResponse.class))
+		return ResponseMappers.chat()
+			.map(this.mapper
+				.readValue("{\"id\":\"gen-1\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"message\":"
+						+ message + "}]}", ChatCompletionResponse.class))
 			.getResult()
 			.getOutput();
 	}
 
 	private AssistantMessage responsesCall(String id, String output) {
-		return new OpenRouterResponsesResponseMapper()
+		return ResponseMappers.responses()
 			.map(this.mapper.readValue("{\"id\":\"" + id + "\",\"status\":\"completed\",\"output\":" + output + "}",
 					ResponsesResult.class))
 			.getResult()

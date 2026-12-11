@@ -142,8 +142,8 @@ class MessagePartsTests {
 						null),
 				chunk(id, "{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"Oslo\\\"}\"}}]}", null),
 				chunk(id, "{}", "tool_calls"));
-		List<ChatResponse> responses = new OpenRouterStreamingResponseMapper()
-			.map(chunks, new OpenRouterStreamingToolCallAggregator(), null)
+		List<ChatResponse> responses = ResponseMappers.chatStreaming()
+			.map(chunks, ResponseMappers.aggregator(), null)
 			.collectList()
 			.block();
 
@@ -186,17 +186,15 @@ class MessagePartsTests {
 				{"id":"gen-1","choices":[{"index":0,"finish_reason":"stop",
 				 "message":{"role":"assistant","content":"","refusal":"Not allowed."}}]}
 				""", ChatCompletionResponse.class);
-		ChatResponse response = new OpenRouterChatResponseMapper().map(wire);
+		ChatResponse response = ResponseMappers.chat().map(wire);
 		assertThat(response.getResult().getMetadata().getFinishReasonCategory())
 			.isEqualTo(FinishReasonCategory.FILTERED);
 		assertThat(chatCall().getResult().getMetadata().getFinishReasonCategory())
 			.isEqualTo(FinishReasonCategory.TOOL_CALL);
 
 		ChatCompletionChunk refusal = chunk("", "{\"refusal\":\"Not allowed.\"}", "stop");
-		assertThat(new OpenRouterStreamingResponseMapper().map(refusal)
-			.getResult()
-			.getMetadata()
-			.getFinishReasonCategory()).isEqualTo(FinishReasonCategory.FILTERED);
+		assertThat(ResponseMappers.chunk(refusal).getResult().getMetadata().getFinishReasonCategory())
+			.isEqualTo(FinishReasonCategory.FILTERED);
 	}
 
 	@Test
@@ -293,7 +291,7 @@ class MessagePartsTests {
 				 {"type":"message","id":"msg1","role":"assistant","status":"completed",
 				  "content":[{"type":"output_text","text":"Checking."},{"type":"refusal","refusal":"No."}]}]
 				""";
-		AssistantMessage reply = new OpenRouterResponsesResponseMapper()
+		AssistantMessage reply = ResponseMappers.responses()
 			.map(this.mapper.readValue("{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":" + output + "}",
 					ResponsesResult.class))
 			.getResult()
@@ -352,9 +350,7 @@ class MessagePartsTests {
 				event("{\"type\":\"response.output_item.done\",\"output_index\":3,\"item\":"
 						+ this.mapper.readTree(RESPONSES_OUTPUT).get(3) + "}"),
 				new ResponsesStreamEvent("response.completed", null, null, terminal, null));
-		List<ChatResponse> responses = new OpenRouterResponsesStreamingResponseMapper().map(events)
-			.collectList()
-			.block();
+		List<ChatResponse> responses = ResponseMappers.responsesStreaming().map(events).collectList().block();
 
 		assertThat(responses).allSatisfy(response -> assertThat(response.getMetadata().getId()).isEqualTo("resp_1"));
 		assertThat(responses.get(8).getResult().getOutput().getParts()).singleElement()
@@ -410,7 +406,7 @@ class MessagePartsTests {
 	}
 
 	private ChatResponse chatCall() {
-		return new OpenRouterChatResponseMapper().map(this.mapper.readValue("""
+		return ResponseMappers.chat().map(this.mapper.readValue("""
 				{"id":"gen-1","model":"synthetic-model","choices":[{"index":0,"finish_reason":"tool_calls",
 				 "message":{"role":"assistant","content":"Checking.","reasoning":"Think.","reasoning_details":%s,
 				 "tool_calls":[%s]}}]}
@@ -423,7 +419,7 @@ class MessagePartsTests {
 	}
 
 	private ChatResponse responsesCall() {
-		return new OpenRouterResponsesResponseMapper().map(terminal());
+		return ResponseMappers.responses().map(terminal());
 	}
 
 	private ChatCompletionChunk chunk(String id, String delta, String finish) {

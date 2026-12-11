@@ -187,13 +187,12 @@ class ResponsesSnapshotHistoryTests {
 				.startWith(this.mapper.readValue(
 						"{\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\"}}",
 						ResponsesStreamEvent.class));
-			new MessageAggregator()
-				.aggregate(new OpenRouterResponsesStreamingResponseMapper().map(events), aggregated::set)
+			new MessageAggregator().aggregate(ResponseMappers.responsesStreaming().map(events), aggregated::set)
 				.blockLast();
 			original = aggregated.get().getResult().getOutput();
 		}
 		else {
-			original = new OpenRouterResponsesResponseMapper().map(wire).getResult().getOutput();
+			original = ResponseMappers.responses().map(wire).getResult().getOutput();
 		}
 		return original;
 	}

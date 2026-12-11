@@ -158,8 +158,7 @@ class OpenRouterModelSelectionAutoConfigurationTests {
 			.withPropertyValues(API_KEY, "spring.ai.model.chat=" + OpenRouterIdentifiers.PROVIDER_ID, EMBEDDING_NONE,
 					IMAGE_NONE, "spring.ai.openrouter.chat.model=anthropic/claude-sonnet-4")
 			.run(context -> {
-				OpenRouterChatOptions options = (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class)
-					.getOptions();
+				OpenRouterChatOptions options = context.getBean(OpenRouterChatModel.class).getOptions();
 				assertThat(options.getModel()).isEqualTo("anthropic/claude-sonnet-4");
 			});
 	}

@@ -15,6 +15,8 @@ final class ReasoningDetailsMerger {
 	private ReasoningDetailsMerger() {
 	}
 
+	// Identity tells whether a fragment continues the active entry.
+	@SuppressWarnings("ReferenceEquality")
 	static List<JsonNode> merge(@Nullable List<? extends @Nullable JsonNode> earlier,
 			@Nullable List<? extends @Nullable JsonNode> fragments) {
 		List<JsonNode> result = new ArrayList<>(ResponseValues.CHAT_COMPLETIONS.items(earlier, "reasoning detail"));
@@ -22,7 +24,7 @@ final class ReasoningDetailsMerger {
 		String activeField = null;
 		StringBuilder text = null;
 		for (JsonNode fragment : ResponseValues.CHAT_COMPLETIONS.items(fragments, "reasoning detail")) {
-			JsonNode previous = result.isEmpty() ? null : result.get(result.size() - 1);
+			JsonNode previous = result.isEmpty() ? null : result.getLast();
 			String field = payloadField(fragment);
 			if (previous != null && field != null && compatible(previous, fragment, field)) {
 				if (active != previous) {

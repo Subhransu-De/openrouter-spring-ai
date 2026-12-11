@@ -112,7 +112,7 @@ final class MessageParts {
 		}
 		if ("image_generation_call".equals(type)) {
 			List<Media> media = GeneratedImageMapper.responsesMedia(List.of(item));
-			return media.isEmpty() ? null : MediaPart.of(media.get(0));
+			return media.isEmpty() ? null : MediaPart.of(media.getFirst());
 		}
 		return new UnknownPart(OpenRouterMetadata.RESPONSES_PROVIDER, StringUtils.hasText(type) ? type : "unknown",
 				json(item), null, Map.of());

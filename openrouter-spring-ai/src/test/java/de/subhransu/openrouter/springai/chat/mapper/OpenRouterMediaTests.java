@@ -25,18 +25,23 @@ class OpenRouterMediaTests {
 	@Test
 	void decodesGeneratedImagesInBothModesForCallsAndStreams() {
 		String images = "\"images\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"" + IMAGE_URL + "\"}}]";
-		Media completion = new OpenRouterChatResponseMapper().map(this.json.readValue("""
-				{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"",%s}}]}"""
-			.formatted(images), ChatCompletionResponse.class)).getResult().getOutput().getMedia().get(0);
-		Media chunk = new OpenRouterStreamingResponseMapper()
-			.map(this.json.readValue("{\"choices\":[{\"index\":0,\"delta\":{%s}}]}".formatted(images),
+		Media completion = ResponseMappers.chat()
+			.map(this.json.readValue("""
+					{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"",%s}}]}"""
+				.formatted(images), ChatCompletionResponse.class))
+			.getResult()
+			.getOutput()
+			.getMedia()
+			.get(0);
+		Media chunk = ResponseMappers
+			.chunk(this.json.readValue("{\"choices\":[{\"index\":0,\"delta\":{%s}}]}".formatted(images),
 					ChatCompletionChunk.class))
 			.getResult()
 			.getOutput()
 			.getMedia()
 			.get(0);
-		Media responses = new OpenRouterResponsesStreamingResponseMapper().map(this.json.readValue("""
-				{"type":"response.output_item.done","item":{"type":"image_generation_call","id":"ig-1",
+		Media responses = ResponseMappers.responsesEvent(this.json.readValue("""
+				{"type":"response.output_item.done","output_index":0,"item":{"type":"image_generation_call","id":"ig-1",
 				 "status":"completed","result":"aW1hZ2Ux"}}""", ResponsesStreamEvent.class))
 			.getResult()
 			.getOutput()

@@ -27,8 +27,7 @@ class OpenRouterAudioPropertiesTests {
 					"spring.ai.openrouter.chat.audio.voice=alloy", "spring.ai.openrouter.chat.audio.format=pcm16")
 			.run(context -> {
 				assertThat(context).hasNotFailed();
-				OpenRouterChatOptions options = (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class)
-					.getOptions();
+				OpenRouterChatOptions options = context.getBean(OpenRouterChatModel.class).getOptions();
 				assertThat(options.getAudio()).isEqualTo(new OpenRouterAudioOptions("alloy", "pcm16"));
 				assertThat(options.getModalities()).containsExactly("text", "audio");
 			});

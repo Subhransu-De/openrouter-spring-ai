@@ -29,7 +29,7 @@ class MetadataReaderTests {
 
 	@Test
 	void readsChatCompletionsCallMetadataWithoutStringKeys() {
-		Generation generation = new OpenRouterChatResponseMapper().map(this.json.readValue("""
+		Generation generation = ResponseMappers.chat().map(this.json.readValue("""
 				{"model":"synthetic/model","choices":[{"index":0,"finish_reason":"length",
 				 "native_finish_reason":"MAX_TOKENS","message":{"role":"assistant","content":"",
 				 "reasoning":"thinking","refusal":"cannot help"}}]}""", ChatCompletionResponse.class)).getResult();
@@ -48,9 +48,10 @@ class MetadataReaderTests {
 
 	@Test
 	void absentValuesReadAsEmpty() {
-		Generation generation = new OpenRouterChatResponseMapper().map(this.json.readValue("""
-				{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hi"}}]}""",
-				ChatCompletionResponse.class))
+		Generation generation = ResponseMappers.chat()
+			.map(this.json.readValue("""
+					{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hi"}}]}""",
+					ChatCompletionResponse.class))
 			.getResult();
 
 		assertThat(OpenRouterMetadata.reasoning(generation)).isEmpty();
@@ -76,8 +77,8 @@ class MetadataReaderTests {
 
 	@Test
 	void readsStreamedChoiceIndexAndReasoningDeltaVersusTextSoFar() {
-		List<ChatResponse> responses = new OpenRouterStreamingResponseMapper()
-			.map(Flux.just(chunk("{\"index\":2,\"delta\":{\"reasoning\":\"one \"}}"),
+		List<ChatResponse> responses = ResponseMappers
+			.chatStream(Flux.just(chunk("{\"index\":2,\"delta\":{\"reasoning\":\"one \"}}"),
 					chunk("{\"index\":2,\"delta\":{\"reasoning\":\"two\"},\"finish_reason\":\"end_turn\"}")))
 			.collectList()
 			.block();
@@ -94,11 +95,13 @@ class MetadataReaderTests {
 
 	@Test
 	void readsResponsesCallMetadata() {
-		Generation generation = new OpenRouterResponsesResponseMapper().map(this.json.readValue("""
-				{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[
-				 {"type":"reasoning","id":"rs-1","content":[{"type":"reasoning_text","text":"thinking"}]},
-				 {"type":"message","id":"msg-1","role":"assistant","content":[{"type":"refusal","refusal":"no"}]}]}""",
-				ResponsesResult.class))
+		Generation generation = ResponseMappers.responses()
+			.map(this.json.readValue(
+					"""
+							{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[
+							 {"type":"reasoning","id":"rs-1","content":[{"type":"reasoning_text","text":"thinking"}]},
+							 {"type":"message","id":"msg-1","role":"assistant","content":[{"type":"refusal","refusal":"no"}]}]}""",
+					ResponsesResult.class))
 			.getResult();
 
 		assertThat(OpenRouterMetadata.reasoning(generation)).contains("thinking");
@@ -111,8 +114,8 @@ class MetadataReaderTests {
 
 	@Test
 	void readsResponsesStreamReasoningDelta() {
-		Generation generation = new OpenRouterResponsesStreamingResponseMapper()
-			.map(this.json.readValue("{\"type\":\"response.reasoning_text.delta\",\"delta\":\"thinking\"}",
+		Generation generation = ResponseMappers
+			.responsesEvent(this.json.readValue("{\"type\":\"response.reasoning_text.delta\",\"delta\":\"thinking\"}",
 					ResponsesStreamEvent.class))
 			.getResult();
 

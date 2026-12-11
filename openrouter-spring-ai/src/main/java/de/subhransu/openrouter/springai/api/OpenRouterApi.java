@@ -30,6 +30,7 @@ import java.util.Collections;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -117,7 +118,8 @@ public class OpenRouterApi {
 		this.objectMapper = builder.objectMapper;
 		this.customObjectMapper = builder.customObjectMapper;
 		this.eventBinder = new StreamEventBinder(this.objectMapper, !this.customObjectMapper);
-		this.httpExceptionFactory = new OpenRouterHttpExceptionFactory(this.objectMapper, builder.apiKey);
+		this.httpExceptionFactory = new OpenRouterHttpExceptionFactory(this.objectMapper, builder.apiKey,
+				Clock.systemUTC());
 		this.diagnosticSanitizer = OpenRouterDiagnosticSanitizer.forApiKey(builder.apiKey);
 		this.timeout = builder.timeout;
 		Assert.isTrue(builder.maxResponseBodyBytes > 0, "Maximum response body size must be greater than zero");
@@ -564,17 +566,17 @@ public class OpenRouterApi {
 	}
 
 	private boolean isTerminalEvent(Object event) {
-		if (event instanceof ResponsesStreamEvent response) {
-			var type = response.type();
-			return "response.completed".equals(type) || "response.failed".equals(type)
-					|| "response.incomplete".equals(type) || "error".equals(type)
-					|| type != null && type.endsWith(".error");
-		}
-		if (event instanceof ImagesStreamEvent image) {
+		return switch (event) {
+			case ResponsesStreamEvent response -> {
+				var type = response.type();
+				yield "response.completed".equals(type) || "response.failed".equals(type)
+						|| "response.incomplete".equals(type) || "error".equals(type)
+						|| type != null && type.endsWith(".error");
+			}
 			// A completed image is not the end of the request; image SSE ends at [DONE].
-			return ImagesStreamEvent.ERROR.equals(image.type());
-		}
-		return false;
+			case ImagesStreamEvent image -> ImagesStreamEvent.ERROR.equals(image.type());
+			default -> false;
+		};
 	}
 
 	private <T> T readEvent(String line, @Nullable ObjectReader reader, Class<T> eventType, String uri) {
@@ -691,7 +693,7 @@ public class OpenRouterApi {
 		}
 
 		private <T> T decode(ObjectMapper objectMapper, Class<T> responseType) throws IOException {
-			return objectMapper.readValue(chunks.size() == 1 ? chunks.get(0) : bytes(), responseType);
+			return objectMapper.readValue(chunks.size() == 1 ? chunks.getFirst() : bytes(), responseType);
 		}
 
 		private byte[] bytes() throws IOException {

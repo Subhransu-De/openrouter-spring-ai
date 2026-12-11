@@ -42,7 +42,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk chunk = new ObjectMapper().readValue("""
 				{"choices":[{"index":0,"delta":{"content":"text"}},null]}
 				""", ChatCompletionChunk.class);
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper(1, 1).map(chunk))
+		assertThatThrownBy(() -> ResponseMappers.chunk(ResponseMappers.chatStreaming(1, 1), chunk))
 			.isInstanceOf(OpenRouterProtocolException.class)
 			.hasMessage("OpenRouter response requires choice");
 	}
@@ -54,9 +54,9 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk chunk = new ObjectMapper().readValue("""
 				{"choices":[null,{"index":1,"error":{"code":"502","message":"synthetic"}}]}
 				""", ChatCompletionChunk.class);
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper(1, 1).map(chunk)).isInstanceOfSatisfying(
-				OpenRouterTransientChoiceException.class,
-				error -> assertThat(error.getErrorDetails().choiceIndex()).isEqualTo(1));
+		assertThatThrownBy(() -> ResponseMappers.chunk(ResponseMappers.chatStreaming(1, 1), chunk))
+			.isInstanceOfSatisfying(OpenRouterTransientChoiceException.class,
+					error -> assertThat(error.getErrorDetails().choiceIndex()).isEqualTo(1));
 	}
 
 	@Tag("streaming")
@@ -66,7 +66,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk chunk = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(new Choice(0, null, new Delta("assistant", "hello", null, null), null, null)), null, null);
 
-		ChatResponse mapped = new OpenRouterStreamingResponseMapper().map(chunk);
+		ChatResponse mapped = ResponseMappers.chunk(chunk);
 
 		assertThat(mapped.getResult().getOutput().getText()).isEqualTo("hello");
 		assertThat(mapped.getMetadata().getId()).isEqualTo("gen-1");
@@ -79,7 +79,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk chunk = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(new Choice(7, null, new Delta("assistant", "hello", null, null), null, null)), null, null);
 
-		ChatResponse mapped = new OpenRouterStreamingResponseMapper().map(chunk);
+		ChatResponse mapped = ResponseMappers.chunk(chunk);
 
 		assertThat(mapped.getResult().getMetadata().<Integer>get("openrouter.choice_index")).isEqualTo(7);
 	}
@@ -98,7 +98,7 @@ class OpenRouterStreamingResponseMapperTests {
 						"tool_calls", "tool_calls")),
 				null, null);
 
-		ChatResponse mapped = new OpenRouterStreamingResponseMapper().map(chunk);
+		ChatResponse mapped = ResponseMappers.chunk(chunk);
 
 		assertThat(mapped.hasToolCalls()).isTrue();
 		assertThat(mapped.getResult().getOutput().getToolCalls().get(0).id()).isEqualTo("call-9");
@@ -116,8 +116,7 @@ class OpenRouterStreamingResponseMapperTests {
 				new ResponseError("server_error",
 						"Provider disconnected unexpectedly\r\nforged\u001B[31m Bearer stream-secret"));
 
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper().map(chunk))
-			.isInstanceOf(OpenRouterInBandErrorException.class)
+		assertThatThrownBy(() -> ResponseMappers.chunk(chunk)).isInstanceOf(OpenRouterInBandErrorException.class)
 			.hasMessage(MID_STREAM_FAILURE)
 			.satisfies(thrown -> {
 				OpenRouterInBandErrorException ex = (OpenRouterInBandErrorException) thrown;
@@ -138,8 +137,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk chunk = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai", null, null,
 				new ResponseError("server_error", null));
 
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper().map(chunk))
-			.isInstanceOf(OpenRouterInBandErrorException.class)
+		assertThatThrownBy(() -> ResponseMappers.chunk(chunk)).isInstanceOf(OpenRouterInBandErrorException.class)
 			.hasMessage(MID_STREAM_FAILURE);
 	}
 
@@ -152,7 +150,7 @@ class OpenRouterStreamingResponseMapperTests {
 				 "error_type":"authentication"}}
 				""", ChatCompletionChunk.class);
 
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper().map(chunk))
+		assertThatThrownBy(() -> ResponseMappers.chunk(chunk))
 			.isInstanceOfSatisfying(OpenRouterInBandErrorException.class, exception -> {
 				assertThat(exception.getCategory()).isEqualTo(OpenRouterErrorCategory.AUTHENTICATION);
 				assertThat(exception.getErrorDetails().message()).isEqualTo("{\"detail\":\"invalid key\"}");
@@ -168,7 +166,7 @@ class OpenRouterStreamingResponseMapperTests {
 				 "error_type":{"kind":"authentication"}}}
 				""", ChatCompletionChunk.class);
 
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper().map(chunk))
+		assertThatThrownBy(() -> ResponseMappers.chunk(chunk))
 			.isInstanceOfSatisfying(OpenRouterInBandErrorException.class, exception -> {
 				assertThat(exception.getCategory()).isEqualTo(OpenRouterErrorCategory.UNKNOWN);
 				assertThat(exception.getErrorDetails().code()).isEqualTo("invalid_api_key");
@@ -186,7 +184,7 @@ class OpenRouterStreamingResponseMapperTests {
 			.of(new Choice(0, null, new Delta("assistant", "partial output", null, null), "error", "error", error)),
 				null, null);
 
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper().map(chunk))
+		assertThatThrownBy(() -> ResponseMappers.chunk(chunk))
 			.isInstanceOfSatisfying(OpenRouterTransientChoiceException.class, exception -> {
 				assertThat(exception.getErrorDetails().choiceIndex()).isZero();
 				assertThat(exception.getErrorDetails().partialOutput()).isEqualTo("partial output");
@@ -206,7 +204,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk failed = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(new Choice(0, null, new Delta(null, "", null, null), "error", "error", error)), null, null);
 
-		StepVerifier.create(new OpenRouterStreamingResponseMapper().map(Flux.just(partial, failed)))
+		StepVerifier.create(ResponseMappers.chatStream(Flux.just(partial, failed)))
 			.assertNext(response -> assertThat(response.getResult().getOutput().getText()).isEqualTo("partial output"))
 			.expectErrorSatisfies(thrown -> {
 				assertThat(thrown).isInstanceOf(OpenRouterTransientChoiceException.class);
@@ -229,7 +227,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk failed = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(new Choice(0, null, new Delta(null, "", null, null), "error", "error", error)), null, null);
 
-		StepVerifier.create(new OpenRouterStreamingResponseMapper().map(Flux.just(partial, failed)))
+		StepVerifier.create(ResponseMappers.chatStream(Flux.just(partial, failed)))
 			.expectNextCount(1)
 			.expectErrorSatisfies(thrown -> {
 				assertThat(thrown).isInstanceOf(OpenRouterTransientChoiceException.class);
@@ -256,7 +254,7 @@ class OpenRouterStreamingResponseMapperTests {
 						List.of(new Choice(0, null, new Delta(null, tail, null, null), "error", null,
 								new ChoiceError("502", "synthetic", Map.of()))),
 						null, null);
-				StepVerifier.create(new OpenRouterStreamingResponseMapper().map(Flux.just(first, failure)))
+				StepVerifier.create(ResponseMappers.chatStream(Flux.just(first, failure)))
 					.expectNextCount(1)
 					.expectErrorSatisfies(error -> assertThat(error)
 						.isInstanceOfSatisfying(OpenRouterTransientChoiceException.class, exception -> {
@@ -290,7 +288,7 @@ class OpenRouterStreamingResponseMapperTests {
 					List.of(new Choice(0, null, new Delta(null, content, null, null), "error", null,
 							new ChoiceError("502", "synthetic", Map.of()))),
 					null, null);
-			StepVerifier.create(mapper.map(Flux.just(failure)))
+			StepVerifier.create(ResponseMappers.chatStream(mapper, Flux.just(failure)))
 				.expectErrorSatisfies(error -> assertThat(error)
 					.isInstanceOfSatisfying(OpenRouterTransientChoiceException.class, exception -> {
 						assertThat(exception.getErrorDetails().partialOutput()).isEqualTo(expected.get(content));
@@ -312,7 +310,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk chunk = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(successful, failed), null, null);
 
-		assertThatThrownBy(() -> new OpenRouterStreamingResponseMapper().map(chunk)).isInstanceOfSatisfying(
+		assertThatThrownBy(() -> ResponseMappers.chunk(chunk)).isInstanceOfSatisfying(
 				OpenRouterNonTransientChoiceException.class,
 				exception -> assertThat(exception.getErrorDetails().choiceIndex()).isEqualTo(1));
 	}
@@ -324,7 +322,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk chunk = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(new Choice(0, null, null, null, null)), null, null);
 
-		ChatResponse mapped = new OpenRouterStreamingResponseMapper().map(chunk);
+		ChatResponse mapped = ResponseMappers.chunk(chunk);
 
 		assertThat(mapped.getResult().getOutput().getText()).isEmpty();
 	}
@@ -337,7 +335,7 @@ class OpenRouterStreamingResponseMapperTests {
 				"openai", List.of(new Choice(0, null, new Delta("assistant", "", "thinking aloud", null), null, null)),
 				null, null);
 
-		ChatResponse mapped = new OpenRouterStreamingResponseMapper().map(chunk);
+		ChatResponse mapped = ResponseMappers.chunk(chunk);
 
 		assertThat(mapped.getResult().getMetadata().<String>get("openrouter.reasoning")).isEqualTo("thinking aloud");
 	}
@@ -351,7 +349,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk terminal = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(new Choice(0, null, new Delta("assistant", null, null, null), "stop", "stop")), null, null);
 
-		ChatResponse mapped = new OpenRouterStreamingResponseMapper().map(terminal);
+		ChatResponse mapped = ResponseMappers.chunk(terminal);
 
 		assertThat(mapped.getResult().getOutput().getText()).isEmpty();
 		assertThat(mapped.getResult().getMetadata().getFinishReason()).isEqualTo("STOP");
@@ -364,7 +362,7 @@ class OpenRouterStreamingResponseMapperTests {
 		ChatCompletionChunk usageChunk = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai",
 				List.of(), new Usage(5, 2, 7, null, null, null, null, null, null), null);
 
-		ChatResponse mapped = new OpenRouterStreamingResponseMapper().map(usageChunk);
+		ChatResponse mapped = ResponseMappers.chunk(usageChunk);
 
 		assertThat(mapped.getResults()).isEmpty();
 		assertThat(mapped.getMetadata().getUsage().getTotalTokens()).isEqualTo(7);

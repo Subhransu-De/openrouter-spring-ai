@@ -35,8 +35,7 @@ class OpenRouterSessionAndTracePropertiesTests {
 			.withPropertyValues(properties("image"))
 			.run(context -> {
 				assertThat(context).hasNotFailed();
-				OpenRouterChatOptions chat = (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class)
-					.getOptions();
+				OpenRouterChatOptions chat = context.getBean(OpenRouterChatModel.class).getOptions();
 				var embedding = context.getBean(OpenRouterEmbeddingModel.class).getOptions();
 				var image = context.getBean(OpenRouterImageModel.class).getOptions();
 				assertThat(chat.getSessionId()).isEqualTo("default-session");
@@ -51,8 +50,7 @@ class OpenRouterSessionAndTracePropertiesTests {
 	@Test
 	void unsetPropertiesLeaveSessionAndTraceUnset() {
 		this.runner.run(context -> {
-			OpenRouterChatOptions chat = (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class)
-				.getOptions();
+			OpenRouterChatOptions chat = context.getBean(OpenRouterChatModel.class).getOptions();
 			assertThat(chat.getSessionId()).isNull();
 			assertThat(chat.getTrace()).isNull();
 			assertThat(context.getBean(OpenRouterEmbeddingModel.class).getOptions().getTrace()).isNull();

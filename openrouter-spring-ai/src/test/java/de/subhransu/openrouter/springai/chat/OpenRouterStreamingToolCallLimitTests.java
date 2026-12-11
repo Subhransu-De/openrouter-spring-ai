@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.chat;
 
+import de.subhransu.openrouter.springai.chat.mapper.ResponseMappers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,7 +80,7 @@ class OpenRouterStreamingToolCallLimitTests {
 		ChatCompletionChunk last = finishChunk();
 		OpenRouterStreamingToolCallAggregator aggregator = aggregator(serializedBytes(first) + serializedBytes(last), 2,
 				TEST_DURATION);
-		StepVerifier.create(aggregator.aggregate(Flux.just(first, last, first, last)))
+		StepVerifier.create(ResponseMappers.aggregate(aggregator, Flux.just(first, last, first, last)))
 			.expectNextCount(2)
 			.verifyComplete();
 	}
@@ -94,8 +95,8 @@ class OpenRouterStreamingToolCallLimitTests {
 				ChatCompletionChunk.class);
 		long bytes = serializedBytes(first) + serializedBytes(choiceLess) + serializedBytes(last);
 		StepVerifier
-			.create(aggregator(bytes, 3, TEST_DURATION)
-				.aggregate(Flux.just(first, choiceLess, last, first, choiceLess, last, first, last)))
+			.create(ResponseMappers.aggregate(aggregator(bytes, 3, TEST_DURATION),
+					Flux.just(first, choiceLess, last, first, choiceLess, last, first, last)))
 			.assertNext(merged -> assertThat(merged.usage().totalTokens()).isEqualTo(3))
 			.assertNext(merged -> assertThat(merged.usage().totalTokens()).isEqualTo(3))
 			.assertNext(merged -> assertThat(merged.usage()).isNull())
@@ -108,7 +109,8 @@ class OpenRouterStreamingToolCallLimitTests {
 	void choiceLessChunksCountAgainstTheSharedBudget() {
 		ChatCompletionChunk concurrent = chunk(List.of(toolChoice(0, "first", "{"), toolChoice(1, "second", "{")));
 		StepVerifier
-			.create(aggregator(Long.MAX_VALUE, 2, TEST_DURATION).aggregate(Flux.just(concurrent, chunk(List.of()))))
+			.create(ResponseMappers.aggregate(aggregator(Long.MAX_VALUE, 2, TEST_DURATION),
+					Flux.just(concurrent, chunk(List.of()))))
 			.expectErrorSatisfies(error -> {
 				assertThat(error).isInstanceOf(OpenRouterLimitExceededException.class);
 				assertThat(((OpenRouterLimitExceededException) error).getObservedValue()).isEqualTo(3);
@@ -138,8 +140,9 @@ class OpenRouterStreamingToolCallLimitTests {
 				default -> Flux.never();
 			};
 			int maxChunks = termination.equals("limit") ? 1 : 2;
-			Disposable subscription = aggregator(Long.MAX_VALUE, maxChunks, TEST_DURATION)
-				.aggregate(Flux.just(toolChunk("{}")).concatWith(tail))
+			Disposable subscription = ResponseMappers
+				.aggregate(aggregator(Long.MAX_VALUE, maxChunks, TEST_DURATION),
+						Flux.just(toolChunk("{}")).concatWith(tail))
 				.subscribe(ignored -> {
 				}, error -> {
 				});
@@ -167,7 +170,8 @@ class OpenRouterStreamingToolCallLimitTests {
 	void acceptsToolCallBytesThroughTheExactLimit(long maxBytes) {
 		OpenRouterStreamingToolCallAggregator aggregator = aggregator(maxBytes, 2, TEST_DURATION);
 
-		StepVerifier.create(aggregator.aggregate(Flux.just(toolChunk("{\"city\":\"Berlin\"}"), finishChunk())))
+		StepVerifier
+			.create(ResponseMappers.aggregate(aggregator, Flux.just(toolChunk("{\"city\":\"Berlin\"}"), finishChunk())))
 			.assertNext(merged -> assertThat(merged.choices().get(0).delta().toolCalls().get(0).function().arguments())
 				.isEqualTo("{\"city\":\"Berlin\"}"))
 			.verifyComplete();
@@ -181,14 +185,14 @@ class OpenRouterStreamingToolCallLimitTests {
 		List<ChatCompletionChunk> chunks = List.of(toolChunk("{\"city\":"), toolChunk("\"Berlin\"}"), finishChunk());
 		long bytes = chunks.stream().mapToLong(chunk -> mapper.writeValueAsBytes(chunk).length).sum();
 
-		StepVerifier
-			.create(new OpenRouterStreamingToolCallAggregator(mapper, bytes, 3, TEST_DURATION)
-				.aggregate(Flux.fromIterable(chunks)))
+		StepVerifier.create(ResponseMappers.aggregate(
+				new OpenRouterStreamingToolCallAggregator(mapper, bytes, 3, TEST_DURATION), Flux.fromIterable(chunks)))
 			.expectNextCount(1)
 			.verifyComplete();
 		StepVerifier
-			.create(new OpenRouterStreamingToolCallAggregator(mapper, bytes - 1, 3, TEST_DURATION)
-				.aggregate(Flux.fromIterable(chunks)))
+			.create(ResponseMappers.aggregate(
+					new OpenRouterStreamingToolCallAggregator(mapper, bytes - 1, 3, TEST_DURATION),
+					Flux.fromIterable(chunks)))
 			.expectErrorSatisfies(thrown -> assertThat(((OpenRouterLimitExceededException) thrown).getObservedValue())
 				.isEqualTo(bytes))
 			.verify();
@@ -234,7 +238,9 @@ class OpenRouterStreamingToolCallLimitTests {
 		OpenRouterStreamingToolCallAggregator aggregator = aggregator(serializedBytes(complete), maxChunks,
 				TEST_DURATION);
 
-		StepVerifier.create(aggregator.aggregate(Flux.just(complete))).expectNextCount(1).verifyComplete();
+		StepVerifier.create(ResponseMappers.aggregate(aggregator, Flux.just(complete)))
+			.expectNextCount(1)
+			.verifyComplete();
 	}
 
 	static Stream<Arguments> acceptedChunkBoundaries() {
@@ -252,7 +258,7 @@ class OpenRouterStreamingToolCallLimitTests {
 			.concat(Flux.just(toolChunk("{"), toolChunk("\"city\":"), finishChunk()), Flux.never())
 			.doOnCancel(() -> cancelled.set(true));
 
-		StepVerifier.create(aggregator.aggregate(source)).expectErrorSatisfies(thrown -> {
+		StepVerifier.create(ResponseMappers.aggregate(aggregator, source)).expectErrorSatisfies(thrown -> {
 			assertThat(thrown).isInstanceOf(OpenRouterLimitExceededException.class);
 			assertThat(((OpenRouterLimitExceededException) thrown).getLimit()).isEqualTo(expectedLimit);
 		}).verify(VERIFY_TIMEOUT);
@@ -279,7 +285,7 @@ class OpenRouterStreamingToolCallLimitTests {
 		Flux<ChatCompletionChunk> source = Flux.concat(Flux.just(toolChunk("{")), Flux.never())
 			.doOnCancel(() -> cancelled.set(true));
 
-		StepVerifier.withVirtualTime(() -> aggregator.aggregate(source))
+		StepVerifier.withVirtualTime(() -> ResponseMappers.aggregate(aggregator, source))
 			.expectSubscription()
 			.thenAwait(duration)
 			.expectErrorSatisfies(thrown -> {
@@ -301,7 +307,7 @@ class OpenRouterStreamingToolCallLimitTests {
 		Flux<ChatCompletionChunk> source = Flux.concat(Flux.just(concurrent, toolChunk("\"city\":")), Flux.never())
 			.doOnCancel(() -> cancelled.set(true));
 
-		StepVerifier.create(aggregator.aggregate(source)).expectErrorSatisfies(thrown -> {
+		StepVerifier.create(ResponseMappers.aggregate(aggregator, source)).expectErrorSatisfies(thrown -> {
 			assertThat(thrown).isInstanceOf(OpenRouterLimitExceededException.class);
 			assertThat(((OpenRouterLimitExceededException) thrown).getLimit())
 				.isEqualTo(OpenRouterLimitExceededException.Limit.STREAMING_TOOL_CALL_CHUNKS);
@@ -320,7 +326,7 @@ class OpenRouterStreamingToolCallLimitTests {
 		Flux<ChatCompletionChunk> source = Flux.concat(Flux.just(chunk(List.of(first, second))), Flux.never())
 			.doOnCancel(() -> cancelled.set(true));
 
-		StepVerifier.create(aggregator.aggregate(source)).expectErrorSatisfies(thrown -> {
+		StepVerifier.create(ResponseMappers.aggregate(aggregator, source)).expectErrorSatisfies(thrown -> {
 			assertThat(thrown).isInstanceOf(OpenRouterLimitExceededException.class);
 			assertThat(((OpenRouterLimitExceededException) thrown).getLimit())
 				.isEqualTo(OpenRouterLimitExceededException.Limit.STREAMING_TOOL_CALL_BYTES);

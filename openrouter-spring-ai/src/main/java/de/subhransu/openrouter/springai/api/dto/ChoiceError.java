@@ -27,6 +27,7 @@ public record ChoiceError(@Nullable String code, @Nullable String message,
 		metadata = metadata == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(metadata));
 	}
 
+	@Override
 	public Map<String, @Nullable Object> metadata() {
 		return Objects.requireNonNull(this.metadata);
 	}

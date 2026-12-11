@@ -57,7 +57,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 
 	private static final String MODEL = "openai/gpt-5.4-mini";
 
-	private final OpenRouterStreamingToolCallAggregator aggregator = new OpenRouterStreamingToolCallAggregator();
+	private final OpenRouterStreamingToolCallAggregator aggregator = ResponseMappers.aggregator();
 
 	@Tag("tools")
 	@Tag("tools.stream-assembly")
@@ -76,7 +76,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 							chunk(new Choice(0, null, new Delta(null, third, first, null, null, null, second), null,
 									null)),
 							chunk(finishChoice(0)));
-					StepVerifier.create(this.aggregator.aggregate(source)).assertNext(merged -> {
+					StepVerifier.create(ResponseMappers.aggregate(this.aggregator, source)).assertNext(merged -> {
 						Delta delta = merged.choices().get(0).delta();
 						assertThat(delta.content()).isEqualTo(expectedText(first, second, third));
 						assertThat(delta.reasoning()).isEqualTo(expectedText(second, third, first));
@@ -97,7 +97,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		ChatCompletionChunk last = chunk(finishChoice(0));
 
 		List<OpenRouterStreamingToolCallAggregator.Output> outputs = this.aggregator
-			.aggregate(Flux.just(first, text, second, last), true)
+			.aggregate(Flux.just(first, text, second, last))
 			.collectList()
 			.block();
 		assertThat(outputs).extracting(OpenRouterStreamingToolCallAggregator.Output::toolCallDelta)
@@ -106,20 +106,17 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		assertThat(outputs.get(1).chunk()).isEqualTo(second);
 		assertThat(outputs.get(2).chunk().choices().get(0).delta().toolCalls().get(0).function().arguments())
 			.isEqualTo("{\"city\":\"Oslo\"}");
-		assertThat(this.aggregator.aggregate(Flux.just(first, text, second, last), false).collectList().block())
-			.extracting(OpenRouterStreamingToolCallAggregator.Output::toolCallDelta)
-			.containsExactly(false);
 		// A call that completes in the chunk it starts in has no delta.
 		Choice whole = toolFragment(0, 0, "call-0", "lookup", "{}");
 		ChatCompletionChunk complete = chunk(new Choice(0, null, whole.delta(), "tool_calls", null, null, Map.of()));
-		assertThat(this.aggregator.aggregate(Flux.just(complete), true).collectList().block())
+		assertThat(this.aggregator.aggregate(Flux.just(complete)).collectList().block())
 			.extracting(OpenRouterStreamingToolCallAggregator.Output::toolCallDelta)
 			.containsExactly(false);
 		// The finish chunk of a call that already streamed carries its last fragment.
 		Choice tail = toolFragment(0, 0, null, null, "\"Oslo\"}");
 		ChatCompletionChunk finish = chunk(new Choice(0, null, tail.delta(), "tool_calls", null, null, Map.of()));
 		List<OpenRouterStreamingToolCallAggregator.Output> finished = this.aggregator
-			.aggregate(Flux.just(first, finish), true)
+			.aggregate(Flux.just(first, finish))
 			.collectList()
 			.block();
 		assertThat(finished).extracting(OpenRouterStreamingToolCallAggregator.Output::toolCallDelta)
@@ -128,7 +125,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		// A failed choice has no delta: the merged chunk reports the failure.
 		ChatCompletionChunk failure = chunk(new Choice(0, null, tail.delta(), null, null,
 				new ChoiceError("503", "Provider failed during tool call", Map.of())));
-		assertThat(this.aggregator.aggregate(Flux.just(first, failure), true).collectList().block())
+		assertThat(this.aggregator.aggregate(Flux.just(first, failure)).collectList().block())
 			.extracting(OpenRouterStreamingToolCallAggregator.Output::toolCallDelta)
 			.containsExactly(true, false);
 	}
@@ -167,7 +164,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 							chunk(new Choice(0, null, start.delta(), null, null, null, first)),
 							chunk(new Choice(0, null, null, null, null, null, second)),
 							chunk(new Choice(0, null, null, null, null, null, third)), chunk(finishChoice(0)));
-					StepVerifier.create(this.aggregator.aggregate(source))
+					StepVerifier.create(ResponseMappers.aggregate(this.aggregator, source))
 						.assertNext(merged -> assertThat(merged.choices().get(0).extensions()).isEqualTo(expected))
 						.verifyComplete();
 				}
@@ -182,7 +179,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		Flux<ChatCompletionChunk> source = Flux.just(chunk(textChoice(0, "Checking")),
 				chunk(toolFragment(0, 0, "call-0", "lookup", "{")), chunk(toolFragment(0, 0, null, null, "}")),
 				chunk(finishChoice(0)));
-		StepVerifier.create(this.aggregator.aggregate(source), 1)
+		StepVerifier.create(ResponseMappers.aggregate(this.aggregator, source), 1)
 			.assertNext(value -> assertThat(value.choices().get(0).delta().content()).isEqualTo("Checking"))
 			.thenRequest(1)
 			.assertNext(value -> assertThat(value.choices().get(0).delta().toolCalls().get(0).function().arguments())
@@ -196,7 +193,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Test
 	void cancellationBeforeDemandCancelsTheSource() {
 		TestPublisher<ChatCompletionChunk> source = TestPublisher.create();
-		StepVerifier.create(this.aggregator.aggregate(source.flux()), 0).thenCancel().verify();
+		StepVerifier.create(ResponseMappers.aggregate(this.aggregator, source.flux()), 0).thenCancel().verify();
 		source.assertCancelled();
 	}
 
@@ -215,7 +212,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 			}
 
 		};
-		this.aggregator.aggregate(source).subscribe(downstream);
+		ResponseMappers.aggregate(this.aggregator, source).subscribe(downstream);
 		verifyNoInteractions(subscription);
 		downstream.request(2);
 		verify(subscription).request(2);
@@ -230,7 +227,8 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	void demandSaturatesWhileWaitingForTheUpstreamSubscription() {
 		AtomicReference<Subscriber<? super ChatCompletionChunk>> upstream = new AtomicReference<>();
 		Subscription subscription = mock(Subscription.class);
-		StepVerifier.create(this.aggregator.aggregate(Flux.<ChatCompletionChunk>from(upstream::set)), 0)
+		StepVerifier
+			.create(ResponseMappers.aggregate(this.aggregator, Flux.<ChatCompletionChunk>from(upstream::set)), 0)
 			.thenRequest(Long.MAX_VALUE - 1)
 			.thenRequest(10)
 			.then(() -> {
@@ -260,13 +258,15 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		ChatCompletionChunk last = mapper.readValue("""
 				{"choices":[{"finish_reason":"tool_calls"}]}
 				""", ChatCompletionChunk.class);
-		StepVerifier.create(this.aggregator.aggregate(Flux.just(first, next, last))).assertNext(merged -> {
-			assertThat(merged.choices().get(0).delta().toolCalls()).containsExactly(
-					new ToolCall("first", null, new FunctionCall("lookup", "{}"), 7),
-					new ToolCall("second", null, new FunctionCall("lookup", "{}"), null),
-					new ToolCall("third", null, new FunctionCall("lookup", "{}"), null),
-					new ToolCall("fourth", null, new FunctionCall("lookup", "{}"), null));
-		}).verifyComplete();
+		StepVerifier.create(ResponseMappers.aggregate(this.aggregator, Flux.just(first, next, last)))
+			.assertNext(merged -> {
+				assertThat(merged.choices().get(0).delta().toolCalls()).containsExactly(
+						new ToolCall("first", null, new FunctionCall("lookup", "{}"), 7),
+						new ToolCall("second", null, new FunctionCall("lookup", "{}"), null),
+						new ToolCall("third", null, new FunctionCall("lookup", "{}"), null),
+						new ToolCall("fourth", null, new FunctionCall("lookup", "{}"), null));
+			})
+			.verifyComplete();
 	}
 
 	@Tag("tools")
@@ -280,7 +280,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		AtomicBoolean cancelled = new AtomicBoolean();
 		Flux<ChatCompletionChunk> source = Flux.concat(Flux.just(malformed), Flux.never())
 			.doOnCancel(() -> cancelled.set(true));
-		StepVerifier.create(new OpenRouterStreamingResponseMapper().map(this.aggregator.aggregate(source)))
+		StepVerifier.create(ResponseMappers.chatStream(ResponseMappers.aggregate(this.aggregator, source)))
 			.expectError(OpenRouterProtocolException.class)
 			.verify(Duration.ofSeconds(5));
 		assertThat(cancelled).isTrue();
@@ -293,10 +293,11 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@ValueSource(strings = { " ", "synthetic_lookup" })
 	void missingOrRepeatedNamesPreserveCompleteToolCalls(String initialName) {
 		StepVerifier
-			.create(this.aggregator.aggregate(Flux.just(chunk(toolFragment(0, 0, "call-0", initialName, "{\"key\":")),
-					chunk(toolFragment(0, 1, "call-1", "other_lookup", "{}")),
-					chunk(toolFragment(0, 0, null, "synthetic_lookup", "\"value\"}")),
-					chunk(toolFragment(0, 0, null, initialName, null)), chunk(finishChoice(0)))))
+			.create(ResponseMappers.aggregate(this.aggregator,
+					Flux.just(chunk(toolFragment(0, 0, "call-0", initialName, "{\"key\":")),
+							chunk(toolFragment(0, 1, "call-1", "other_lookup", "{}")),
+							chunk(toolFragment(0, 0, null, "synthetic_lookup", "\"value\"}")),
+							chunk(toolFragment(0, 0, null, initialName, null)), chunk(finishChoice(0)))))
 			.assertNext(value -> assertThat(value.choices().get(0).delta().toolCalls()).containsExactly(
 					new ToolCall("call-0", "function", new FunctionCall("synthetic_lookup", "{\"key\":\"value\"}"), 0),
 					new ToolCall("call-1", "function", new FunctionCall("other_lookup", "{}"), 1)))
@@ -309,8 +310,9 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@ValueSource(strings = { "lookup", "synthetic_lookup", "different_name" })
 	void differingNonblankNamesFailWithoutEmittingPartialCalls(String laterName) {
 		StepVerifier
-			.create(this.aggregator.aggregate(Flux.just(chunk(toolFragment(0, 0, "call-0", "synthetic_", "{")),
-					chunk(toolFragment(0, 0, null, laterName, "}")), chunk(finishChoice(0)))))
+			.create(ResponseMappers.aggregate(this.aggregator,
+					Flux.just(chunk(toolFragment(0, 0, "call-0", "synthetic_", "{")),
+							chunk(toolFragment(0, 0, null, laterName, "}")), chunk(finishChoice(0)))))
 			.expectErrorMatches(error -> error instanceof OpenRouterProtocolException protocol
 					&& protocol.getKind() == OpenRouterProtocolException.Kind.CONTRACT
 					&& "/chat/completions".equals(protocol.getEndpoint())
@@ -330,9 +332,9 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		for (Flux<ChatCompletionChunk> source : List.of(
 				Flux.just(chunk(new Choice(0, null, fragment.delta(), "tool_calls", null))),
 				Flux.just(chunk(fragment), chunk(finishChoice(0))))) {
-			StepVerifier.create(this.aggregator.aggregate(source))
+			StepVerifier.create(ResponseMappers.aggregate(this.aggregator, source))
 				.expectErrorMatches(error -> error instanceof OpenRouterProtocolException
-						&& "Completed streamed tool call has no function name".equals(error.getMessage()))
+						&& "OpenRouter response requires a nonblank tool call name".equals(error.getMessage()))
 				.verify();
 		}
 	}
@@ -346,7 +348,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 						{"choices":[{"delta":{"tool_calls":[{"type":"function","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}
 						""",
 				ChatCompletionChunk.class);
-		StepVerifier.create(new OpenRouterStreamingResponseMapper().map(this.aggregator.aggregate(Flux.just(response))))
+		StepVerifier.create(ResponseMappers.chatStream(ResponseMappers.aggregate(this.aggregator, Flux.just(response))))
 			.assertNext(mapped -> assertThat(mapped.getResult().getOutput().getToolCalls()).singleElement()
 				.satisfies(call -> assertThat(call.id()).isEmpty()))
 			.verifyComplete();
@@ -357,9 +359,13 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Test
 	void supportedToolCallTerminatorsProduceExecutableCalls() {
 		for (String reason : List.of("tool_calls", "function_call")) {
-			StepVerifier.create(new OpenRouterStreamingResponseMapper()
-				.map(this.aggregator.aggregate(Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")),
-						chunk(new Choice(0, null, null, reason, null))))))
+			StepVerifier
+				.create(ResponseMappers
+					.chatStream(
+							ResponseMappers
+								.aggregate(this.aggregator,
+										Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")),
+												chunk(new Choice(0, null, null, reason, null))))))
 				.assertNext(response -> {
 					assertThat(response.hasToolCalls()).isTrue();
 					assertThat(response.getResult().getMetadata().getFinishReason()).isEqualTo("TOOL_CALLS");
@@ -392,14 +398,14 @@ class OpenRouterStreamingToolCallAggregatorTests {
 				new ToolCall("call-1", "function", new FunctionCall("time", "{\"zone\":\"UTC\"}"), 1));
 		ChatMessage message = new ChatMessage("assistant", "Checking both.", null, null, expectedTools,
 				List.of(firstImage, secondImage), "First second.", null);
-		ChatResponse synchronous = new OpenRouterChatResponseMapper()
+		ChatResponse synchronous = ResponseMappers.chat()
 			.map(new ChatCompletionResponse("gen-1", "chat.completion", 123L, MODEL, "openai",
 					List.of(new Choice(0, message, null, "tool_calls", "tool_calls")), usage));
 
 		StepVerifier
-			.create(this.aggregator
-				.aggregate(Flux.just(chunk(first), chunk(toolFragment(0, 1, "call-1", "time", "{\"zone\":")),
-						chunk(continuation), chunk(toolFragment(0, 1, null, null, "\"UTC\"}")), terminal)))
+			.create(ResponseMappers.aggregate(this.aggregator,
+					Flux.just(chunk(first), chunk(toolFragment(0, 1, "call-1", "time", "{\"zone\":")),
+							chunk(continuation), chunk(toolFragment(0, 1, null, null, "\"UTC\"}")), terminal)))
 			.assertNext(merged -> {
 				Choice choice = merged.choices().get(0);
 				assertThat(choice.delta().images()).containsExactly(firstImage, secondImage);
@@ -409,7 +415,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 				assertThat(choice.finishReason()).isEqualTo("tool_calls");
 				assertThat(merged.usage()).isEqualTo(usage);
 
-				ChatResponse streamed = new OpenRouterStreamingResponseMapper().map(merged);
+				ChatResponse streamed = ResponseMappers.chunk(merged);
 				assertThat(streamed.getResult().getOutput().getMedia()).hasSize(2)
 					.allSatisfy(media -> assertThat(media.getMimeType()).isEqualTo(MimeTypeUtils.IMAGE_PNG));
 				assertThat(streamed.getResult().getOutput().getMedia()).extracting(Media::getData)
@@ -436,8 +442,8 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		var usage = new Usage(10, 5, 15, null, null, null, null, null, null);
 		var usageChunk = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai", List.of(), usage, null);
 		StepVerifier
-			.create(this.aggregator.aggregate(Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")),
-					usageChunk, chunk(finishChoice(0)))))
+			.create(ResponseMappers.aggregate(this.aggregator, Flux
+				.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")), usageChunk, chunk(finishChoice(0)))))
 			.assertNext(value -> {
 				assertThat(value.choices().get(0).finishReason()).isEqualTo("tool_calls");
 				assertThat(value.usage()).isEqualTo(usage);
@@ -449,10 +455,13 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Tag("tools.stream-assembly")
 	@Test
 	void olderSharedUsageIsNotEmittedAfterANewerToolChoiceFinish() {
-		List<ChatCompletionChunk> aggregated = this.aggregator.aggregate(Flux.just(
-				chunk(toolFragment(0, 0, "call-0", "weather", "{}"), toolFragment(1, 0, "call-1", "weather", "{}")),
-				snapshot(12, Map.of("revision", "old")), snapshot(15, Map.of("revision", "new"), finishChoice(0)),
-				chunk(finishChoice(1))))
+		List<ChatCompletionChunk> aggregated = ResponseMappers
+			.aggregate(this.aggregator,
+					Flux.just(
+							chunk(toolFragment(0, 0, "call-0", "weather", "{}"),
+									toolFragment(1, 0, "call-1", "weather", "{}")),
+							snapshot(12, Map.of("revision", "old")),
+							snapshot(15, Map.of("revision", "new"), finishChoice(0)), chunk(finishChoice(1))))
 			.collectList()
 			.block(Duration.ofSeconds(5));
 
@@ -467,10 +476,13 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Tag("tools.stream-assembly")
 	@Test
 	void newerSharedUsageStillReachesALaterToolChoiceFinish() {
-		List<ChatCompletionChunk> aggregated = this.aggregator.aggregate(Flux.just(
-				chunk(toolFragment(0, 0, "call-0", "weather", "{}"), toolFragment(1, 0, "call-1", "weather", "{}")),
-				snapshot(12, Map.of("revision", "old"), finishChoice(0)), snapshot(15, Map.of("revision", "new")),
-				chunk(finishChoice(1))))
+		List<ChatCompletionChunk> aggregated = ResponseMappers
+			.aggregate(this.aggregator,
+					Flux.just(
+							chunk(toolFragment(0, 0, "call-0", "weather", "{}"),
+									toolFragment(1, 0, "call-1", "weather", "{}")),
+							snapshot(12, Map.of("revision", "old"), finishChoice(0)),
+							snapshot(15, Map.of("revision", "new")), chunk(finishChoice(1))))
 			.collectList()
 			.block(Duration.ofSeconds(5));
 
@@ -485,12 +497,12 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Tag("tools.stream-assembly")
 	@Test
 	void threeInterleavedToolChoicesEmitUsageAndExtensionsInArrivalOrder() {
-		List<ChatCompletionChunk> aggregated = this.aggregator
-			.aggregate(Flux.just(snapshot(9, Map.of("revision", "r1"), toolFragment(0, 0, "call-0", "weather", "{}"),
-					toolFragment(1, 0, "call-1", "weather", "{}"), toolFragment(2, 0, "call-2", "weather", "{")),
-					snapshot(11, Map.of("revision", "r2", "route", "b"), toolFragment(2, 0, null, null, "}")),
-					snapshot(13, Map.of("revision", "r3"), finishChoice(0)), chunk(finishChoice(1)),
-					snapshot(14, Map.of("revision", "r5")), chunk(finishChoice(2))))
+		List<ChatCompletionChunk> aggregated = ResponseMappers.aggregate(this.aggregator,
+				Flux.just(snapshot(9, Map.of("revision", "r1"), toolFragment(0, 0, "call-0", "weather", "{}"),
+						toolFragment(1, 0, "call-1", "weather", "{}"), toolFragment(2, 0, "call-2", "weather", "{")),
+						snapshot(11, Map.of("revision", "r2", "route", "b"), toolFragment(2, 0, null, null, "}")),
+						snapshot(13, Map.of("revision", "r3"), finishChoice(0)), chunk(finishChoice(1)),
+						snapshot(14, Map.of("revision", "r5")), chunk(finishChoice(2))))
 			.collectList()
 			.block(Duration.ofSeconds(5));
 
@@ -508,7 +520,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Tag("tools.stream-assembly")
 	@Test
 	void olderToolChoiceUsageIsNotEmittedAfterANewerTextChoice() {
-		List<ChatCompletionChunk> aggregated = this.aggregator.aggregate(Flux.just(
+		List<ChatCompletionChunk> aggregated = ResponseMappers.aggregate(this.aggregator, Flux.just(
 				snapshot(5, Map.of("revision", "old"), textChoice(0, "Sunny"),
 						toolFragment(1, 0, "call-1", "weather", "{}")),
 				snapshot(15, Map.of("revision", "new"),
@@ -560,7 +572,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		constructor.setAccessible(true);
 		return constructor.newInstance(aggregator, (Consumer<Throwable>) failure -> {
 			throw new AssertionError(failure);
-		}, false);
+		});
 	}
 
 	@Tag("tools")
@@ -627,14 +639,15 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Tag("tools.stream-assembly")
 	@Test
 	void interleavedChoicesCompleteIndependentlyAndKeepIndexedOrdering() {
-		List<ChatCompletionChunk> aggregated = this.aggregator
-			.aggregate(Flux.just(chunk(textChoice(1, "one "), textChoice(0, "zero ")),
-					chunk(toolFragment(0, 0, "call-0", "weather", "{\"city\":")),
-					chunk(toolFragment(1, 1, "call-1b", "time", "{\"zone\":")),
-					chunk(toolFragment(1, 0, "call-1a", "weather", "{\"city\":")),
-					chunk(toolFragment(0, 0, null, null, "\"Berlin\"}")), chunk(finishChoice(0)),
-					chunk(toolFragment(1, 1, null, null, "\"UTC\"}")),
-					chunk(toolFragment(1, 0, null, null, "\"Paris\"}")), chunk(finishChoice(1))))
+		List<ChatCompletionChunk> aggregated = ResponseMappers
+			.aggregate(this.aggregator,
+					Flux.just(chunk(textChoice(1, "one "), textChoice(0, "zero ")),
+							chunk(toolFragment(0, 0, "call-0", "weather", "{\"city\":")),
+							chunk(toolFragment(1, 1, "call-1b", "time", "{\"zone\":")),
+							chunk(toolFragment(1, 0, "call-1a", "weather", "{\"city\":")),
+							chunk(toolFragment(0, 0, null, null, "\"Berlin\"}")), chunk(finishChoice(0)),
+							chunk(toolFragment(1, 1, null, null, "\"UTC\"}")),
+							chunk(toolFragment(1, 0, null, null, "\"Paris\"}")), chunk(finishChoice(1))))
 			.collectList()
 			.block(Duration.ofSeconds(5));
 
@@ -653,9 +666,9 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		assertThat(choice1.delta().toolCalls()).extracting(call -> call.function().arguments())
 			.containsExactly("{\"city\":\"Paris\"}", "{\"zone\":\"UTC\"}");
 
-		OpenRouterStreamingResponseMapper mapper = new OpenRouterStreamingResponseMapper();
+		OpenRouterStreamingResponseMapper mapper = ResponseMappers.chatStreaming();
 		assertThat(aggregated.stream()
-			.map(mapper::map)
+			.map(chunk -> ResponseMappers.chunk(mapper, chunk))
 			.map(ChatResponse::getResults)
 			.map(generations -> generations.stream()
 				.map(generation -> generation.getMetadata().<Integer>get("openrouter.choice_index"))
@@ -670,10 +683,11 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		ChatCompletionChunk error = new ChatCompletionChunk("gen-1", CHUNK_OBJECT, 123L, MODEL, "openai", List.of(),
 				null, new ResponseError("upstream_error", "failed"));
 
-		List<ChatCompletionChunk> aggregated = this.aggregator
-			.aggregate(Flux.just(chunk(toolFragment(0, 0, "stale-0", "weather", "stale-0")),
-					chunk(toolFragment(1, 0, "stale-1", "weather", "stale-1")), error,
-					chunk(toolFragment(0, 0, "fresh", "weather", "fresh")), chunk(finishChoice(0))))
+		List<ChatCompletionChunk> aggregated = ResponseMappers
+			.aggregate(this.aggregator,
+					Flux.just(chunk(toolFragment(0, 0, "stale-0", "weather", "stale-0")),
+							chunk(toolFragment(1, 0, "stale-1", "weather", "stale-1")), error,
+							chunk(toolFragment(0, 0, "fresh", "weather", "fresh")), chunk(finishChoice(0))))
 			.collectList()
 			.block(Duration.ofSeconds(5));
 
@@ -690,8 +704,9 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		RuntimeException failure = new RuntimeException("stream failed");
 
 		StepVerifier
-			.create(this.aggregator.aggregate(Flux
-				.concat(Flux.just(chunk(toolFragment(0, 0, "stale", "weather", "stale"))), Flux.error(failure))))
+			.create(ResponseMappers.aggregate(this.aggregator,
+					Flux.concat(Flux.just(chunk(toolFragment(0, 0, "stale", "weather", "stale"))),
+							Flux.error(failure))))
 			.expectErrorSatisfies(error -> assertThat(error).isSameAs(failure))
 			.verify(Duration.ofSeconds(5));
 	}
@@ -702,7 +717,8 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	void unexpectedCompletionNeverFlushesToolArguments() {
 		for (String arguments : List.of("", "{", "{}")) {
 			StepVerifier
-				.create(this.aggregator.aggregate(Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", arguments)))))
+				.create(ResponseMappers.aggregate(this.aggregator,
+						Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", arguments)))))
 				.expectError(OpenRouterTruncatedResponseException.class)
 				.verify();
 		}
@@ -713,8 +729,9 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	@Test
 	void completedChoiceDoesNotAuthorizeAnotherChoice() {
 		StepVerifier
-			.create(this.aggregator.aggregate(Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")),
-					chunk(toolFragment(1, 0, "call-1", "weather", "{")), chunk(finishChoice(0)))))
+			.create(ResponseMappers.aggregate(this.aggregator,
+					Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")),
+							chunk(toolFragment(1, 0, "call-1", "weather", "{")), chunk(finishChoice(0)))))
 			.assertNext(value -> assertThat(value.choices()).extracting(Choice::index).containsExactly(0))
 			.expectError(OpenRouterTruncatedResponseException.class)
 			.verify();
@@ -726,8 +743,9 @@ class OpenRouterStreamingToolCallAggregatorTests {
 	void otherFinishReasonsDoNotAuthorizeToolCalls() {
 		for (String reason : List.of("stop", "length", "content_filter")) {
 			StepVerifier
-				.create(this.aggregator.aggregate(Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")),
-						chunk(new Choice(0, null, null, reason, null)))))
+				.create(ResponseMappers.aggregate(this.aggregator,
+						Flux.just(chunk(toolFragment(0, 0, "call-0", "weather", "{}")),
+								chunk(new Choice(0, null, null, reason, null)))))
 				.expectError(OpenRouterTruncatedResponseException.class)
 				.verify();
 		}
@@ -747,7 +765,7 @@ class OpenRouterStreamingToolCallAggregatorTests {
 			}
 			return Flux.just(chunk(toolFragment(0, 0, "fresh", "weather", "fresh")), chunk(finishChoice(0)));
 		});
-		Flux<ChatCompletionChunk> aggregated = this.aggregator.aggregate(source);
+		Flux<ChatCompletionChunk> aggregated = ResponseMappers.aggregate(this.aggregator, source);
 
 		StepVerifier.create(aggregated).thenAwait(Duration.ofMillis(10)).thenCancel().verify(Duration.ofSeconds(5));
 		assertThat(firstSubscriptionCancelled).isTrue();
@@ -790,10 +808,9 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		Choice failed = new Choice(0, null, new Delta(null, "output", null, null), null, null, error);
 		ChatCompletionChunk first = chunk(toolCall);
 		ChatCompletionChunk terminal = chunk(failed);
-		OpenRouterStreamingResponseMapper mapper = new OpenRouterStreamingResponseMapper();
+		OpenRouterStreamingResponseMapper mapper = ResponseMappers.chatStreaming();
 
-		StepVerifier
-			.create(mapper.map(new OpenRouterStreamingToolCallAggregator().aggregate(Flux.just(first, terminal))))
+		StepVerifier.create(ResponseMappers.chatStream(mapper, ResponseMappers.aggregate(Flux.just(first, terminal))))
 			.expectErrorSatisfies(thrown -> {
 				assertThat(thrown).isInstanceOf(OpenRouterTransientChoiceException.class);
 				OpenRouterTransientChoiceException exception = (OpenRouterTransientChoiceException) thrown;

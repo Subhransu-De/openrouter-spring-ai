@@ -89,7 +89,7 @@ class OpenRouterChatImageOutputMapperTests {
 				""".formatted(DATA_URL);
 		ChatCompletionResponse response = this.objectMapper.readValue(body, ChatCompletionResponse.class);
 
-		ChatResponse chatResponse = new OpenRouterChatResponseMapper().map(response);
+		ChatResponse chatResponse = ResponseMappers.chat().map(response);
 
 		AssistantMessage message = chatResponse.getResult().getOutput();
 		assertThat(message.getText()).isEqualTo("Here you go");
@@ -123,7 +123,7 @@ class OpenRouterChatImageOutputMapperTests {
 				""".formatted(DATA_URL);
 		ChatCompletionChunk completionChunk = this.objectMapper.readValue(chunk, ChatCompletionChunk.class);
 
-		ChatResponse chatResponse = new OpenRouterStreamingResponseMapper().map(completionChunk);
+		ChatResponse chatResponse = ResponseMappers.chunk(completionChunk);
 
 		assertThat(chatResponse.getResult().getOutput().getMedia()).hasSize(1);
 		assertThat(chatResponse.getResult().getOutput().getMedia().get(0).getData()).isEqualTo(DATA_URL);
@@ -144,7 +144,7 @@ class OpenRouterChatImageOutputMapperTests {
 				""";
 		ChatCompletionResponse response = this.objectMapper.readValue(body, ChatCompletionResponse.class);
 
-		ChatResponse chatResponse = new OpenRouterChatResponseMapper().map(response);
+		ChatResponse chatResponse = ResponseMappers.chat().map(response);
 
 		assertThat(chatResponse.getResult().getOutput().getMedia()).isEmpty();
 	}

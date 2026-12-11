@@ -147,6 +147,8 @@ final class OpenRouterToolCallingManagerGuard implements BeanPostProcessor, Smar
 		return isHierarchySingleton(processor);
 	}
 
+	// The guard looks for this exact processor instance.
+	@SuppressWarnings("ReferenceEquality")
 	private boolean isHierarchySingleton(ToolExecutionExceptionProcessor processor) {
 		BeanFactory factory = this.beanFactory;
 		while (factory instanceof ConfigurableListableBeanFactory listableFactory) {
@@ -208,12 +210,12 @@ final class OpenRouterToolCallingManagerGuard implements BeanPostProcessor, Smar
 			this.identityHashCode = System.identityHashCode(referent);
 		}
 
+		// Identity is the equality of an identity reference.
+		@SuppressWarnings("ReferenceEquality")
 		@Override
 		public boolean equals(@Nullable Object other) {
-			if (this == other) {
-				return true;
-			}
-			return other instanceof IdentityWeakReference<?> reference && get() != null && get() == reference.get();
+			return this == other
+					|| other instanceof IdentityWeakReference<?> reference && get() != null && get() == reference.get();
 		}
 
 		@Override

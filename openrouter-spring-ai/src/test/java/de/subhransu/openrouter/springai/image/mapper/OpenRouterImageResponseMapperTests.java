@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.image.mapper;
 
+import de.subhransu.openrouter.springai.chat.mapper.ResponseMappers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -20,7 +21,7 @@ class OpenRouterImageResponseMapperTests {
 		ImagesStreamEvent event = new ImagesStreamEvent(ImagesStreamEvent.ERROR, null, null, null, null, null,
 				new ResponseError("provider_error", "first\r\nsecond\u001B[31m Bearer image-secret"));
 
-		assertThatThrownBy(() -> new OpenRouterImageResponseMapper().map(event))
+		assertThatThrownBy(() -> ResponseMappers.image().map(event))
 			.isInstanceOfSatisfying(OpenRouterInBandErrorException.class, exception -> {
 				assertThat(exception.getMessage()).isEqualTo(
 						"OpenRouter image generation stream failed in /images with status 500 INTERNAL_SERVER_ERROR, category UNKNOWN");
@@ -37,7 +38,7 @@ class OpenRouterImageResponseMapperTests {
 				 "error_type":"authentication","metadata":{"provider_code":"bad_key"}}}
 				""", ImagesStreamEvent.class);
 
-		assertThatThrownBy(() -> new OpenRouterImageResponseMapper().map(event))
+		assertThatThrownBy(() -> ResponseMappers.image().map(event))
 			.isInstanceOfSatisfying(OpenRouterInBandErrorException.class, exception -> {
 				assertThat(exception.getCategory()).isEqualTo(OpenRouterErrorCategory.AUTHENTICATION);
 				assertThat(exception.getErrorDetails().errorType()).isEqualTo("authentication");
