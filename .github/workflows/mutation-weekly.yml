@@ -1,0 +1,41 @@
+name: Weekly Mutation Testing
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation-mappers:
+    name: PIT mapper mutation sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Run PIT over mapper packages
+        run: >-
+          mvn -B -pl openrouter-spring-ai -am -Pmutation test-compile
+          org.pitest:pitest-maven:mutationCoverage
+          -Dmutation.targets='de.subhransu.openrouter.springai.*.mapper.*'
+          -DmutationThreshold=0
+
+      - name: Upload PIT report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pit-mapper-report
+          retention-days: 14
+          path: openrouter-spring-ai/target/pit-reports/

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>de.subhransu</groupId>
+    <artifactId>openrouter-spring-ai-parent</artifactId>
+    <version>@project.version@</version>
+    <relativePath/>
+  </parent>
+
+  <artifactId>gate-it-gate-settings</artifactId>
+  <packaging>pom</packaging>
+
+  <properties>
+    <quality.config.dir>@project.basedir@/config</quality.config.dir>
+  </properties>
+</project>
