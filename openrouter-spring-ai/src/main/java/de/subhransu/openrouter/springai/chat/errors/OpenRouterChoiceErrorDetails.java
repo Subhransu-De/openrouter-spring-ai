@@ -76,10 +76,12 @@ public record OpenRouterChoiceErrorDetails(@Nullable String responseId, @Nullabl
 				false, null);
 	}
 
+	@Override
 	public OpenRouterErrorCategory category() {
 		return Objects.requireNonNull(this.category);
 	}
 
+	@Override
 	public Map<String, @Nullable Object> metadata() {
 		return Objects.requireNonNull(this.metadata);
 	}

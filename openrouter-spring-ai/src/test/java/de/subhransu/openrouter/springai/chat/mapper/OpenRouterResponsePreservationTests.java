@@ -38,9 +38,9 @@ class OpenRouterResponsePreservationTests {
 		ResponsesResult result = this.json.readValue("""
 				{"status":"%s","incomplete_details":{"reason":%s},"output":[]}
 				""".formatted(status, this.json.writeValueAsString(reason)), ResponsesResult.class);
-		ChatResponse sync = new OpenRouterResponsesResponseMapper().map(result);
-		ChatResponse stream = new OpenRouterResponsesStreamingResponseMapper()
-			.map(new ResponsesStreamEvent("response." + status, null, null, result, null));
+		ChatResponse sync = ResponseMappers.responses().map(result);
+		ChatResponse stream = ResponseMappers
+			.responsesEvent(new ResponsesStreamEvent("response." + status, null, null, result, null));
 		for (ChatResponse response : List.of(sync, stream)) {
 			assertThat(response.getResult().getMetadata().getFinishReason()).isEqualTo(expected);
 			assertThat(response.getResult().getMetadata().<String>get("openrouter.native_finish_reason"))
@@ -64,8 +64,7 @@ class OpenRouterResponsePreservationTests {
 				 {"type":"message","content":[{"type":"output_text","text":"end"}]}]}
 				""", ResponsesResult.class);
 		String expected = "hello world\n\tend";
-		assertThat(new OpenRouterResponsesResponseMapper().map(result).getResult().getOutput().getText())
-			.isEqualTo(expected);
+		assertThat(ResponseMappers.responses().map(result).getResult().getOutput().getText()).isEqualTo(expected);
 		Flux<ResponsesStreamEvent> events = Flux.range(0, result.output().size())
 			.concatMap(output -> Flux.range(0, result.output().get(output).content().size())
 				.map(content -> new ResponsesStreamEvent("response.output_text.delta",
@@ -73,7 +72,8 @@ class OpenRouterResponsePreservationTests {
 						null, null, output, content)))
 			.concatWithValues(new ResponsesStreamEvent("response.completed", null, null, result, null));
 		StepVerifier
-			.create(new OpenRouterResponsesStreamingResponseMapper().map(events)
+			.create(ResponseMappers.responsesStreaming()
+				.map(events)
 				.map(response -> response.getResult().getOutput().getText())
 				.reduce("", String::concat))
 			.expectNext(expected)
@@ -89,7 +89,7 @@ class OpenRouterResponsePreservationTests {
 				{"choices":[{"index":0,"message":{"role":"assistant","content":"explanation",
 				 "refusal":"Cannot comply.","future_field":true},"finish_reason":"%s"}]}
 				""".formatted(finish), ChatCompletionResponse.class);
-		ChatResponse response = new OpenRouterChatResponseMapper().map(wire);
+		ChatResponse response = ResponseMappers.chat().map(wire);
 		assertRefusal(response, "Cannot comply.");
 		assertThat(response.getResult().getOutput().getText()).isEqualTo("explanation");
 		assertThat(response.getResult().getMetadata().getFinishReason())
@@ -107,7 +107,7 @@ class OpenRouterResponsePreservationTests {
 				{"choices":[{"index":0,"delta":{"refusal":"comply."},"finish_reason":"stop"},
 				 {"index":1,"delta":{},"finish_reason":"content_filter"}]}
 				""").map(value -> this.json.readValue(value, ChatCompletionChunk.class));
-		Flux<ChatResponse> mapped = new OpenRouterStreamingResponseMapper().map(chunks);
+		Flux<ChatResponse> mapped = ResponseMappers.chatStream(chunks);
 		for (int subscription = 0; subscription < 2; subscription++) {
 			StepVerifier.create(mapped).assertNext(response -> {
 				assertRefusal(response, "Cannot ");
@@ -127,7 +127,7 @@ class OpenRouterResponsePreservationTests {
 				{"status":"completed","output":[{"type":"message","content":[
 				 {"type":"refusal","refusal":"Cannot comply.","future_field":true}]}]}
 				""", ResponsesResult.class);
-		ChatResponse sync = new OpenRouterResponsesResponseMapper().map(result);
+		ChatResponse sync = ResponseMappers.responses().map(result);
 		assertRefusal(sync, "Cannot comply.");
 		assertThat(sync.getResult().getOutput().getText()).isEmpty();
 		assertThat(sync.getResult().getMetadata().getFinishReason()).isEqualTo("STOP");
@@ -140,7 +140,7 @@ class OpenRouterResponsePreservationTests {
 				""", ResponsesStreamEvent.class),
 				new ResponsesStreamEvent("response.output_item.done", null, result.output().get(0), null, null),
 				new ResponsesStreamEvent("response.completed", null, null, result, null)));
-		Flux<ChatResponse> mapped = new OpenRouterResponsesStreamingResponseMapper().map(events);
+		Flux<ChatResponse> mapped = ResponseMappers.responsesStreaming().map(events);
 		for (int subscription = 0; subscription < 2; subscription++) {
 			AtomicReference<ChatResponse> aggregate = new AtomicReference<>();
 			StepVerifier.create(new MessageAggregator().aggregate(mapped, aggregate::set))
@@ -163,14 +163,10 @@ class OpenRouterResponsePreservationTests {
 				""", """
 				{"choices":[{"index":0,"delta":{"refusal":"comply."},"finish_reason":"tool_calls"}]}
 				""").map(value -> this.json.readValue(value, ChatCompletionChunk.class));
-		StepVerifier
-			.create(new OpenRouterStreamingResponseMapper()
-				.map(new OpenRouterStreamingToolCallAggregator().aggregate(chunks)))
-			.assertNext(response -> {
-				assertRefusal(response, "Cannot comply.");
-				assertThat(response.hasToolCalls()).isTrue();
-			})
-			.verifyComplete();
+		StepVerifier.create(ResponseMappers.chatStream(ResponseMappers.aggregate(chunks))).assertNext(response -> {
+			assertRefusal(response, "Cannot comply.");
+			assertThat(response.hasToolCalls()).isTrue();
+		}).verifyComplete();
 	}
 
 	@Tag("streaming")
@@ -194,7 +190,7 @@ class OpenRouterResponsePreservationTests {
 				{"type":"response.completed","response":{"status":"completed","output":[
 				 {"type":"message","content":[{"type":"refusal"},{"type":"refusal"}]}]}}
 				""").map(value -> this.json.readValue(value, ResponsesStreamEvent.class));
-		StepVerifier.create(new OpenRouterResponsesStreamingResponseMapper().map(events).last())
+		StepVerifier.create(ResponseMappers.responsesStreaming().map(events).last())
 			.assertNext(response -> assertRefusal(response, "first second third"))
 			.verifyComplete();
 	}
@@ -203,7 +199,7 @@ class OpenRouterResponsePreservationTests {
 	@Tag("api.response")
 	@Test
 	void ordinaryEmptyResponsesHaveNoRefusalMetadata() {
-		ChatResponse response = new OpenRouterResponsesResponseMapper()
+		ChatResponse response = ResponseMappers.responses()
 			.map(this.json.readValue("{\"status\":\"completed\",\"output\":[]}", ResponsesResult.class));
 		assertThat(response.getResult().getOutput().getMetadata()).doesNotContainKey(REFUSAL);
 	}

@@ -1,7 +1,7 @@
 version: "1.0"
 linter: qodana-jvm-community
 image: jetbrains/qodana-jvm-community:2026.2
-projectJDK: "17"
+projectJDK: "21"
 properties:
   project.open.type: Maven
 profile:

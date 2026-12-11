@@ -17,6 +17,7 @@ public record ChatCompletionChunk(@Nullable String id, @Nullable String object, 
 		@Nullable String model, @Nullable String provider, @Nullable List<@Nullable Choice> choices,
 		@Nullable Usage usage, @Nullable ResponseError error,
 		@JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
+	@Override
 	public Map<String, @Nullable Object> extensions() {
 		return Objects.requireNonNull(this.extensions);
 	}

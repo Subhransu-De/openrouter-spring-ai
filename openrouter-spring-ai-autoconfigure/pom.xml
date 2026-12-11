@@ -15,9 +15,11 @@
 
   <properties>
     <flatten.mode>ossrh</flatten.mode>
+    <cyclonedx.skip>false</cyclonedx.skip>
     <coverage.skip>${skipTests}</coverage.skip>
     <findsecbugs.skip>false</findsecbugs.skip>
     <spotbugs.correctness.skip>false</spotbugs.correctness.skip>
+    <japicmp.skip>false</japicmp.skip>
   </properties>
 
   <dependencies>
@@ -101,6 +103,33 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>analyze-dependencies</id>
+            <configuration>
+              <!-- No class refers to them; they bring Spring AI's model observation auto-configurations. -->
+              <ignoredUnusedDeclaredDependencies>
+                <ignoredUnusedDeclaredDependency>org.springframework.ai:spring-ai-autoconfigure-model-chat-observation</ignoredUnusedDeclaredDependency>
+                <ignoredUnusedDeclaredDependency>org.springframework.ai:spring-ai-autoconfigure-model-embedding-observation</ignoredUnusedDeclaredDependency>
+                <ignoredUnusedDeclaredDependency>org.springframework.ai:spring-ai-autoconfigure-model-image-observation</ignoredUnusedDeclaredDependency>
+                <ignoredUnusedDeclaredDependency>org.springframework.ai:spring-ai-autoconfigure-model-audio-observation</ignoredUnusedDeclaredDependency>
+                <ignoredUnusedDeclaredDependency>org.springframework.ai:spring-ai-autoconfigure-model-decision-observation</ignoredUnusedDeclaredDependency>
+              </ignoredUnusedDeclaredDependencies>
+              <!-- Brought for applications; in this module only the tests name them. -->
+              <ignoredNonTestScopedDependencies>
+                <ignoredNonTestScopedDependency>org.springframework.ai:spring-ai-autoconfigure-model-tool</ignoredNonTestScopedDependency>
+                <ignoredNonTestScopedDependency>org.springframework.ai:spring-ai-retry</ignoredNonTestScopedDependency>
+                <ignoredNonTestScopedDependency>io.projectreactor:reactor-core</ignoredNonTestScopedDependency>
+                <ignoredNonTestScopedDependency>org.reactivestreams:reactive-streams</ignoredNonTestScopedDependency>
+                <ignoredNonTestScopedDependency>tools.jackson.core:jackson-core</ignoredNonTestScopedDependency>
+              </ignoredNonTestScopedDependencies>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

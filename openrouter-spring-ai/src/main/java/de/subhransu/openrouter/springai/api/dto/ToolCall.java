@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 @JsonInclude(Include.NON_NULL)
 public record ToolCall(@Nullable String id, @Nullable String type, @Nullable FunctionCall function,
 		@Nullable Integer index, @JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
+	@Override
 	public Map<String, @Nullable Object> extensions() {
 		return Objects.requireNonNull(this.extensions);
 	}

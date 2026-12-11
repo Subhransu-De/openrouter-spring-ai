@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: ['17', '21', '25']
+        java: ['21', '25']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -123,6 +123,13 @@ jobs:
           mvn -B -ntp -P release
           "-Drevision=$VERSION" -Dgpg.skip=true
           "-Dmaven.repo.local=$RUNNER_TEMP/release-repository" clean install
+      # A second build from the same commit must produce the same bytes, so the published jars are reproducible.
+      - name: Rebuild and compare with the installed artifacts
+        run: >-
+          mvn -B -ntp -P release
+          "-Drevision=$VERSION" -Dgpg.skip=true -DskipTests
+          "-Dmaven.repo.local=$RUNNER_TEMP/release-repository" clean package artifact:compare
+          "-Dreference.repo=installed::file://$RUNNER_TEMP/release-repository"
       - name: Assemble and check practice release bundle
         if: ${{ !inputs.upload }}
         run: |
@@ -137,6 +144,9 @@ jobs:
             grep -Fx "$base.pom" <<< "$entries"
             for classifier in '' '-sources' '-javadoc'; do
               grep -Fx "$base$classifier.jar" <<< "$entries"
+            done
+            for sbom in json xml; do
+              grep -Fx "$base-cyclonedx.$sbom" <<< "$entries"
             done
           done
           if grep -E '(^|/)(openrouter-spring-ai-parent/|maven-metadata[^/]*\.xml$|_remote\.repositories$)' <<< "$entries"; then

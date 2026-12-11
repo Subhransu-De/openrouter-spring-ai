@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.image;
 
+import de.subhransu.openrouter.springai.chat.mapper.ResponseMappers;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.subhransu.openrouter.springai.api.dto.ImagesResponse;
@@ -17,7 +18,7 @@ class OpenRouterImageGenerationMetadataTests {
 
 	private final ObjectMapper json = new ObjectMapper();
 
-	private final OpenRouterImageResponseMapper mapper = new OpenRouterImageResponseMapper();
+	private final OpenRouterImageResponseMapper mapper = ResponseMappers.image();
 
 	@Test
 	void readsCallMetadataWithoutACast() {

@@ -43,7 +43,7 @@ class ReasoningRoundTripTests {
 				  "tool_calls":[{"id":"call1","type":"function","function":{"name":"lookup","arguments":"{}"}}]
 				}}]}
 				""".formatted(DETAIL), ChatCompletionResponse.class);
-		ChatResponse response = new OpenRouterChatResponseMapper().map(wire);
+		ChatResponse response = ResponseMappers.chat().map(wire);
 		AssistantMessage assistant = response.getResult().getOutput();
 		JsonNode replay = chatRequest(assistant);
 		assertThat(replay.at("/messages/0/reasoning_details/0")).isEqualTo(this.mapper.readTree(DETAIL));
@@ -65,8 +65,7 @@ class ReasoningRoundTripTests {
 		ChatCompletionChunk last = chunk("""
 				{"tool_calls":[{"index":0,"function":{"arguments":"}"}}]}
 				""", "tool_calls");
-		Flux<ChatResponse> stream = new OpenRouterStreamingResponseMapper()
-			.map(new OpenRouterStreamingToolCallAggregator().aggregate(Flux.just(first, tool, last)));
+		Flux<ChatResponse> stream = ResponseMappers.chatStream(ResponseMappers.aggregate(Flux.just(first, tool, last)));
 		for (int i = 0; i < 2; i++) {
 			AtomicReference<ChatResponse> result = new AtomicReference<>();
 			new MessageAggregator().aggregate(stream, result::set).blockLast();
@@ -89,7 +88,7 @@ class ReasoningRoundTripTests {
 				""";
 		ResponsesResult wire = this.mapper.readValue("{\"status\":\"completed\",\"output\":[" + item + "]}",
 				ResponsesResult.class);
-		AssistantMessage sync = new OpenRouterResponsesResponseMapper().map(wire).getResult().getOutput();
+		AssistantMessage sync = ResponseMappers.responses().map(wire).getResult().getOutput();
 		assertThat(sync.getMetadata()).containsEntry(REASONING, "checking");
 		assertThat(responsesRequest(sync).at("/input/0")).isEqualTo(this.mapper.readTree(item));
 		ResponsesStreamEvent done = this.mapper
@@ -97,7 +96,7 @@ class ReasoningRoundTripTests {
 		AtomicReference<ChatResponse> aggregated = new AtomicReference<>();
 		new MessageAggregator()
 			.aggregate(
-					new OpenRouterResponsesStreamingResponseMapper()
+					ResponseMappers.responsesStreaming()
 						.map(Flux.just(done, new ResponsesStreamEvent("response.completed", null, null, wire, null))),
 					aggregated::set)
 			.blockLast();
@@ -122,17 +121,15 @@ class ReasoningRoundTripTests {
 						{"index":0,"delta":{"reasoning":"1","reasoning_details":[{"type":"reasoning.encrypted","data":"second"}]},"finish_reason":"stop"}]}
 						""",
 				ChatCompletionChunk.class);
-		List<ChatResponse> responses = new OpenRouterStreamingResponseMapper().map(Flux.just(first, last))
-			.collectList()
-			.block();
+		List<ChatResponse> responses = ResponseMappers.chatStream(Flux.just(first, last)).collectList().block();
 		assertThat(responses.get(0).getResults().get(0).getOutput().getMetadata()).containsEntry(REASONING, "a");
-		assertThat(responses.get(1).getResults().get(0).getOutput().getMetadata()).containsEntry(REASONING, "b2")
-			.doesNotContainKey("openrouter.reasoning_details");
-		AssistantMessage choice = responses.get(1).getResults().get(1).getOutput();
+		AssistantMessage choice = responses.get(1).getResults().get(0).getOutput();
 		assertThat(choice.getMetadata()).containsEntry(REASONING, "a1");
 		assertThat(chatRequest(choice).at("/messages/0/reasoning_details")).isEqualTo(this.mapper.readTree("""
 				[{"type":"reasoning.encrypted","data":"first"},{"type":"reasoning.encrypted","data":"second"}]
 				"""));
+		assertThat(responses.get(1).getResults().get(1).getOutput().getMetadata()).containsEntry(REASONING, "b2")
+			.doesNotContainKey("openrouter.reasoning_details");
 	}
 
 	@Test
@@ -145,8 +142,7 @@ class ReasoningRoundTripTests {
 				{"type":"response.output_item.done","item":{"type":"reasoning","id":"r1",
 				"summary":[{"type":"summary_text","text":"checking"}]}}
 				""", ResponsesStreamEvent.class);
-		Flux<ChatResponse> stream = new OpenRouterResponsesStreamingResponseMapper()
-			.map(Flux.just(first, second, done));
+		Flux<ChatResponse> stream = ResponseMappers.responsesStreaming().map(Flux.just(first, second, done));
 		for (int i = 0; i < 2; i++) {
 			AtomicReference<ChatResponse> result = new AtomicReference<>();
 			new MessageAggregator().aggregate(stream, result::set).blockLast();
@@ -167,7 +163,7 @@ class ReasoningRoundTripTests {
 				""";
 		ResponsesResult wire = this.mapper.readValue("{\"status\":\"completed\",\"output\":" + output + "}",
 				ResponsesResult.class);
-		AssistantMessage sync = new OpenRouterResponsesResponseMapper().map(wire).getResult().getOutput();
+		AssistantMessage sync = ResponseMappers.responses().map(wire).getResult().getOutput();
 		assertOrderedReplay(sync, output);
 		Flux<ResponsesStreamEvent> events = Flux.range(0, wire.output().size())
 			.map(index -> new ResponsesStreamEvent("response.output_item.done", null, wire.output().get(index), null,
@@ -183,8 +179,7 @@ class ReasoningRoundTripTests {
 					"{\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\"}}",
 					ResponsesStreamEvent.class));
 		AtomicReference<ChatResponse> result = new AtomicReference<>();
-		new MessageAggregator().aggregate(new OpenRouterResponsesStreamingResponseMapper().map(stream), result::set)
-			.blockLast();
+		new MessageAggregator().aggregate(ResponseMappers.responsesStreaming().map(stream), result::set).blockLast();
 		assertThat(result.get().getResult().getOutput().getText()).isEqualTo("checking");
 		assertOrderedReplay(result.get().getResult().getOutput(), output);
 	}
@@ -221,11 +216,10 @@ class ReasoningRoundTripTests {
 							null);
 			Flux<ChatCompletionChunk> chunks = Flux.just(initial, second, last);
 			if (bufferTools) {
-				chunks = new OpenRouterStreamingToolCallAggregator().aggregate(chunks);
+				chunks = ResponseMappers.aggregate(chunks);
 			}
 			AtomicReference<ChatResponse> result = new AtomicReference<>();
-			new MessageAggregator().aggregate(new OpenRouterStreamingResponseMapper().map(chunks), result::set)
-				.blockLast();
+			new MessageAggregator().aggregate(ResponseMappers.chatStream(chunks), result::set).blockLast();
 			assertThat(chatRequest(result.get().getResult().getOutput()).at("/messages/0/reasoning_details"))
 				.isEqualTo(expected);
 		}

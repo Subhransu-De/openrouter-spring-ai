@@ -66,15 +66,15 @@ class CompletedToolCallValidationTests {
 	}
 
 	private static ChatResponse blocking(ToolCall toolCall) {
-		return new OpenRouterChatResponseMapper().map(new ChatCompletionResponse("gen-1", "chat.completion", 123L,
-				"model", "provider", List.of(new Choice(0,
-						new ChatMessage("assistant", null, null, null, List.of(toolCall)), null, "tool_calls", null)),
-				null));
+		return ResponseMappers.chat()
+			.map(new ChatCompletionResponse("gen-1", "chat.completion", 123L, "model", "provider", List.of(new Choice(0,
+					new ChatMessage("assistant", null, null, null, List.of(toolCall)), null, "tool_calls", null)),
+					null));
 	}
 
 	private static ChatResponse streamed(ToolCall toolCall) {
-		return new OpenRouterStreamingResponseMapper().map(new ChatCompletionChunk("gen-1", "chat.completion.chunk",
-				123L, "model", "provider", List.of(new Choice(0, null,
+		return ResponseMappers.chunk(new ChatCompletionChunk(
+				"gen-1", "chat.completion.chunk", 123L, "model", "provider", List.of(new Choice(0, null,
 						new Delta("assistant", null, null, List.of(toolCall)), "tool_calls", "tool_calls")),
 				null, null));
 	}

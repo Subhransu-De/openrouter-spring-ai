@@ -36,7 +36,7 @@ class OpenRouterOptionValidationPropertiesTests {
 
 	private static OpenRouterChatOptions defaults(
 			org.springframework.boot.test.context.assertj.AssertableApplicationContext context) {
-		return (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class).getOptions();
+		return context.getBean(OpenRouterChatModel.class).getOptions();
 	}
 
 	@Test

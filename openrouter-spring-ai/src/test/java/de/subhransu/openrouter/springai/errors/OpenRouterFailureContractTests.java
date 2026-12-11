@@ -28,7 +28,7 @@ class OpenRouterFailureContractTests {
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
 	private final OpenRouterHttpExceptionFactory factory = new OpenRouterHttpExceptionFactory(this.objectMapper,
-			"test-key");
+			"test-key", java.time.Clock.systemUTC());
 
 	@Test
 	void choiceFailuresStoreEmptyDetailsForNull() {
