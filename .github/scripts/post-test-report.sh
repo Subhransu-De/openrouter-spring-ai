@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Post the two test report comments (counts.md and timing.md) on a pull request.
+# Post the two PR report comments (architecture.md and tests.md) on a pull request.
 #
 # A new commit gets two new comments, and the reports of earlier commits are collapsed as outdated.
 # A re-run for the same commit edits that commit's comments instead of posting them again.
@@ -25,7 +25,10 @@ existing=$(gh api --paginate "repos/$repo/issues/$pr/comments" \
   --jq '.[] | select(.user.login == "github-actions[bot]") | select(.body | startswith("<!-- test-report:"))
         | [.id, .node_id, (.body | split("\n") | .[0])] | @tsv')
 
-for kind in counts timing; do
+for kind in architecture tests; do
+  if [[ ! -f "$dir/$kind.md" ]]; then
+    continue
+  fi
   marker="<!-- test-report:$kind:$sha -->"
   id=$(printf '%s\n' "$existing" | awk -F '\t' -v m="$marker" '$3 == m { print $1; exit }')
   if [[ -n "$id" ]]; then

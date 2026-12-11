@@ -330,9 +330,22 @@ jobs:
         env:
           JAVA_VERSION: ${{ matrix.java-version }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           java .github/scripts/TestReport.java collect --java "$JAVA_VERSION" --commit "$COMMIT" \
             --out test-report/head.tsv openrouter-spring-ai*/target
+          if [ "$JAVA_VERSION" = "25" ]; then
+            base_arg=""
+            if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+              git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+              if git rev-parse --verify "${BASE_SHA}^{commit}" >/dev/null 2>&1; then
+                base_arg="$BASE_SHA"
+              fi
+            fi
+            java .github/scripts/PrXRay.java collect --commit "$COMMIT" --base "$base_arg" \
+              --out test-report/xray.data openrouter-spring-ai*/target
+          fi
 
       # Test counts compare with the exact main commit the pull request was tested against. When main has no
       # report for that commit yet, test it here too. JaCoCo stays on, as in the pull request's own run.
@@ -355,6 +368,10 @@ jobs:
           (cd "$RUNNER_TEMP/base" && mvn -B -ntp -Dmaven.test.failure.ignore=true test) || true
           java .github/scripts/TestReport.java collect --java "$JAVA_VERSION" --commit "$BASE_SHA" \
             --out test-report/base.tsv "$RUNNER_TEMP"/base/openrouter-spring-ai*/target
+          if [ "$JAVA_VERSION" = "25" ]; then
+            java .github/scripts/PrXRay.java collect --commit "$BASE_SHA" \
+              --out test-report/base-xray.data "$RUNNER_TEMP"/base/openrouter-spring-ai*/target
+          fi
 
       - name: Upload the test report
         if: ${{ !cancelled() }}
@@ -447,9 +464,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           java .github/scripts/TestReport.java selftest
+          java .github/scripts/PrXRay.java selftest
+          java .github/scripts/PrXRay.java render --head head --base base \
+            --head-commit "$HEAD_SHA" --out comments
           java .github/scripts/TestReport.java diff --head head --base base --pr "$PR" \
             --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --java 25,21,17 --tables-from 25 --out comments
-          cat comments/counts.md comments/timing.md >> "$GITHUB_STEP_SUMMARY"
+          cat comments/architecture.md comments/tests.md >> "$GITHUB_STEP_SUMMARY"
 
       # Pull requests from forks and from Dependabot get a read-only token here; test-report.yml comments on those.
       - name: Post the comments
