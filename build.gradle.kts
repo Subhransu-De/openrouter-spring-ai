@@ -51,6 +51,7 @@ val springJavaFormatVersion = pomProperty("spring-javaformat.version")
 val jacocoVersion = pomProperty("jacoco-maven-plugin.version")
 val coverageLineMinimum = pomProperty("coverage.line.minimum").toBigDecimal()
 val coverageBranchMinimum = pomProperty("coverage.branch.minimum").toBigDecimal()
+val coverageClassMinimum = pomProperty("coverage.class.minimum").toBigDecimal()
 val libraryProjects =
 	setOf("openrouter-spring-ai", "openrouter-spring-ai-autoconfigure", "openrouter-spring-ai-starter")
 
@@ -130,15 +131,22 @@ subprojects {
 			// Analyze records and their callers together, including type-use annotations.
 			options.isIncremental = false
 			options.errorprone {
-				enabled.set(name == "compileJava")
+				enabled.set(name == "compileJava" || name == "compileTestJava")
 				disableWarningsInGeneratedCode.set(true)
-				// Style, and an annotation dependency, as in the Maven errorprone profile.
-				disable("OperatorPrecedence", "InlineMeSuggester")
-				error("NullAway")
-				option("NullAway:OnlyNullMarked", "true")
-				option("NullAway:JSpecifyMode", "true")
-				option("NullAway:AcknowledgeRestrictiveAnnotations", "true")
-				option("NullAway:CustomContractAnnotations", "org.springframework.lang.Contract")
+				if (name == "compileJava") {
+					// Style, and an annotation dependency, as in the Maven errorprone profile.
+					disable("OperatorPrecedence", "InlineMeSuggester")
+					error("NullAway")
+					option("NullAway:OnlyNullMarked", "true")
+					option("NullAway:JSpecifyMode", "true")
+					option("NullAway:AcknowledgeRestrictiveAnnotations", "true")
+					option("NullAway:CustomContractAnnotations", "org.springframework.lang.Contract")
+				} else {
+					disableAllChecks.set(true)
+					error("JUnit4TestNotRun", "MissingFail", "AssertionFailureIgnored", "SelfAssertion",
+						"TestExceptionChecker")
+					disable("NullAway")
+				}
 			}
 		}
 	}
@@ -288,6 +296,26 @@ subprojects {
 						minimum = coverageBranchMinimum
 					}
 				}
+				rule {
+					element = "CLASS"
+					excludes = listOf("*.dto.*")
+					limit {
+						counter = "LINE"
+						value = "COVEREDRATIO"
+						minimum = coverageClassMinimum
+					}
+				}
+			}
+		}
+		tasks.register("printRuntimeDeps") {
+			description = "Prints resolved runtime JAR coordinates (group:name:version) for Maven parity checks."
+			group = "verification"
+			doLast {
+				configurations.named("runtimeClasspath").get().resolvedConfiguration.resolvedArtifacts
+					.map { "${it.moduleVersion.id.group}:${it.moduleVersion.id.name}:${it.moduleVersion.id.version}" }
+					.distinct()
+					.sorted()
+					.forEach(::println)
 			}
 		}
 		tasks.named("check") {
