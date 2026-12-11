@@ -114,18 +114,20 @@ final class ResponsesAssistantReplay {
 			if (StreamingParts.isPartial(part)) {
 				continue;
 			}
-			if (part instanceof TextPart text) {
-				if (replayText(text, pendingRefusal, items)) {
-					pendingRefusal = null;
+			switch (part) {
+				case TextPart text -> {
+					if (replayText(text, pendingRefusal, items)) {
+						pendingRefusal = null;
+					}
 				}
-			}
-			else if (part instanceof ToolCallPart toolCall) {
-				replayToolCall(toolCall, items);
-			}
-			else if (!(part instanceof MediaPart)) {
-				String item = MessageParts.responsesItem(part);
-				if (item != null) {
-					items.add(this.objectMapper.readTree(item));
+				case ToolCallPart toolCall -> replayToolCall(toolCall, items);
+				case MediaPart ignored -> {
+				}
+				default -> {
+					String item = MessageParts.responsesItem(part);
+					if (item != null) {
+						items.add(this.objectMapper.readTree(item));
+					}
 				}
 			}
 		}

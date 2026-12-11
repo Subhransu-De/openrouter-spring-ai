@@ -192,22 +192,20 @@ final class ResponsesStreamParts {
 	private void itemPart(Map<Integer, Slot> slots, int index, ResponsesOutputItem item,
 			RefusalMetadata.Accumulator refusal, boolean terminal) {
 		MessagePart part = MessageParts.responses(refusal.reconcile(index, item));
-		if (part instanceof ReasoningPart reasoning
-				&& (!extendsStream(this.reasoningText, index, reasoning.text(), terminal)
-						|| !extendsStream(this.reasoningSummary, index, reasoning.summary(), terminal))) {
-			replace(this.reasoningText, index, reasoning.text());
-			replace(this.reasoningSummary, index, reasoning.summary());
-			slots.put(index, new Slot(reasoning, false));
-		}
-		else if (part instanceof ReasoningPart reasoning) {
-			merge(slots, index, new ReasoningPart(unseen(this.reasoningText, index, reasoning.text()),
-					unseen(this.reasoningSummary, index, reasoning.summary()), reasoning.payload(), Map.of()));
-		}
-		else if (part instanceof TextPart textPart) {
-			merge(slots, index, new TextPart("", textPart.payload(), Map.of()));
-		}
-		else if (part instanceof UnknownPart) {
-			slots.put(index, new Slot(part, false));
+		switch (part) {
+			case ReasoningPart reasoning when !extendsStream(this.reasoningText, index, reasoning.text(), terminal)
+					|| !extendsStream(this.reasoningSummary, index, reasoning.summary(), terminal) -> {
+				replace(this.reasoningText, index, reasoning.text());
+				replace(this.reasoningSummary, index, reasoning.summary());
+				slots.put(index, new Slot(reasoning, false));
+			}
+			case ReasoningPart reasoning ->
+				merge(slots, index, new ReasoningPart(unseen(this.reasoningText, index, reasoning.text()),
+						unseen(this.reasoningSummary, index, reasoning.summary()), reasoning.payload(), Map.of()));
+			case TextPart textPart -> merge(slots, index, new TextPart("", textPart.payload(), Map.of()));
+			case UnknownPart unknown -> slots.put(index, new Slot(unknown, false));
+			case null, default -> {
+			}
 		}
 	}
 

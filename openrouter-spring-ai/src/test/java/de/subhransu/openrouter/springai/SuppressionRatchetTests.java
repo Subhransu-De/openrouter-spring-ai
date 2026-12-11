@@ -32,9 +32,9 @@ class SuppressionRatchetTests {
 	private static final Pattern VALUE_PREFIX = Pattern.compile("\\bvalue\\s*=");
 
 	private static final Map<String, Long> EXPECTED = new TreeMap<>(Map.ofEntries(Map.entry("ArrayRecordComponent", 1L),
-			Map.entry("AvoidCommonTypeNames", 1L), Map.entry("NullAway", 1L), Map.entry("PMD.CyclomaticComplexity", 1L),
-			Map.entry("PMD.PreserveStackTrace", 3L), Map.entry("ReferenceEquality", 5L), Map.entry("java:S1182", 2L),
-			Map.entry("java:S2975", 2L), Map.entry("removal", 1L), Map.entry("unchecked", 6L)));
+			Map.entry("AvoidCommonTypeNames", 1L), Map.entry("NullAway", 1L), Map.entry("PMD.PreserveStackTrace", 3L),
+			Map.entry("ReferenceEquality", 5L), Map.entry("java:S1182", 2L), Map.entry("java:S2975", 2L),
+			Map.entry("removal", 1L)));
 
 	@Test
 	void mainSuppressionsMatchRatchetBaseline() throws IOException {

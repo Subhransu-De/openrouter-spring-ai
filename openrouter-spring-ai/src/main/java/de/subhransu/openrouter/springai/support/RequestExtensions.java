@@ -259,25 +259,29 @@ public final class RequestExtensions {
 	}
 
 	private static void validateJson(String name, @Nullable Object value) {
-		if (value instanceof Number number && !Double.isFinite(number.doubleValue())) {
-			throw new IllegalArgumentException(name + " numbers must be finite, but found " + number);
-		}
-		else if (value instanceof Map<?, ?> map) {
-			map.forEach((key, nested) -> {
+		switch (value) {
+			case null -> {
+			}
+			case String ignored -> {
+			}
+			case Boolean ignored -> {
+			}
+			case Number number -> {
+				if (!Double.isFinite(number.doubleValue())) {
+					throw new IllegalArgumentException(name + " numbers must be finite, but found " + number);
+				}
+			}
+			case Map<?, ?> map -> map.forEach((key, nested) -> {
 				if (!(key instanceof String)) {
 					throw new IllegalArgumentException(
 							name + " object keys must be strings, but found " + OptionChecks.describe(key));
 				}
 				validateJson(name, nested);
 			});
-		}
-		else if (value instanceof List<?> list) {
-			list.forEach(element -> validateJson(name, element));
-		}
-		else if (value != null && !(value instanceof String) && !(value instanceof Boolean)
-				&& !(value instanceof Number)) {
-			throw new IllegalArgumentException(name + " accepts JSON strings, numbers, booleans, maps and lists, "
-					+ "but found a " + value.getClass().getName());
+			case List<?> list -> list.forEach(element -> validateJson(name, element));
+			default -> throw new IllegalArgumentException(
+					name + " accepts JSON strings, numbers, booleans, maps and lists, but found a "
+							+ value.getClass().getName());
 		}
 	}
 
