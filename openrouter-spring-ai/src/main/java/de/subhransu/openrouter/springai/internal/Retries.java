@@ -58,14 +58,11 @@ public final class Retries {
 			});
 		}
 		catch (RetryException ex) {
-			Throwable cause = ex.getCause();
-			if (cause instanceof RuntimeException runtimeException) {
-				throw runtimeException;
+			switch (ex.getCause()) {
+				case RuntimeException runtimeException -> throw runtimeException;
+				case Error error -> throw error;
+				case null, default -> throw new UndeclaredThrowableException(ex.getCause());
 			}
-			if (cause instanceof Error error) {
-				throw error;
-			}
-			throw new UndeclaredThrowableException(cause);
 		}
 	}
 

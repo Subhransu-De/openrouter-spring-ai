@@ -114,11 +114,11 @@ final class BlockingResponseDecoder {
 		}
 
 		private void finish() throws IOException {
-			if (this.failure instanceof IOException ex) {
-				throw ex;
-			}
-			if (this.failure instanceof RuntimeException ex) {
-				throw ex;
+			switch (this.failure) {
+				case IOException ex -> throw ex;
+				case RuntimeException ex -> throw ex;
+				case null, default -> {
+				}
 			}
 			if (this.exceeded || read() < 0) {
 				return;

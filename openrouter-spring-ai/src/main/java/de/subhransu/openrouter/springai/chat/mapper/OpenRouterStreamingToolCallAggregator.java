@@ -450,7 +450,6 @@ public final class OpenRouterStreamingToolCallAggregator {
 			return value == null ? null : value.toString();
 		}
 
-		@SuppressWarnings("unchecked")
 		private void appendExtensions(Map<String, @Nullable Object> later) {
 			Object previous = this.values.get("logprobs");
 			Object incoming = later.get("logprobs");
@@ -459,17 +458,15 @@ public final class OpenRouterStreamingToolCallAggregator {
 				this.values.put("logprobs", first);
 			}
 			else if (incoming instanceof Map<?, ?> second) {
-				Map<String, @Nullable Object> logprobs;
+				Map<String, @Nullable Object> logprobs = new LinkedHashMap<>();
 				if (previous instanceof Map<?, ?> first) {
-					logprobs = (Map<String, @Nullable Object>) first;
-					Object content = logprobs.get("content");
-					Object refusal = logprobs.get("refusal");
-					logprobs.putAll((Map<String, @Nullable Object>) second);
-					appendEntries(logprobs, "content", content, second.get("content"));
-					appendEntries(logprobs, "refusal", refusal, second.get("refusal"));
+					ExtensionMetadata.putStringKeys(logprobs, first);
+					ExtensionMetadata.putStringKeys(logprobs, second);
+					appendEntries(logprobs, "content", first.get("content"), second.get("content"));
+					appendEntries(logprobs, "refusal", first.get("refusal"), second.get("refusal"));
 				}
 				else {
-					logprobs = new LinkedHashMap<>((Map<String, @Nullable Object>) second);
+					ExtensionMetadata.putStringKeys(logprobs, second);
 					appendEntries(logprobs, "content", null, second.get("content"));
 					appendEntries(logprobs, "refusal", null, second.get("refusal"));
 				}
@@ -477,11 +474,10 @@ public final class OpenRouterStreamingToolCallAggregator {
 			}
 		}
 
-		@SuppressWarnings("unchecked")
 		private void appendEntries(Map<String, @Nullable Object> logprobs, String key, @Nullable Object previous,
 				@Nullable Object incoming) {
 			if (previous instanceof List<?> first) {
-				List<@Nullable Object> entries = (List<@Nullable Object>) first;
+				List<@Nullable Object> entries = new ArrayList<>(first);
 				if (incoming instanceof List<?> second) {
 					entries.addAll(second);
 				}

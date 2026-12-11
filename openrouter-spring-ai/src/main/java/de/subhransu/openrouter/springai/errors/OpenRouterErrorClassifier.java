@@ -1,7 +1,8 @@
 package de.subhransu.openrouter.springai.errors;
 
+import java.util.HashMap;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.StringUtils;
 
@@ -12,30 +13,21 @@ import org.springframework.util.StringUtils;
  */
 public final class OpenRouterErrorClassifier {
 
-	private static final Set<String> AUTHENTICATION_TYPES = Set.of("authentication", "authentication_error",
-			"invalid_api_key", "unauthorized");
+	private static final Map<Integer, OpenRouterErrorCategory> STATUS_CATEGORIES = Map.ofEntries(
+			Map.entry(400, OpenRouterErrorCategory.INVALID_REQUEST),
+			Map.entry(401, OpenRouterErrorCategory.AUTHENTICATION),
+			Map.entry(402, OpenRouterErrorCategory.BILLING_CREDITS),
+			Map.entry(403, OpenRouterErrorCategory.CONTENT_FILTER_REFUSAL),
+			Map.entry(404, OpenRouterErrorCategory.INVALID_REQUEST), Map.entry(408, OpenRouterErrorCategory.TIMEOUT),
+			Map.entry(413, OpenRouterErrorCategory.INVALID_REQUEST),
+			Map.entry(422, OpenRouterErrorCategory.INVALID_REQUEST), Map.entry(429, OpenRouterErrorCategory.RATE_LIMIT),
+			Map.entry(500, OpenRouterErrorCategory.PROVIDER_UNAVAILABLE),
+			Map.entry(502, OpenRouterErrorCategory.PROVIDER_UNAVAILABLE),
+			Map.entry(503, OpenRouterErrorCategory.PROVIDER_UNAVAILABLE),
+			Map.entry(504, OpenRouterErrorCategory.TIMEOUT), Map.entry(524, OpenRouterErrorCategory.TIMEOUT),
+			Map.entry(529, OpenRouterErrorCategory.PROVIDER_UNAVAILABLE));
 
-	private static final Set<String> AUTHORIZATION_TYPES = Set.of("permission_denied", "permission_error", "forbidden");
-
-	private static final Set<String> BILLING_TYPES = Set.of("payment_required", "billing_error", "insufficient_credits",
-			"insufficient_quota", "token_limit_exceeded");
-
-	private static final Set<String> RATE_LIMIT_TYPES = Set.of("rate_limit_exceeded", "rate_limit_error");
-
-	private static final Set<String> INVALID_REQUEST_TYPES = Set.of("context_length_exceeded", "invalid_prompt",
-			"invalid_request", "invalid_request_error", "max_tokens_exceeded", "not_found", "precondition_failed",
-			"payload_too_large", "string_too_long", "unprocessable");
-
-	private static final Set<String> UNSUPPORTED_PARAMETER_TYPES = Set.of("unsupported_parameter",
-			"unsupported_parameters", "unsupported_image_format");
-
-	private static final Set<String> PROVIDER_UNAVAILABLE_TYPES = Set.of("api_error", "insufficient_system_resources",
-			"provider_overloaded", "provider_unavailable", "server", "server_error");
-
-	private static final Set<String> CONTENT_FILTER_TYPES = Set.of("content_filter", "content_policy_violation",
-			"image_content_policy_violation", "moderation", "refusal");
-
-	private static final Set<String> TIMEOUT_TYPES = Set.of("timeout", "timeout_error");
+	private static final Map<String, OpenRouterErrorCategory> TYPE_CATEGORIES = buildTypeCategories();
 
 	private OpenRouterErrorClassifier() {
 	}
@@ -87,20 +79,8 @@ public final class OpenRouterErrorClassifier {
 		return category(statusCode);
 	}
 
-	// This flat protocol lookup deliberately lists every supported status without
-	// branching logic.
-	@SuppressWarnings("PMD.CyclomaticComplexity")
 	private static OpenRouterErrorCategory category(int statusCode) {
-		return switch (statusCode) {
-			case 400, 404, 413, 422 -> OpenRouterErrorCategory.INVALID_REQUEST;
-			case 401 -> OpenRouterErrorCategory.AUTHENTICATION;
-			case 402 -> OpenRouterErrorCategory.BILLING_CREDITS;
-			case 403 -> OpenRouterErrorCategory.CONTENT_FILTER_REFUSAL;
-			case 408, 504, 524 -> OpenRouterErrorCategory.TIMEOUT;
-			case 429 -> OpenRouterErrorCategory.RATE_LIMIT;
-			case 500, 502, 503, 529 -> OpenRouterErrorCategory.PROVIDER_UNAVAILABLE;
-			default -> OpenRouterErrorCategory.UNKNOWN;
-		};
+		return STATUS_CATEGORIES.getOrDefault(statusCode, OpenRouterErrorCategory.UNKNOWN);
 	}
 
 	/**
@@ -125,34 +105,7 @@ public final class OpenRouterErrorClassifier {
 		if (!StringUtils.hasText(value) || "unmapped".equals(value) || "error".equals(value)) {
 			return null;
 		}
-		if (AUTHENTICATION_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.AUTHENTICATION;
-		}
-		if (AUTHORIZATION_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.AUTHORIZATION;
-		}
-		if (BILLING_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.BILLING_CREDITS;
-		}
-		if (RATE_LIMIT_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.RATE_LIMIT;
-		}
-		if (UNSUPPORTED_PARAMETER_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.UNSUPPORTED_PARAMETER;
-		}
-		if (INVALID_REQUEST_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.INVALID_REQUEST;
-		}
-		if (PROVIDER_UNAVAILABLE_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.PROVIDER_UNAVAILABLE;
-		}
-		if (CONTENT_FILTER_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.CONTENT_FILTER_REFUSAL;
-		}
-		if (TIMEOUT_TYPES.contains(value)) {
-			return OpenRouterErrorCategory.TIMEOUT;
-		}
-		return null;
+		return TYPE_CATEGORIES.get(value);
 	}
 
 	private static boolean containsUnsupportedParameter(@Nullable String value) {
@@ -174,6 +127,34 @@ public final class OpenRouterErrorClassifier {
 
 	private static @Nullable String normalize(@Nullable String value) {
 		return StringUtils.hasText(value) ? value.trim().toLowerCase(Locale.ROOT) : null;
+	}
+
+	private static Map<String, OpenRouterErrorCategory> buildTypeCategories() {
+		Map<String, OpenRouterErrorCategory> map = new HashMap<>();
+		register(map, OpenRouterErrorCategory.AUTHENTICATION, "authentication", "authentication_error",
+				"invalid_api_key", "unauthorized");
+		register(map, OpenRouterErrorCategory.AUTHORIZATION, "permission_denied", "permission_error", "forbidden");
+		register(map, OpenRouterErrorCategory.BILLING_CREDITS, "payment_required", "billing_error",
+				"insufficient_credits", "insufficient_quota", "token_limit_exceeded");
+		register(map, OpenRouterErrorCategory.RATE_LIMIT, "rate_limit_exceeded", "rate_limit_error");
+		register(map, OpenRouterErrorCategory.INVALID_REQUEST, "context_length_exceeded", "invalid_prompt",
+				"invalid_request", "invalid_request_error", "max_tokens_exceeded", "not_found", "precondition_failed",
+				"payload_too_large", "string_too_long", "unprocessable");
+		register(map, OpenRouterErrorCategory.UNSUPPORTED_PARAMETER, "unsupported_parameter", "unsupported_parameters",
+				"unsupported_image_format");
+		register(map, OpenRouterErrorCategory.PROVIDER_UNAVAILABLE, "api_error", "insufficient_system_resources",
+				"provider_overloaded", "provider_unavailable", "server", "server_error");
+		register(map, OpenRouterErrorCategory.CONTENT_FILTER_REFUSAL, "content_filter", "content_policy_violation",
+				"image_content_policy_violation", "moderation", "refusal");
+		register(map, OpenRouterErrorCategory.TIMEOUT, "timeout", "timeout_error");
+		return Map.copyOf(map);
+	}
+
+	private static void register(Map<String, OpenRouterErrorCategory> map, OpenRouterErrorCategory category,
+			String... names) {
+		for (String name : names) {
+			map.put(name, category);
+		}
 	}
 
 }

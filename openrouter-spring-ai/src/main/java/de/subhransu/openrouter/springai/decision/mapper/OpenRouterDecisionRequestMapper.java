@@ -64,37 +64,37 @@ public final class OpenRouterDecisionRequestMapper {
 	}
 
 	private static Object state(DecisionInput input) {
-		if (input instanceof TextInput textInput) {
-			List<Object> items = new ArrayList<>();
-			boolean media = false;
-			for (MessagePart part : textInput.getParts()) {
-				if (part instanceof MediaPart mediaPart) {
-					items.add(MediaContentMapper.chat(mediaPart.media()));
-					media = true;
+		return switch (input) {
+			case TextInput textInput -> {
+				List<Object> items = new ArrayList<>();
+				boolean media = false;
+				for (MessagePart part : textInput.getParts()) {
+					if (part instanceof MediaPart mediaPart) {
+						items.add(MediaContentMapper.chat(mediaPart.media()));
+						media = true;
+					}
+					else {
+						items.add(text(List.of(part), "the input"));
+					}
 				}
-				else {
-					items.add(text(List.of(part), "the input"));
-				}
+				yield media ? items : textInput.getText();
 			}
-			return media ? items : textInput.getText();
-		}
-		if (input instanceof FieldsInput fieldsInput) {
-			Map<String, @Nullable Object> state = new LinkedHashMap<>();
-			fieldsInput.getFields().forEach((name, value) -> state.put(name, fieldValue(name, value)));
-			return state;
-		}
-		if (input instanceof ConversationInput conversationInput) {
-			List<Map<String, Object>> messages = new ArrayList<>();
-			for (Message message : conversationInput.getMessages()) {
-				Map<String, Object> entry = message(message);
-				if (entry != null) {
-					messages.add(entry);
-				}
+			case FieldsInput fieldsInput -> {
+				Map<String, @Nullable Object> state = new LinkedHashMap<>();
+				fieldsInput.getFields().forEach((name, value) -> state.put(name, fieldValue(name, value)));
+				yield state;
 			}
-			return Map.of("messages", messages);
-		}
-		// Unreachable while DecisionInput is sealed to the three kinds above.
-		throw new IllegalStateException("Unexpected decision input of type " + input.getClass().getName());
+			case ConversationInput conversationInput -> {
+				List<Map<String, Object>> messages = new ArrayList<>();
+				for (Message message : conversationInput.getMessages()) {
+					Map<String, Object> entry = message(message);
+					if (entry != null) {
+						messages.add(entry);
+					}
+				}
+				yield Map.of("messages", messages);
+			}
+		};
 	}
 
 	private static @Nullable Object fieldValue(String name, @Nullable Object value) {
@@ -114,19 +114,19 @@ public final class OpenRouterDecisionRequestMapper {
 	private static String text(List<? extends MessagePart> parts, String what) {
 		StringBuilder text = new StringBuilder();
 		for (MessagePart part : parts) {
-			if (part instanceof TextPart textPart) {
-				text.append(textPart.text());
-			}
-			else if (part instanceof MediaPart) {
-				throw new IllegalArgumentException("OpenRouter reads decision media only as top-level state parts, but "
-						+ what + " carries media; pass media in a content input, DecisionInput.content(...)");
-			}
-			else {
-				throw new IllegalArgumentException("Unsupported decision input part " + part.getClass().getSimpleName()
-						+ " in " + what + ": OpenRouter accepts text parts here");
+			switch (part) {
+				case TextPart textPart -> text.append(textPart.text());
+				case MediaPart ignored -> throw mediaNotAllowed(what);
+				default -> throw new IllegalArgumentException("Unsupported decision input part "
+						+ part.getClass().getSimpleName() + " in " + what + ": OpenRouter accepts text parts here");
 			}
 		}
 		return text.toString();
+	}
+
+	private static IllegalArgumentException mediaNotAllowed(String what) {
+		return new IllegalArgumentException("OpenRouter reads decision media only as top-level state parts, but " + what
+				+ " carries media; pass media in a content input, DecisionInput.content(...)");
 	}
 
 	/**
@@ -140,25 +140,28 @@ public final class OpenRouterDecisionRequestMapper {
 		List<Map<String, @Nullable Object>> toolCalls = new ArrayList<>();
 		List<Map<String, @Nullable Object>> toolResults = new ArrayList<>();
 		for (MessagePart part : ConversationInput.parts(message)) {
-			if (part instanceof TextPart || part instanceof MediaPart) {
-				content.append(text(List.of(part), "a " + role + " message"));
-			}
-			else if (part instanceof ToolCallPart toolCallPart) {
-				Map<String, @Nullable Object> call = new LinkedHashMap<>();
-				call.put("id", toolCallPart.toolCall().id());
-				call.put("name", toolCallPart.toolCall().name());
-				call.put("arguments", toolCallPart.toolCall().arguments());
-				toolCalls.add(call);
-			}
-			else if (part instanceof ToolResultPart toolResultPart) {
-				Map<String, @Nullable Object> result = new LinkedHashMap<>();
-				result.put("id", toolResultPart.id());
-				result.put("name", toolResultPart.name());
-				result.put("result", text(toolResultPart.content(), "a tool result"));
-				if (toolResultPart.isError()) {
-					result.put("error", true);
+			switch (part) {
+				case TextPart textPart -> content.append(textPart.text());
+				case MediaPart ignored -> throw mediaNotAllowed("a " + role + " message");
+				case ToolCallPart toolCallPart -> {
+					Map<String, @Nullable Object> call = new LinkedHashMap<>();
+					call.put("id", toolCallPart.toolCall().id());
+					call.put("name", toolCallPart.toolCall().name());
+					call.put("arguments", toolCallPart.toolCall().arguments());
+					toolCalls.add(call);
 				}
-				toolResults.add(result);
+				case ToolResultPart toolResultPart -> {
+					Map<String, @Nullable Object> result = new LinkedHashMap<>();
+					result.put("id", toolResultPart.id());
+					result.put("name", toolResultPart.name());
+					result.put("result", text(toolResultPart.content(), "a tool result"));
+					if (toolResultPart.isError()) {
+						result.put("error", true);
+					}
+					toolResults.add(result);
+				}
+				default -> {
+				}
 			}
 		}
 		boolean hasContent = StringUtils.hasText(content);
@@ -180,37 +183,37 @@ public final class OpenRouterDecisionRequestMapper {
 	}
 
 	private static DecisionsRequest.Question question(DecisionQuestion question) {
-		if (question instanceof YesNoQuestion yesNo) {
-			Map<String, String> criteria = new LinkedHashMap<>();
-			if (yesNo.getWhenYes() != null) {
-				criteria.put("true", yesNo.getWhenYes());
-			}
-			if (yesNo.getWhenNo() != null) {
-				criteria.put("false", yesNo.getWhenNo());
-			}
-			return new DecisionsRequest.Question("noul", yesNo.getText(), criteria.isEmpty() ? null : criteria);
-		}
-		if (question instanceof ChoiceQuestion choice) {
-			// An option without a description is sent as null, so its name speaks for it.
-			return new DecisionsRequest.Question("choice", choice.getText(), new LinkedHashMap<>(choice.getOptions()));
-		}
-		if (question instanceof ScoreQuestion score) {
-			List<Object> levels = new ArrayList<>();
-			for (ScoreLevel level : score.getLevels()) {
-				if (level.getDescription() == null) {
-					levels.add(level.getLabel());
+		return switch (question) {
+			case YesNoQuestion yesNo -> {
+				Map<String, String> criteria = new LinkedHashMap<>();
+				if (yesNo.getWhenYes() != null) {
+					criteria.put("true", yesNo.getWhenYes());
 				}
-				else {
-					Map<String, String> described = new LinkedHashMap<>();
-					described.put("label", level.getLabel());
-					described.put("description", level.getDescription());
-					levels.add(described);
+				if (yesNo.getWhenNo() != null) {
+					criteria.put("false", yesNo.getWhenNo());
 				}
+				yield new DecisionsRequest.Question("noul", yesNo.getText(), criteria.isEmpty() ? null : criteria);
 			}
-			return new DecisionsRequest.Question("score", score.getText(), levels);
-		}
-		// Unreachable while DecisionQuestion is sealed to the three kinds above.
-		throw new IllegalStateException("Unexpected decision question of type " + question.getClass().getName());
+			case ChoiceQuestion choice ->
+				// An option without a description is sent as null, so its name speaks for
+				// it.
+				new DecisionsRequest.Question("choice", choice.getText(), new LinkedHashMap<>(choice.getOptions()));
+			case ScoreQuestion score -> {
+				List<Object> levels = new ArrayList<>();
+				for (ScoreLevel level : score.getLevels()) {
+					if (level.getDescription() == null) {
+						levels.add(level.getLabel());
+					}
+					else {
+						Map<String, String> described = new LinkedHashMap<>();
+						described.put("label", level.getLabel());
+						described.put("description", level.getDescription());
+						levels.add(described);
+					}
+				}
+				yield new DecisionsRequest.Question("score", score.getText(), levels);
+			}
+		};
 	}
 
 	private static @Nullable ProviderPreferences provider(@Nullable OpenRouterProviderPreferences provider) {
