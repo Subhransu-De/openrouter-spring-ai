@@ -50,28 +50,31 @@ final class ExtensionMetadata {
 		}
 	}
 
-	static Map<String, @Nullable Object> merge(@Nullable Map<String, @Nullable Object> earlier,
-			@Nullable Map<String, @Nullable Object> later) {
+	static Map<String, @Nullable Object> merge(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
 		if (CollectionUtils.isEmpty(earlier) && CollectionUtils.isEmpty(later)) {
 			return Map.of();
 		}
 		return OptionSnapshots.map(combine(earlier, later));
 	}
 
-	private static Map<String, @Nullable Object> combine(@Nullable Map<String, @Nullable Object> earlier,
-			@Nullable Map<String, @Nullable Object> later) {
+	private static Map<String, @Nullable Object> combine(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
 		Map<String, @Nullable Object> result = new LinkedHashMap<>();
-		if (earlier != null) {
-			result.putAll(earlier);
-		}
-		if (later != null) {
-			result.putAll(later);
-		}
+		putStringKeys(result, earlier);
+		putStringKeys(result, later);
 		return result;
 	}
 
-	static Map<String, @Nullable Object> mergeMessage(@Nullable Map<String, @Nullable Object> earlier,
-			@Nullable Map<String, @Nullable Object> later) {
+	static void putStringKeys(Map<String, @Nullable Object> target, @Nullable Map<?, ?> source) {
+		if (source != null) {
+			source.forEach((key, value) -> {
+				if (key instanceof String name) {
+					target.put(name, value);
+				}
+			});
+		}
+	}
+
+	static Map<String, @Nullable Object> mergeMessage(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
 		if (CollectionUtils.isEmpty(earlier) && CollectionUtils.isEmpty(later)) {
 			return Map.of();
 		}
@@ -87,9 +90,7 @@ final class ExtensionMetadata {
 		return OptionSnapshots.map(result);
 	}
 
-	@SuppressWarnings("unchecked")
-	static Map<String, @Nullable Object> mergeChoice(@Nullable Map<String, @Nullable Object> earlier,
-			@Nullable Map<String, @Nullable Object> later) {
+	static Map<String, @Nullable Object> mergeChoice(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
 		if (CollectionUtils.isEmpty(earlier) && CollectionUtils.isEmpty(later)) {
 			return Map.of();
 		}
@@ -100,8 +101,7 @@ final class ExtensionMetadata {
 				result.put("logprobs", first);
 			}
 			else if (next instanceof Map<?, ?> second) {
-				Map<String, @Nullable Object> logprobs = combine((Map<String, @Nullable Object>) first,
-						(Map<String, @Nullable Object>) second);
+				Map<String, @Nullable Object> logprobs = combine(first, second);
 				for (String key : List.of("content", "refusal")) {
 					if (first.get(key) instanceof List<?> previous) {
 						List<@Nullable Object> entries = new ArrayList<>(previous);

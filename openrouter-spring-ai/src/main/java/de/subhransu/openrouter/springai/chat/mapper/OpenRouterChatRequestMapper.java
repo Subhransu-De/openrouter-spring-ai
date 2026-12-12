@@ -132,9 +132,9 @@ public final class OpenRouterChatRequestMapper {
 			.toList();
 		if (parts.isEmpty()) {
 			Object text = message.getMetadata().get(ReasoningMetadata.REASONING);
-			Object details = ReasoningMetadata.details(message.getMetadata());
+			Object details = message.getMetadata().get(ReasoningMetadata.DETAILS);
 			return new Reasoning(text instanceof String value ? value : null,
-					details != null ? jsonList(details) : null);
+					details instanceof List<?> ? jsonList(details) : null);
 		}
 		if (parts.stream().anyMatch(part -> part.payload() != null && !MessageParts.isChatPayload(part.payload()))) {
 			return new Reasoning(null, null);

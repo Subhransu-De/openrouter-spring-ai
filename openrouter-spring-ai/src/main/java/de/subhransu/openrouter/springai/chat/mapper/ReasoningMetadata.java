@@ -16,7 +16,8 @@ final class ReasoningMetadata {
 
 	static final String REASONING = OpenRouterMetadata.REASONING;
 
-	private static final String DETAILS = OpenRouterMetadata.REASONING_DETAILS;
+	static final String DETAILS = OpenRouterMetadata.REASONING_DETAILS;
+
 	static final String RESPONSES_OUTPUT_ITEMS = OpenRouterMetadata.RESPONSES_OUTPUT_ITEMS;
 
 	static final String RESPONSES_ITEMS = OpenRouterMetadata.RESPONSES_REASONING_ITEMS;
@@ -35,9 +36,15 @@ final class ReasoningMetadata {
 		return metadata;
 	}
 
-	@SuppressWarnings("unchecked")
 	static @Nullable List<@Nullable JsonNode> details(Map<String, Object> metadata) {
-		return (List<@Nullable JsonNode>) metadata.get(DETAILS);
+		if (!(metadata.get(DETAILS) instanceof List<?> raw)) {
+			return null;
+		}
+		List<@Nullable JsonNode> result = new ArrayList<>(raw.size());
+		for (Object item : raw) {
+			result.add(item instanceof JsonNode node ? node : null);
+		}
+		return result;
 	}
 
 	static Map<String, Object> responses(@Nullable List<? extends @Nullable ResponsesOutputItem> output) {
@@ -93,7 +100,6 @@ final class ReasoningMetadata {
 			return new LinkedHashMap<>(this.metadata);
 		}
 
-		@SuppressWarnings("unchecked")
 		Map<String, Object> append(Map<String, Object> delta) {
 			if (delta.containsKey(DETAILS)) {
 				this.metadata.put(DETAILS, ReasoningDetailsMerger.merge(details(this.metadata), details(delta)));
@@ -107,12 +113,9 @@ final class ReasoningMetadata {
 							|| ExtensionMetadata.TOOLS.equals(key)) && earlier instanceof Map<?, ?> first
 							&& later instanceof Map<?, ?> second) {
 						return switch (key) {
-							case ExtensionMetadata.MESSAGE -> ExtensionMetadata.mergeMessage(
-									(Map<String, @Nullable Object>) first, (Map<String, @Nullable Object>) second);
-							case ExtensionMetadata.CHOICE -> ExtensionMetadata.mergeChoice(
-									(Map<String, @Nullable Object>) first, (Map<String, @Nullable Object>) second);
-							default -> ExtensionMetadata.merge((Map<String, @Nullable Object>) first,
-									(Map<String, @Nullable Object>) second);
+							case ExtensionMetadata.MESSAGE -> ExtensionMetadata.mergeMessage(first, second);
+							case ExtensionMetadata.CHOICE -> ExtensionMetadata.mergeChoice(first, second);
+							default -> ExtensionMetadata.merge(first, second);
 						};
 					}
 					if (earlier instanceof String first && later instanceof String second) {

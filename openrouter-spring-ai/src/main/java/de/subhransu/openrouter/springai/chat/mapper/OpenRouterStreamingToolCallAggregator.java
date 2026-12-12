@@ -314,6 +314,12 @@ public final class OpenRouterStreamingToolCallAggregator {
 
 		private @Nullable List<@Nullable Object> annotations;
 
+		private @Nullable Map<String, @Nullable Object> logprobs;
+
+		private @Nullable List<@Nullable Object> logprobContent;
+
+		private @Nullable List<@Nullable Object> logprobRefusal;
+
 		private @Nullable List<@Nullable ToolCall> toolCalls;
 
 		private @Nullable TreeMap<Integer, ToolCallFragments> fragmentsByCall;
@@ -450,7 +456,6 @@ public final class OpenRouterStreamingToolCallAggregator {
 			return value == null ? null : value.toString();
 		}
 
-		@SuppressWarnings("unchecked")
 		private void appendExtensions(Map<String, @Nullable Object> later) {
 			Object previous = this.values.get("logprobs");
 			Object incoming = later.get("logprobs");
@@ -459,37 +464,49 @@ public final class OpenRouterStreamingToolCallAggregator {
 				this.values.put("logprobs", first);
 			}
 			else if (incoming instanceof Map<?, ?> second) {
-				Map<String, @Nullable Object> logprobs;
-				if (previous instanceof Map<?, ?> first) {
-					logprobs = (Map<String, @Nullable Object>) first;
-					Object content = logprobs.get("content");
-					Object refusal = logprobs.get("refusal");
-					logprobs.putAll((Map<String, @Nullable Object>) second);
-					appendEntries(logprobs, "content", content, second.get("content"));
-					appendEntries(logprobs, "refusal", refusal, second.get("refusal"));
+				Map<String, @Nullable Object> mergedLogprobs = this.logprobs;
+				if (mergedLogprobs == null) {
+					mergedLogprobs = new LinkedHashMap<>();
+					if (previous instanceof Map<?, ?> first) {
+						ExtensionMetadata.putStringKeys(mergedLogprobs, first);
+						this.logprobContent = copyEntries(first.get("content"));
+						this.logprobRefusal = copyEntries(first.get("refusal"));
+					}
+					this.logprobs = mergedLogprobs;
 				}
-				else {
-					logprobs = new LinkedHashMap<>((Map<String, @Nullable Object>) second);
-					appendEntries(logprobs, "content", null, second.get("content"));
-					appendEntries(logprobs, "refusal", null, second.get("refusal"));
-				}
-				this.values.put("logprobs", logprobs);
+				ExtensionMetadata.putStringKeys(mergedLogprobs, second);
+				this.logprobContent = appendEntries(mergedLogprobs, "content", this.logprobContent,
+						second.get("content"));
+				this.logprobRefusal = appendEntries(mergedLogprobs, "refusal", this.logprobRefusal,
+						second.get("refusal"));
+				this.values.put("logprobs", mergedLogprobs);
+			}
+			else if (incoming != null) {
+				this.logprobs = null;
+				this.logprobContent = null;
+				this.logprobRefusal = null;
 			}
 		}
 
-		@SuppressWarnings("unchecked")
-		private void appendEntries(Map<String, @Nullable Object> logprobs, String key, @Nullable Object previous,
-				@Nullable Object incoming) {
-			if (previous instanceof List<?> first) {
-				List<@Nullable Object> entries = (List<@Nullable Object>) first;
+		private static @Nullable List<@Nullable Object> copyEntries(@Nullable Object value) {
+			return value instanceof List<?> list ? new ArrayList<>(list) : null;
+		}
+
+		private static @Nullable List<@Nullable Object> appendEntries(Map<String, @Nullable Object> logprobs,
+				String key, @Nullable List<@Nullable Object> owned, @Nullable Object incoming) {
+			if (owned != null) {
 				if (incoming instanceof List<?> second) {
-					entries.addAll(second);
+					owned.addAll(second);
 				}
+				logprobs.put(key, owned);
+				return owned;
+			}
+			if (incoming instanceof List<?> second) {
+				List<@Nullable Object> entries = new ArrayList<>(second);
 				logprobs.put(key, entries);
+				return entries;
 			}
-			else if (incoming instanceof List<?> second) {
-				logprobs.put(key, new ArrayList<>(second));
-			}
+			return null;
 		}
 
 	}
