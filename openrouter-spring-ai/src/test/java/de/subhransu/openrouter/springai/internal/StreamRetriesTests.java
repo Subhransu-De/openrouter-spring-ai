@@ -213,6 +213,58 @@ class StreamRetriesTests {
 		assertThat(attempts).hasValue(1);
 	}
 
+	@ParameterizedTest
+	@EnumSource(Mode.class)
+	void backOffDelayExceedingPolicyTimeoutFailsWithoutWaitingOrRetrying(Mode mode) {
+		RetryPolicy policy = RetryPolicy.builder()
+			.timeout(Duration.ofSeconds(2))
+			.backOff(new FixedBackOff(5000, 3))
+			.build();
+		Fixture fixture = new Fixture(
+				attempt -> Mono.just(ClientResponse.create(HttpStatus.TOO_MANY_REQUESTS).body("{}").build()));
+
+		StepVerifier.withVirtualTime(() -> fixture.stream(mode, policy))
+			.expectSubscription()
+			.expectError(OpenRouterTransientApiException.class)
+			.verify(Duration.ofSeconds(1));
+		assertThat(fixture.attempts).hasValue(1);
+		fixture.assertObservation(1);
+	}
+
+	@ParameterizedTest
+	@EnumSource(Mode.class)
+	void zeroTimeoutDoesNotBlockConfiguredRetries(Mode mode) {
+		RetryPolicy policy = RetryPolicy.builder().timeout(Duration.ZERO).backOff(new FixedBackOff(0, 1)).build();
+		Fixture fixture = new Fixture(attempt -> Mono.just(attempt == 1 ? rejection(429, "0") : success(mode)));
+
+		StepVerifier.withVirtualTime(() -> fixture.stream(mode, policy))
+			.thenAwait(Duration.ofMillis(1))
+			.expectNextCount(1)
+			.verifyComplete();
+		assertThat(fixture.attempts).hasValue(2);
+		fixture.assertObservation(0);
+	}
+
+	@Test
+	void rejectedIgnoresNonRateLimitErrorsAndErrorsOutsideRetryContext() {
+		var factory = new OpenRouterHttpExceptionFactory(new ObjectMapper(), null, java.time.Clock.systemUTC());
+		RuntimeException serverError = factory.create("/chat/completions", HttpStatus.INTERNAL_SERVER_ERROR,
+				new HttpHeaders(), "{}");
+		RuntimeException rateLimit = factory.create("/chat/completions", HttpStatus.TOO_MANY_REQUESTS,
+				new HttpHeaders(), "{}");
+
+		AtomicInteger attempts = new AtomicInteger();
+		Flux<String> nonRateLimitSource = Flux.defer(() -> {
+			attempts.incrementAndGet();
+			return StreamRetries.rejected(serverError).flatMapMany(Flux::error);
+		});
+		StepVerifier.create(StreamRetries.stream(nonRateLimitSource, new RetryTemplate(policy(2, 0))))
+			.expectErrorSatisfies(error -> assertThat(error).isSameAs(serverError))
+			.verify(Duration.ofSeconds(5));
+		assertThat(attempts).hasValue(1);
+		assertThat(StreamRetries.rejected(rateLimit).block()).isSameAs(rateLimit);
+	}
+
 	private static RetryPolicy policy(long retries, long delay) {
 		return RetryPolicy.builder().backOff(new FixedBackOff(delay, retries)).build();
 	}
