@@ -96,22 +96,25 @@ public final class OpenRouterDecisionResponseMapper {
 		if ("refusal".equals(type)) {
 			return RefusalAnswer.builder().build();
 		}
-		return switch (question) {
-			case YesNoQuestion ignored when "noul".equals(type) ->
-				YesNoAnswer.builder().probability(required(name, "noul", answer.noul())).build();
-			case ChoiceQuestion ignored when "choice".equals(type) -> ChoiceAnswer.builder()
+		if (question instanceof YesNoQuestion && "noul".equals(type)) {
+			return YesNoAnswer.builder().probability(required(name, "noul", answer.noul())).build();
+		}
+		if (question instanceof ChoiceQuestion && "choice".equals(type)) {
+			return ChoiceAnswer.builder()
 				.value(required(name, "choice", answer.choice()))
 				.probabilities(probabilities(name, answer))
 				.confidence(answer.confidence())
 				.build();
-			case ScoreQuestion scoreQuestion when "score".equals(type) -> ScoreAnswer.builder()
+		}
+		if (question instanceof ScoreQuestion scoreQuestion && "score".equals(type)) {
+			return ScoreAnswer.builder()
 				.value(required(name, "score", answer.score()))
 				.probabilities(levelProbabilities(name, answer, scoreQuestion.getLevels().size()))
 				.confidence(answer.confidence())
 				.build();
-			default -> throw new IllegalStateException(answerTo(name) + " has type " + type
-					+ ", which does not answer a " + question.getClass().getSimpleName());
-		};
+		}
+		throw new IllegalStateException(answerTo(name) + " has type " + type + ", which does not answer a "
+				+ question.getClass().getSimpleName());
 	}
 
 	// An omitted distribution stays empty; a null entry is not a probability.
