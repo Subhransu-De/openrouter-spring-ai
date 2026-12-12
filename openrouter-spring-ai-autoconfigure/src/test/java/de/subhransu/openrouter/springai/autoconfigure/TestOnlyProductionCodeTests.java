@@ -2,6 +2,7 @@ package de.subhransu.openrouter.springai.autoconfigure;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.members;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaAccess;
@@ -83,6 +84,35 @@ class TestOnlyProductionCodeTests {
 		assertThat(disagreements)
 			.as("autoconfigure types where .qodana/weaker-access.yaml and pom.xml japicmp disagree")
 			.isEmpty();
+	}
+
+	@ArchTest
+	static void rule_catches_violations_and_allows_exemptions(JavaClasses classes) {
+		assertThat(TestOnlyRuleFixtures.testOnlyMethod()).isEqualTo("test-only");
+		assertThat(TestOnlyRuleFixtures.widenedForTests()).isEqualTo("widened");
+		assertThat(TestOnlyRuleFixtures.frameworkAnnotated()).isEqualTo("framework");
+		assertThat(TestOnlyRuleFixtures.publicApiMethod()).isEqualTo("api");
+
+		JavaClasses fixtures = classes.that(DescribedPredicate.describe("fixture and test classes",
+				type -> type.isEquivalentTo(TestOnlyRuleFixtures.class)
+						|| type.isEquivalentTo(TestOnlyProductionCodeTests.class)));
+		Predicate<JavaClass> isTest = type -> type.getName().startsWith(TestOnlyProductionCodeTests.class.getName());
+
+		assertThatThrownBy(() -> rule(isTest, name -> false).check(fixtures)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("testOnlyMethod()")
+			.hasMessageContaining("is used only by tests")
+			.hasMessageContaining("widenedForTests()")
+			.hasMessageContaining("is PACKAGE but production needs only PRIVATE; tests need PACKAGE")
+			.hasMessageContaining("publicApiMethod()")
+			.hasMessageNotContaining("frameworkAnnotated")
+			.hasMessageNotContaining("productionCaller");
+
+		assertThatThrownBy(() -> rule(isTest, TestOnlyRuleFixtures.class.getName()::equals).check(fixtures))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("testOnlyMethod()")
+			.hasMessageContaining("widenedForTests()")
+			.hasMessageNotContaining("publicApiMethod")
+			.hasMessageNotContaining("frameworkAnnotated");
 	}
 
 	private static ArchRule rule(Predicate<JavaClass> isTest, Predicate<String> isSupportedApiType) {
