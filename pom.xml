@@ -30,7 +30,6 @@
     <module>openrouter-spring-ai</module>
     <module>openrouter-spring-ai-autoconfigure</module>
     <module>openrouter-spring-ai-starter</module>
-    <module>openrouter-spring-ai-samples</module>
   </modules>
   <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
     <connection>scm:git:https://github.com/Subhransu-De/openrouter-spring-ai.git</connection>
@@ -64,8 +63,6 @@
     <mutation.threads>2</mutation.threads>
     <mutation.skip>true</mutation.skip>
     <mutation.targets>de.subhransu.openrouter.springai.errors.OpenRouterRetryAfter*,de.subhransu.openrouter.springai.errors.OpenRouterHttpExceptionFactory*,de.subhransu.openrouter.springai.chat.mapper.ReasoningDetailsMerger*,de.subhransu.openrouter.springai.chat.mapper.OpenRouterStreamingToolCallAggregator*,de.subhransu.openrouter.springai.api.OpenRouterImageResponseValidator*</mutation.targets>
-    <lombok.version>1.18.48</lombok.version>
-    <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
     <wiremock.version>3.13.2</wiremock.version>
 
     <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
@@ -92,7 +89,6 @@
     <findsecbugs.version>1.14.0</findsecbugs.version>
     <findsecbugs.skip>true</findsecbugs.skip>
     <pmd.version>7.30.0</pmd.version>
-    <graalvm-buildtools.version>1.1.12</graalvm-buildtools.version>
     <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
     <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
@@ -115,11 +111,6 @@
         <version>${junit-jupiter.version}</version>
         <type>pom</type>
         <scope>import</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.projectlombok</groupId>
-        <artifactId>lombok</artifactId>
-        <version>${lombok.version}</version>
       </dependency>
       <dependency>
         <groupId>org.springframework.boot</groupId>
@@ -878,7 +869,6 @@
               <excludeArtifacts>
                 <!-- No published module names the parent, so Central needs only the three libraries. -->
                 <excludeArtifact>openrouter-spring-ai-parent</excludeArtifact>
-                <excludeArtifact>openrouter-spring-ai-samples</excludeArtifact>
               </excludeArtifacts>
             </configuration>
           </plugin>

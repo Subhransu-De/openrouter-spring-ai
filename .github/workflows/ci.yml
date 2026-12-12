@@ -485,7 +485,7 @@ jobs:
         with:
           gradle-version: 9.7.1
 
-      # check does not depend on assemble, so name both to keep jar and bootJar packaging covered.
+      # check does not depend on assemble, so name both to keep jar packaging covered.
       - name: Gradle test
         run: gradle --no-daemon assemble check
 
