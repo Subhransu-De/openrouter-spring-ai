@@ -10,5 +10,24 @@ assert p.'maven.compiler.failOnWarning'.text() == 'true' : "maven.compiler.failO
 assert !p.'mutation.targets'.text().trim().isEmpty() : "mutation.targets must not be empty"
 
 def analyze = pom.build.plugins.plugin.find { it.artifactId.text() == 'maven-dependency-plugin' }
-def ignored = analyze.executions.execution.configuration.ignoredUsedUndeclaredDependencies.'*'.size()
-assert ignored <= 16 : "ignoredUsedUndeclaredDependencies grew to ${ignored}; review before raising the ceiling"
+def actualIgnores = analyze.executions.execution.configuration.ignoredUsedUndeclaredDependencies.'*'.collect { it.text().trim() } as Set
+def allowedIgnores = [
+    'org.springframework*',
+    'io.projectreactor',
+    'org.reactivestreams',
+    'tools.jackson.core',
+    'com.fasterxml.jackson.core:jackson-annotations',
+    'io.micrometer:micrometer-observation',
+    'commons-logging',
+    'org.assertj:assertj-core',
+    'org.hamcrest:hamcrest',
+    'org.junit.jupiter:junit-jupiter-api',
+    'org.junit.jupiter:junit-jupiter-params',
+    'org.mockito:mockito-core',
+    'com.tngtech.archunit:archunit',
+    'com.tngtech.archunit:archunit-junit5-api',
+    'ch.qos.logback:logback-core',
+    'org.slf4j:slf4j-api',
+] as Set
+def unexpectedIgnores = actualIgnores - allowedIgnores
+assert unexpectedIgnores.isEmpty() : "Unexpected ignoredUsedUndeclaredDependencies entries: ${unexpectedIgnores}"

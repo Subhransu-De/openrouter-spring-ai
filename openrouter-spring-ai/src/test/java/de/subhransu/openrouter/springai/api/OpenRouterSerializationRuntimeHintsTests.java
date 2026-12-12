@@ -48,6 +48,18 @@ class OpenRouterSerializationRuntimeHintsTests {
 				DecisionsResponse.class, OpenRouterErrorResponse.class)) {
 			assertThat(RuntimeHintsPredicates.reflection().onType(dto)).as("reflection hint for %s", dto.getName())
 				.accepts(hints);
+			for (var constructor : dto.getDeclaredConstructors()) {
+				assertThat(RuntimeHintsPredicates.reflection().onConstructorInvocation(constructor))
+					.as("constructor hint for %s", constructor)
+					.accepts(hints);
+			}
+			if (dto.isRecord()) {
+				for (var component : dto.getRecordComponents()) {
+					assertThat(RuntimeHintsPredicates.reflection().onMethodInvocation(component.getAccessor()))
+						.as("accessor hint for %s#%s", dto.getSimpleName(), component.getName())
+						.accepts(hints);
+				}
+			}
 		}
 	}
 
