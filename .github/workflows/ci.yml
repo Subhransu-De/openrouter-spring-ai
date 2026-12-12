@@ -244,7 +244,7 @@ jobs:
         with:
           persist-credentials: false
       # Annotations and PR comments need write tokens, so findings are annotated from SARIF below.
-      - name: Check declaration access and Java 21 idioms
+      - name: Check declaration access and Java 17 idioms
         uses: JetBrains/qodana-action@ebc36052f1e11cb3d0c02c2de950d70d538d9e30 # v2026.3.2
         with:
           pr-mode: false
@@ -302,7 +302,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java-version: ["21", "25"]
+        java-version: ["17", "21", "25"]
 
     steps:
       - name: Check out repository
@@ -448,7 +448,7 @@ jobs:
         run: |
           java .github/scripts/TestReport.java selftest
           java .github/scripts/TestReport.java diff --head head --base base --pr "$PR" \
-            --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --java 25,21 --tables-from 25 --out comments
+            --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --java 25,21,17 --tables-from 25 --out comments
           cat comments/counts.md comments/timing.md >> "$GITHUB_STEP_SUMMARY"
 
       # Pull requests from forks and from Dependabot get a read-only token here; test-report.yml comments on those.
@@ -468,7 +468,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java-version: ["21", "25"]
+        java-version: ["17", "21", "25"]
 
     steps:
       - name: Check out repository

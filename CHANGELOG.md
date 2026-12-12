@@ -4,10 +4,6 @@ Notable changes in each release. The full notes for each release are on the [Rel
 
 ## Unreleased
 
-### Changed
-
-- Minimum Java release target is now Java 21 (0.4.0 and earlier target Java 17).
-
 ### Added
 
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.

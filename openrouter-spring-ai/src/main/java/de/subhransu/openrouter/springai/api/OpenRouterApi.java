@@ -566,17 +566,14 @@ public class OpenRouterApi {
 	}
 
 	private boolean isTerminalEvent(Object event) {
-		return switch (event) {
-			case ResponsesStreamEvent response -> {
-				var type = response.type();
-				yield "response.completed".equals(type) || "response.failed".equals(type)
-						|| "response.incomplete".equals(type) || "error".equals(type)
-						|| type != null && type.endsWith(".error");
-			}
-			// A completed image is not the end of the request; image SSE ends at [DONE].
-			case ImagesStreamEvent image -> ImagesStreamEvent.ERROR.equals(image.type());
-			default -> false;
-		};
+		if (event instanceof ResponsesStreamEvent response) {
+			var type = response.type();
+			return "response.completed".equals(type) || "response.failed".equals(type)
+					|| "response.incomplete".equals(type) || "error".equals(type)
+					|| type != null && type.endsWith(".error");
+		}
+		// A completed image is not the end of the request; image SSE ends at [DONE].
+		return event instanceof ImagesStreamEvent image && ImagesStreamEvent.ERROR.equals(image.type());
 	}
 
 	private <T> T readEvent(String line, @Nullable ObjectReader reader, Class<T> eventType, String uri) {
@@ -693,7 +690,7 @@ public class OpenRouterApi {
 		}
 
 		private <T> T decode(ObjectMapper objectMapper, Class<T> responseType) throws IOException {
-			return objectMapper.readValue(chunks.size() == 1 ? chunks.getFirst() : bytes(), responseType);
+			return objectMapper.readValue(chunks.size() == 1 ? chunks.get(0) : bytes(), responseType);
 		}
 
 		private byte[] bytes() throws IOException {

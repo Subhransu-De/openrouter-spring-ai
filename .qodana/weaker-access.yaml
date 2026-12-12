@@ -27,5 +27,3 @@ inspections:
     enabled: true
   - inspection: PatternVariableCanBeUsed
     enabled: true
-  - inspection: SequencedCollectionMethodCanBeUsed
-    enabled: true

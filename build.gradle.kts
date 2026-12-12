@@ -36,7 +36,7 @@ fun pomProperty(name: String): String =
 
 val errorproneEnabled = providers.gradleProperty("errorprone").isPresent
 if (errorproneEnabled) {
-	require(JavaVersion.current() >= JavaVersion.VERSION_25) { "Error Prone and NullAway require build JDK 25 or newer; output remains Java 21" }
+	require(JavaVersion.current() >= JavaVersion.VERSION_25) { "Error Prone and NullAway require build JDK 25 or newer; output remains Java 17" }
 }
 
 val javaVersion = pomProperty("java.version").toInt()

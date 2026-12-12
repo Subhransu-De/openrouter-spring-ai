@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://central.sonatype.com/artifact/de.subhransu/openrouter-spring-ai-starter"><img src="https://img.shields.io/maven-central/v/de.subhransu/openrouter-spring-ai-starter?label=Maven%20Central&amp;style=flat" alt="Maven Central"></a>
-  <img src="https://img.shields.io/badge/Java-21%20%7C%2025-orange?style=flat" alt="Java 21 and 25">
+  <img src="https://img.shields.io/badge/Java-17%20%7C%2021%20%7C%2025-orange?style=flat" alt="Java 17, 21, and 25">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Subhransu-De/openrouter-spring-ai?label=License&amp;style=flat" alt="MIT License"></a>
   <br>
   <a href="https://github.com/Subhransu-De/openrouter-spring-ai/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Subhransu-De/openrouter-spring-ai/ci.yml?branch=main&amp;label=Build&amp;style=flat" alt="Build status"></a>
@@ -60,7 +60,7 @@ Add the starter from Maven Central:
 implementation("de.subhransu:openrouter-spring-ai-starter:0.4.0")
 ```
 
-Use Java 21 or later (0.4.0 and earlier support Java 17). See [release compatibility](docs/getting-started.md#release-compatibility) for Spring Boot and Spring AI versions.
+Use Java 17 or later. See [release compatibility](docs/getting-started.md#release-compatibility) for Spring Boot and Spring AI versions.
 
 ## Examples
 
