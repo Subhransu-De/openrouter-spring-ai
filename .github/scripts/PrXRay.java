@@ -30,8 +30,8 @@ import javax.xml.stream.XMLStreamReader;
  *
  * <ul>
  * <li>{@code collect} reads build outputs and optional {@code git diff} stats against the
- * base commit and writes one compact, strictly typed tab-separated report ({@code xray.tsv}).</li>
- * <li>{@code render} reads head and optional base {@code xray.tsv} reports as untrusted data
+ * base commit and writes one compact, strictly typed tab-separated report ({@code xray.data}).</li>
+ * <li>{@code render} reads head and optional base {@code xray.data} reports as untrusted data
  * and writes {@code architecture.md}.</li>
  * <li>{@code selftest} verifies all parsers, sanitizers, and Markdown/Mermaid rendering
  * against built-in fixtures.</li>
@@ -55,7 +55,10 @@ public final class PrXRay {
 
 	private static final Pattern SAFE_STATUS = Pattern.compile("[^A-Za-z0-9_.-]");
 
-	private static final Pattern SUPPRESS_WARNING = Pattern.compile("@SuppressWarnings\\b");
+	private static final Pattern SUPPRESS_WARNING = Pattern.compile("@(?:java\\.lang\\.)?SuppressWarnings\\b");
+
+	record PropDiff(String change, String name, String type, String beforeDefault, String afterDefault) {
+	}
 
 	record FileChange(String status, int added, int deleted, String path) {
 	}
@@ -386,8 +389,9 @@ public final class PrXRay {
 						memberStatus = null;
 					}
 					else if (local.equals("class") && currentClass != null) {
+						boolean classBreaking = !currentClassBinary || !currentClassSource;
 						if (currentClassStatus != null && !currentClassStatus.equals("UNCHANGED")
-								&& (!classHadMemberChanges || currentClassStatus.equals("NEW")
+								&& (!classHadMemberChanges || classBreaking || currentClassStatus.equals("NEW")
 										|| currentClassStatus.equals("REMOVED"))) {
 							out.add(new ApiChange(currentClassStatus, currentClass, "type", simpleClass(currentClass),
 									currentClassBinary, currentClassSource));
@@ -583,8 +587,8 @@ public final class PrXRay {
 				.append('\t').append(a.binaryCompat()).append('\t').append(a.sourceCompat()).append('\n');
 		}
 		for (ConfigProp p : s.props().values()) {
-			out.append("prop\t").append(cleanProp(p.name())).append('\t').append(cleanType(p.type())).append('\t')
-				.append(cleanValue(p.defaultValue())).append('\n');
+			out.append("prop\t").append(cleanProp(p.name())).append('\t').append(encodeTsv(p.type())).append('\t')
+				.append(encodeTsv(p.defaultValue())).append('\n');
 		}
 		for (var entry : s.moduleCoverage().entrySet()) {
 			Coverage c = entry.getValue();
@@ -651,7 +655,7 @@ public final class PrXRay {
 					if (c.length >= 4) {
 						String name = cleanProp(c[1]);
 						if (!name.isEmpty()) {
-							props.put(name, new ConfigProp(name, cleanType(c[2]), cleanValue(c[3])));
+							props.put(name, new ConfigProp(name, decodeTsv(c[2]), decodeTsv(c[3])));
 						}
 					}
 				}
@@ -686,12 +690,13 @@ public final class PrXRay {
 	// ---------------------------------------------------------------- render
 
 	private static void render(Map<String, String> options) throws IOException {
-		Snapshot head = findSnapshot(Path.of(require(options, "head")), "xray.data");
-		Snapshot base = findSnapshot(Path.of(require(options, "head")), "base-xray.data");
+		String expectedBase = cleanSha(options.getOrDefault("base-commit", ""));
+		Snapshot head = findSnapshot(Path.of(require(options, "head")), "xray.data", "");
+		Snapshot base = findSnapshot(Path.of(require(options, "head")), "base-xray.data", expectedBase);
 		if (base == null && options.containsKey("base")) {
 			Path baseDir = Path.of(options.get("base"));
 			if (Files.isDirectory(baseDir)) {
-				base = findSnapshot(baseDir, "xray.data");
+				base = findSnapshot(baseDir, "xray.data", expectedBase);
 			}
 		}
 		String commit = options.getOrDefault("head-commit", head != null ? head.commit() : "");
@@ -702,15 +707,21 @@ public final class PrXRay {
 		Files.writeString(out.resolve("architecture.md"), renderMarkdown(marker, head, base), StandardCharsets.UTF_8);
 	}
 
-	private static Snapshot findSnapshot(Path dir, String fileName) throws IOException {
+	static Snapshot findSnapshot(Path dir, String fileName, String expectedCommit) throws IOException {
 		if (!Files.isDirectory(dir)) {
 			return null;
 		}
+		List<Path> matches;
 		try (Stream<Path> files = Files.walk(dir)) {
-			Path match = files.filter(f -> f.getFileName().toString().equals(fileName)).sorted().findFirst()
-				.orElse(null);
-			return match == null ? null : read(Files.readString(match, StandardCharsets.UTF_8));
+			matches = files.filter(f -> f.getFileName().toString().equals(fileName)).sorted().toList();
 		}
+		for (Path match : matches) {
+			Snapshot snapshot = read(Files.readString(match, StandardCharsets.UTF_8));
+			if (expectedCommit.isEmpty() || snapshot.commit().equals(expectedCommit)) {
+				return snapshot;
+			}
+		}
+		return null;
 	}
 
 	static String renderMarkdown(String marker, Snapshot head, Snapshot base) {
@@ -756,7 +767,7 @@ public final class PrXRay {
 		}
 
 		// Config property diff.
-		List<String[]> propDiffs = diffProps(head.props(), base != null ? base.props() : null);
+		List<PropDiff> propDiffs = diffProps(head.props(), base != null ? base.props() : null);
 
 		// At-a-glance scorecard.
 		md.append("| Surface | Status | Details |\n");
@@ -825,7 +836,8 @@ public final class PrXRay {
 			md.append("\n#### Spring Boot Configuration Changes\n\n");
 			md.append("| Change | Property | Type | Default |\n| --- | --- | --- | --- |\n");
 			propDiffs.stream().limit(40).forEach(row -> md.append(String.format(Locale.ROOT,
-					"| %s | `%s` | `%s` | %s |%n", row[0], row[1], row[2], row[3].isEmpty() ? "—" : "`" + row[3] + "`")));
+					"| %s | `%s` | `%s` | %s |%n", row.change(), row.name(), cleanType(row.type()),
+					renderPropDefault(row))));
 			if (propDiffs.size() > 40) {
 				md.append(String.format(Locale.ROOT, "| … | and %d more | | |%n", propDiffs.size() - 40));
 			}
@@ -1017,43 +1029,55 @@ public final class PrXRay {
 		return icon + String.join(", ", parts);
 	}
 
-	private static List<String[]> diffProps(Map<String, ConfigProp> head, Map<String, ConfigProp> base) {
+	private static List<PropDiff> diffProps(Map<String, ConfigProp> head, Map<String, ConfigProp> base) {
 		if (base == null || base.isEmpty()) {
 			return List.of();
 		}
-		List<String[]> diffs = new ArrayList<>();
+		List<PropDiff> diffs = new ArrayList<>();
 		Set<String> keys = new LinkedHashSet<>(head.keySet());
 		keys.addAll(base.keySet());
 		for (String key : keys.stream().sorted().toList()) {
 			ConfigProp h = head.get(key);
 			ConfigProp b = base.get(key);
 			if (b == null && h != null) {
-				diffs.add(new String[] { "➕ Added", key, h.type(), h.defaultValue() });
+				diffs.add(new PropDiff("➕ Added", key, h.type(), "", h.defaultValue()));
 			}
 			else if (h == null && b != null) {
-				diffs.add(new String[] { "➖ Removed", key, b.type(), b.defaultValue() });
+				diffs.add(new PropDiff("➖ Removed", key, b.type(), b.defaultValue(), ""));
 			}
 			else if (h != null && b != null && (!h.type().equals(b.type()) || !h.defaultValue().equals(b.defaultValue()))) {
-				String defChange = b.defaultValue().equals(h.defaultValue()) ? h.defaultValue()
-						: (b.defaultValue().isEmpty() ? "none" : b.defaultValue()) + " → "
-								+ (h.defaultValue().isEmpty() ? "none" : h.defaultValue());
-				diffs.add(new String[] { "🔄 Changed", key, h.type(), defChange });
+				diffs.add(new PropDiff("🔄 Changed", key, h.type(), b.defaultValue(), h.defaultValue()));
 			}
 		}
 		return diffs;
 	}
 
+	private static String renderPropDefault(PropDiff row) {
+		if (row.change().contains("Added")) {
+			return row.afterDefault().isEmpty() ? "—" : "`" + formatDisplayValue(row.afterDefault()) + "`";
+		}
+		if (row.change().contains("Removed")) {
+			return row.beforeDefault().isEmpty() ? "—" : "`" + formatDisplayValue(row.beforeDefault()) + "`";
+		}
+		if (row.beforeDefault().equals(row.afterDefault())) {
+			return row.afterDefault().isEmpty() ? "—" : "`" + formatDisplayValue(row.afterDefault()) + "`";
+		}
+		String before = row.beforeDefault().isEmpty() ? "none" : formatDisplayValue(row.beforeDefault());
+		String after = row.afterDefault().isEmpty() ? "none" : formatDisplayValue(row.afterDefault());
+		return "`" + before + "` → `" + after + "`";
+	}
+
 	private static String propStatusLabel(Map<String, ConfigProp> head, Map<String, ConfigProp> base,
-			List<String[]> diffs) {
+			List<PropDiff> diffs) {
 		if (base == null || base.isEmpty()) {
 			return "ℹ️ Baseline pending";
 		}
 		if (diffs.isEmpty()) {
 			return "✅ Unchanged";
 		}
-		long added = diffs.stream().filter(r -> r[0].contains("Added")).count();
-		long removed = diffs.stream().filter(r -> r[0].contains("Removed")).count();
-		long changed = diffs.stream().filter(r -> r[0].contains("Changed")).count();
+		long added = diffs.stream().filter(r -> r.change().contains("Added")).count();
+		long removed = diffs.stream().filter(r -> r.change().contains("Removed")).count();
+		long changed = diffs.stream().filter(r -> r.change().contains("Changed")).count();
 		List<String> parts = new ArrayList<>();
 		if (added > 0) {
 			parts.add("+" + added);
@@ -1135,8 +1159,64 @@ public final class PrXRay {
 		return truncate(s == null ? "" : SAFE_TYPE.matcher(s).replaceAll(""), 60);
 	}
 
-	private static String cleanValue(String s) {
-		return truncate(s == null ? "" : SAFE_VALUE.matcher(s).replaceAll(""), 40);
+	private static String formatDisplayValue(String s) {
+		if (s == null || s.isEmpty()) {
+			return "";
+		}
+		StringBuilder safe = new StringBuilder(s.length());
+		for (int i = 0; i < s.length(); i++) {
+			char ch = s.charAt(i);
+			if (ch == '`' || ch == '|' || ch < 0x20 || ch == 0x7f) {
+				safe.append(' ');
+			}
+			else {
+				safe.append(ch);
+			}
+		}
+		String cleaned = safe.toString().trim();
+		return truncate(cleaned.isEmpty() ? SAFE_VALUE.matcher(s).replaceAll("") : cleaned, 48);
+	}
+
+	private static String encodeTsv(String s) {
+		if (s == null || s.isEmpty()) {
+			return "";
+		}
+		StringBuilder out = new StringBuilder(s.length());
+		for (int i = 0; i < s.length(); i++) {
+			char ch = s.charAt(i);
+			switch (ch) {
+				case '\\' -> out.append("\\\\");
+				case '\t' -> out.append("\\t");
+				case '\n' -> out.append("\\n");
+				case '\r' -> out.append("\\r");
+				default -> out.append(ch);
+			}
+		}
+		return out.toString();
+	}
+
+	private static String decodeTsv(String s) {
+		if (s == null || s.isEmpty()) {
+			return "";
+		}
+		StringBuilder out = new StringBuilder(s.length());
+		for (int i = 0; i < s.length(); i++) {
+			char ch = s.charAt(i);
+			if (ch == '\\' && i + 1 < s.length()) {
+				char next = s.charAt(++i);
+				switch (next) {
+					case '\\' -> out.append('\\');
+					case 't' -> out.append('\t');
+					case 'n' -> out.append('\n');
+					case 'r' -> out.append('\r');
+					default -> out.append('\\').append(next);
+				}
+			}
+			else {
+				out.append(ch);
+			}
+		}
+		return out.toString();
 	}
 
 	private static String cleanSig(String s) {
@@ -1327,16 +1407,21 @@ public final class PrXRay {
 	// ---------------------------------------------------------------- selftest
 
 	private static void selftest() {
-		// 1. japicmp XML parsing
+		// 1. japicmp XML parsing (including breaking class change alongside compatible member change)
 		String japicmpXml = """
 				<?xml version="1.0" encoding="UTF-8"?>
-				<japicmp oldVersion="0.4.0" newVersion="0.5.0-SNAPSHOT" semanticVersioning="0.1.0">
+				<japicmp oldVersion="0.4.0" newVersion="0.5.0-SNAPSHOT" semanticVersioning="1.0.0">
 				  <classes>
 				    <class fullyQualifiedName="de.subhransu.openrouter.springai.chat.OpenRouterChatOptions" changeStatus="MODIFIED" binaryCompatible="true" sourceCompatible="true">
 				      <methods>
 				        <method name="getTrace" changeStatus="NEW" binaryCompatible="true" sourceCompatible="true">
 				          <parameters><parameter type="java.lang.String"/></parameters>
 				        </method>
+				      </methods>
+				    </class>
+				    <class fullyQualifiedName="de.subhransu.openrouter.springai.chat.OpenRouterChatModel" changeStatus="MODIFIED" binaryCompatible="false" sourceCompatible="false">
+				      <methods>
+				        <method name="helper" changeStatus="NEW" binaryCompatible="true" sourceCompatible="true"/>
 				      </methods>
 				    </class>
 				    <class fullyQualifiedName="de.subhransu.openrouter.springai.autoconfigure.OpenRouterConnectionDetails" changeStatus="NEW" binaryCompatible="true" sourceCompatible="true"/>
@@ -1346,10 +1431,13 @@ public final class PrXRay {
 		String[] meta = { "", "" };
 		List<ApiChange> api = new ArrayList<>();
 		readJapicmp(new ByteArrayInputStream(japicmpXml.getBytes(StandardCharsets.UTF_8)), meta, api);
-		check(meta[0].equals("0.4.0") && meta[1].equals("0.1.0"), "japicmp meta: " + List.of(meta));
-		check(api.size() == 2, "japicmp entries: " + api);
+		check(meta[0].equals("0.4.0") && meta[1].equals("1.0.0"), "japicmp meta: " + List.of(meta));
+		check(api.size() == 4, "japicmp entries (including breaking class alongside member): " + api);
 		check(api.get(0).signature().equals("getTrace(String)"), "method signature: " + api.get(0));
-		check(api.get(1).memberKind().equals("type"), "new type entry: " + api.get(1));
+		check(api.stream().anyMatch(a -> a.memberKind().equals("type")
+				&& a.className().endsWith("OpenRouterChatModel") && !a.binaryCompat()),
+				"breaking class change preserved: " + api);
+		check(api.get(3).memberKind().equals("type"), "new type entry: " + api.get(3));
 
 		// 2. JaCoCo XML parsing
 		String jacocoXml = """
@@ -1416,6 +1504,50 @@ public final class PrXRay {
 		check(md.contains("`getTrace(String)`"), "japicmp diff: " + md);
 		check(md.contains("➕ Added") && md.contains("`spring.ai.openrouter.chat.temperature`"),
 				"config prop diff: " + md);
+		// 6. Full untruncated property defaults survive TSV round-trip and detect late differences
+		String prefix = "https://openrouter.ai/api/v1/chat/completions/very/long/";
+		Snapshot longBase = read(write(new Snapshot("1111111", "", "", 0, 0, List.of(), List.of(),
+				Map.of("spring.ai.openrouter.endpoint",
+						new ConfigProp("spring.ai.openrouter.endpoint", "String", prefix + "alpha?mode=1")),
+				Map.of(), Map.of(), null)));
+		Snapshot longHead = read(write(new Snapshot("2222222", "", "", 0, 0, List.of(), List.of(),
+				Map.of("spring.ai.openrouter.endpoint",
+						new ConfigProp("spring.ai.openrouter.endpoint", "String", prefix + "beta?mode=2")),
+				Map.of(), Map.of(), null)));
+		String longMd = renderMarkdown("<!-- test-report:architecture:2222222 -->", longHead, longBase);
+		check(longMd.contains("🔄 Changed") && longMd.contains("`spring.ai.openrouter.endpoint`"),
+				"long default change detected: " + longMd);
+
+		// 7. Base snapshot selection matches exact base commit SHA or stays pending
+		Path tmp = null;
+		try {
+			tmp = Files.createTempDirectory("pr-xray-selftest-");
+			Files.createDirectories(tmp.resolve("1"));
+			Files.createDirectories(tmp.resolve("2"));
+			Files.writeString(tmp.resolve("1/xray.data"), write(baseSnap), StandardCharsets.UTF_8);
+			Files.writeString(tmp.resolve("2/xray.data"), write(headSnap), StandardCharsets.UTF_8);
+			Snapshot matched = findSnapshot(tmp, "xray.data", "2222222");
+			check(matched != null && matched.commit().equals("2222222"), "base snapshot matches expected SHA");
+			Snapshot missing = findSnapshot(tmp, "xray.data", "3333333");
+			check(missing == null, "mismatched historical baseline is ignored");
+			String pendingMd = renderMarkdown("<!-- test-report:architecture:2222222 -->", roundTripped, missing);
+			check(pendingMd.contains("ℹ️ Baseline pending"), "missing base renders pending: " + pendingMd);
+		}
+		catch (IOException ex) {
+			throw new AssertionError("selftest temp directory failure", ex);
+		}
+		finally {
+			if (tmp != null) {
+				try (Stream<Path> walk = Files.walk(tmp)) {
+					for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+						Files.deleteIfExists(path);
+					}
+				}
+				catch (IOException ignored) {
+				}
+			}
+		}
+
 		check(normalizeRenamePath("a/{old => new}/File.java").equals("a/new/File.java"), "rename normalization");
 		System.out.println("PrXRay selftest passed");
 	}

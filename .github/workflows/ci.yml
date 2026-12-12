@@ -466,7 +466,7 @@ jobs:
           java .github/scripts/TestReport.java selftest
           java .github/scripts/PrXRay.java selftest
           java .github/scripts/PrXRay.java render --head head --base base \
-            --head-commit "$HEAD_SHA" --out comments
+            --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --out comments
           java .github/scripts/TestReport.java diff --head head --base base --pr "$PR" \
             --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --java 25,21,17 --tables-from 25 --out comments
           cat comments/architecture.md comments/tests.md >> "$GITHUB_STEP_SUMMARY"
