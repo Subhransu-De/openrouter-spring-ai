@@ -28,13 +28,15 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
 /**
- * Builds the two pull request comments about tests: test counts per area and test time changes.
+ * Builds the Tests pull request comment ({@code tests.md}): test counts per area, a human-readable
+ * living test specification of added/removed tests, changed-file JaCoCo coverage and mutation score,
+ * and test time changes across Java versions.
  *
  * <ul>
  * <li>{@code collect} reads the JUnit Open Test Reporting XML of one build (falling back to Surefire XML, which has
  * no tags) and writes one small tab-separated report.</li>
- * <li>{@code diff} compares the pull request's reports with the {@code main} reports and writes
- * {@code counts.md} and {@code timing.md}.</li>
+ * <li>{@code diff} compares the pull request's reports with the {@code main} reports (and optional {@code xray.data}
+ * coverage snapshot) and writes {@code tests.md}.</li>
  * <li>{@code selftest} checks the parsers and the comparison rules against built-in examples.</li>
  * </ul>
  *
@@ -50,6 +52,41 @@ public final class TestReport {
 	private static final Pattern SAFE_AREA = Pattern.compile("[^a-z0-9.-]");
 
 	private static final Pattern SAFE_SHA = Pattern.compile("[0-9a-f]{7,40}");
+
+	private static final Pattern SAFE_PATH = Pattern.compile("[^A-Za-z0-9_./$-]");
+
+	record Coverage(int linesCovered, int linesMissed, int branchesCovered, int branchesMissed) {
+
+		int totalLines() {
+			return this.linesCovered + this.linesMissed;
+		}
+
+		int totalBranches() {
+			return this.branchesCovered + this.branchesMissed;
+		}
+
+		double linePct() {
+			return totalLines() == 0 ? 100.0 : (this.linesCovered * 100.0) / totalLines();
+		}
+
+		double branchPct() {
+			return totalBranches() == 0 ? 100.0 : (this.branchesCovered * 100.0) / totalBranches();
+		}
+
+	}
+
+	record XRayCoverage(List<String> changedProdFiles, Map<String, Coverage> moduleCoverage,
+			Map<String, Coverage> fileCoverage, int pitKilled, int pitTotal) {
+
+		static XRayCoverage empty() {
+			return new XRayCoverage(List.of(), Map.of(), Map.of(), 0, 0);
+		}
+
+		boolean hasData() {
+			return !this.moduleCoverage.isEmpty() || !this.fileCoverage.isEmpty() || this.pitTotal > 0;
+		}
+
+	}
 
 	/** Run-to-run noise rules; see the {@code diff} options for where the numbers come from. */
 	record Rules(double minMs, double minFactor, double areaWarnMs, double areaFailMs, double areaFailShare,
@@ -393,17 +430,24 @@ public final class TestReport {
 
 	/**
 	 * Options: {@code --head DIR} (this pull request's reports, {@code head.tsv}, plus a {@code base.tsv} when the
-	 * pull request also tested its base commit), {@code --base DIR} (one numbered folder per {@code main} run, newest
-	 * first), {@code --base-commit SHA}, {@code --head-commit SHA}, {@code --pr N}, {@code --java 25,21,17},
-	 * {@code --tables-from 25} and {@code --out DIR}.
+	 * pull request also tested its base commit, and optional {@code xray.data}), {@code --base DIR} (one numbered
+	 * folder per {@code main} run, newest first), {@code --base-commit SHA}, {@code --head-commit SHA}, {@code --pr N},
+	 * {@code --java 25,21}, {@code --tables-from 25} and {@code --out DIR}.
 	 */
 	private static void diff(Map<String, String> options) throws IOException {
+		Path headDir = Path.of(require(options, "head"));
 		List<Report> heads = new ArrayList<>();
 		List<Report> bases = new ArrayList<>();
-		for (Path file : reports(Path.of(require(options, "head")))) {
-			Report report = read(Files.readString(file), 0);
-			(file.getFileName().toString().equals("base.tsv") ? bases : heads).add(report);
+		for (Path file : reports(headDir)) {
+			String name = file.getFileName().toString();
+			if (name.equals("base.tsv")) {
+				bases.add(read(Files.readString(file), 0));
+			}
+			else if (name.equals("head.tsv")) {
+				heads.add(read(Files.readString(file), 0));
+			}
 		}
+		XRayCoverage coverage = readXRayCoverage(headDir);
 		Path baseDir = Path.of(options.getOrDefault("base", "base"));
 		if (Files.isDirectory(baseDir)) {
 			for (Path file : reports(baseDir)) {
@@ -413,14 +457,82 @@ public final class TestReport {
 			}
 		}
 		String pr = require(options, "pr").replaceAll("[^0-9]", "");
-		List<String> javas = Arrays.asList(options.getOrDefault("java", "25,21,17").split(","));
+		List<String> javas = Arrays.asList(options.getOrDefault("java", "25,21").split(","));
 		Comparison comparison = new Comparison(heads, bases, options.getOrDefault("base-commit", ""),
 				options.getOrDefault("tables-from", "25"), rules(options));
 		Path out = Path.of(options.getOrDefault("out", "comments"));
 		Files.createDirectories(out);
 		String head = options.getOrDefault("head-commit", "");
-		Files.writeString(out.resolve("counts.md"), comparison.counts(marker("counts", head)));
-		Files.writeString(out.resolve("timing.md"), comparison.timing(marker("timing", head), javas, "#" + pr));
+		Files.writeString(out.resolve("tests.md"), comparison.testsComment(marker("tests", head), javas, "#" + pr, coverage));
+	}
+
+	private static XRayCoverage readXRayCoverage(Path dir) throws IOException {
+		if (!Files.isDirectory(dir)) {
+			return XRayCoverage.empty();
+		}
+		Path xray;
+		try (Stream<Path> files = Files.walk(dir)) {
+			xray = files.filter(f -> f.getFileName().toString().equals("xray.data")).sorted().findFirst().orElse(null);
+		}
+		if (xray == null) {
+			return XRayCoverage.empty();
+		}
+		return parseXRayCoverage(Files.readString(xray, StandardCharsets.UTF_8));
+	}
+
+	static XRayCoverage parseXRayCoverage(String text) {
+		List<String> changedProd = new ArrayList<>();
+		Map<String, Coverage> modules = new TreeMap<>();
+		Map<String, Coverage> files = new TreeMap<>();
+		int pitKilled = 0;
+		int pitTotal = 0;
+		for (String line : text.split("\r?\n")) {
+			String[] c = line.split("\t", -1);
+			if (c.length == 0) {
+				continue;
+			}
+			switch (c[0]) {
+				case "file" -> {
+					if (c.length >= 5 && !c[1].equals("D")) {
+						String path = SAFE_PATH.matcher(c[4].replace('\\', '/')).replaceAll("");
+						if (path.contains("/src/main/java/") && path.endsWith(".java")
+								&& !path.endsWith("/package-info.java")) {
+							changedProd.add(path);
+						}
+					}
+				}
+				case "modcov" -> {
+					if (c.length >= 6) {
+						String mod = SAFE_PATH.matcher(c[1]).replaceAll("");
+						modules.put(mod, new Coverage(safeInt(c[2]), safeInt(c[3]), safeInt(c[4]), safeInt(c[5])));
+					}
+				}
+				case "cov" -> {
+					if (c.length >= 6) {
+						String key = SAFE_PATH.matcher(c[1]).replaceAll("");
+						files.put(key, new Coverage(safeInt(c[2]), safeInt(c[3]), safeInt(c[4]), safeInt(c[5])));
+					}
+				}
+				case "pit" -> {
+					if (c.length >= 3) {
+						pitKilled = safeInt(c[1]);
+						pitTotal = safeInt(c[2]);
+					}
+				}
+				default -> {
+				}
+			}
+		}
+		return new XRayCoverage(changedProd, modules, files, pitKilled, pitTotal);
+	}
+
+	private static int safeInt(String value) {
+		try {
+			return Integer.parseInt(value.trim());
+		}
+		catch (NumberFormatException ex) {
+			return 0;
+		}
 	}
 
 	private static Rules rules(Map<String, String> o) {
@@ -520,11 +632,31 @@ public final class TestReport {
 			return order;
 		}
 
+		String testsComment(String marker, List<String> javas, String pr, XRayCoverage coverage) {
+			StringBuilder md = new StringBuilder(marker).append("\n### Tests · Spec, Coverage & Timing\n\n");
+			md.append(countsBody());
+			String spec = livingSpec();
+			if (!spec.isEmpty()) {
+				md.append('\n').append(spec);
+			}
+			String cov = coverageSection(coverage);
+			if (!cov.isEmpty()) {
+				md.append('\n').append(cov);
+			}
+			md.append("\n#### Test time changes\n\n");
+			md.append(timingBody(javas, pr));
+			return md.toString();
+		}
+
 		String counts(String marker) {
+			return marker + "\n### Test area\n\n" + countsBody();
+		}
+
+		private String countsBody() {
 			Report head = head(this.tablesFrom);
-			StringBuilder md = new StringBuilder(marker).append("\n### Test area\n\n");
+			StringBuilder md = new StringBuilder();
 			if (head == null) {
-				return md.append("No test report.\n").toString();
+				return "No test report.\n";
 			}
 			Report base = countBase();
 			Map<String, Test> before = base == null ? Map.of() : base.tests();
@@ -562,8 +694,145 @@ public final class TestReport {
 			return md.toString();
 		}
 
+		String livingSpec() {
+			Report head = head(this.tablesFrom);
+			Report base = countBase();
+			if (head == null || base == null) {
+				return "";
+			}
+			List<Test> added = head.tests().values().stream().filter(t -> !base.tests().containsKey(t.id())).toList();
+			List<Test> removed = base.tests().values().stream().filter(t -> !head.tests().containsKey(t.id())).toList();
+			if (added.isEmpty() && removed.isEmpty()) {
+				return "";
+			}
+			int total = added.size() + removed.size();
+			boolean expand = total <= 15;
+			StringBuilder md = new StringBuilder();
+			md.append(String.format(Locale.ROOT, "<details%s>%n<summary>Living test specification (+%d added · −%d removed)</summary>%n%n",
+					expand ? " open" : "", added.size(), removed.size()));
+			int budget = 80;
+			if (!added.isEmpty()) {
+				md.append("**Added behaviors**\n\n");
+				budget = appendSpecGroups(md, added, head, budget);
+			}
+			if (!removed.isEmpty() && budget > 0) {
+				if (!added.isEmpty()) {
+					md.append('\n');
+				}
+				md.append("**Removed tests**\n\n");
+				appendSpecGroups(md, removed, base, budget);
+			}
+			md.append("\n</details>\n");
+			return md.toString();
+		}
+
+		private int appendSpecGroups(StringBuilder md, List<Test> items, Report report, int budget) {
+			Map<String, Map<String, List<Test>>> grouped = new LinkedHashMap<>();
+			List<String> areas = areaOrder(items.stream().map(t -> areaOf(report, t)));
+			for (String area : areas) {
+				grouped.put(area, new TreeMap<>());
+			}
+			for (Test t : items) {
+				String area = areaOf(report, t);
+				String id = display(t.id());
+				int hash = id.indexOf('#');
+				String cls = hash < 0 ? id : id.substring(0, hash);
+				grouped.computeIfAbsent(area, ignored -> new TreeMap<>())
+					.computeIfAbsent(cls, ignored -> new ArrayList<>())
+					.add(t);
+			}
+			int remaining = budget;
+			int omitted = 0;
+			for (var areaEntry : grouped.entrySet()) {
+				if (areaEntry.getValue().isEmpty()) {
+					continue;
+				}
+				if (remaining <= 0) {
+					omitted += areaEntry.getValue().values().stream().mapToInt(List::size).sum();
+					continue;
+				}
+				md.append("- **`").append(areaEntry.getKey()).append("`**\n");
+				for (var clsEntry : areaEntry.getValue().entrySet()) {
+					if (remaining <= 0) {
+						omitted += clsEntry.getValue().size();
+						continue;
+					}
+					md.append("  - `").append(clsEntry.getKey()).append("`\n");
+					for (Test t : clsEntry.getValue()) {
+						if (remaining-- <= 0) {
+							omitted++;
+							continue;
+						}
+						int hash = t.id().indexOf('#');
+						String method = hash < 0 ? t.id() : t.id().substring(hash + 1);
+						String runsNote = t.runs() > 1 ? " _(" + t.runs() + " cases)_" : "";
+						md.append("    - ").append(humanize(method)).append(runsNote).append('\n');
+					}
+				}
+			}
+			if (omitted > 0) {
+				md.append(String.format(Locale.ROOT, "- _… and %d more_%n", omitted));
+			}
+			return remaining;
+		}
+
+		String coverageSection(XRayCoverage coverage) {
+			if (coverage == null || !coverage.hasData()) {
+				return "";
+			}
+			StringBuilder md = new StringBuilder("#### Coverage");
+			if (coverage.pitTotal() > 0) {
+				md.append(" & Mutation Score");
+			}
+			md.append("\n\n");
+			if (!coverage.moduleCoverage().isEmpty()) {
+				List<String> summaries = new ArrayList<>();
+				for (var entry : coverage.moduleCoverage().entrySet()) {
+					Coverage c = entry.getValue();
+					summaries.add(String.format(Locale.ROOT, "`%s`: **%.1f%%** lines · **%.1f%%** branches",
+							entry.getKey(), c.linePct(), c.branchPct()));
+				}
+				md.append("Module totals (floors 90% lines / 80% branches): ").append(String.join(" · ", summaries))
+					.append("\n");
+			}
+			if (coverage.pitTotal() > 0) {
+				double pct = coverage.pitKilled() * 100.0 / coverage.pitTotal();
+				md.append(String.format(Locale.ROOT, "Mutation score (PIT): **%d/%d killed (%.1f%%)**%n",
+						coverage.pitKilled(), coverage.pitTotal(), pct));
+			}
+			List<String[]> rows = new ArrayList<>();
+			for (String path : coverage.changedProdFiles()) {
+				Coverage c = coverage.fileCoverage().get(path);
+				if (c == null || c.totalLines() == 0) {
+					continue;
+				}
+				boolean ok = c.linePct() >= 90.0 && (c.totalBranches() == 0 || c.branchPct() >= 80.0);
+				String className = path.substring(path.lastIndexOf('/') + 1, path.length() - ".java".length());
+				String lineCell = bar(c.linePct()) + String.format(Locale.ROOT, " %.1f%% (%d/%d)", c.linePct(),
+						c.linesCovered(), c.totalLines());
+				String branchCell = c.totalBranches() == 0 ? "—" : bar(c.branchPct())
+						+ String.format(Locale.ROOT, " %.1f%% (%d/%d)", c.branchPct(), c.branchesCovered(),
+								c.totalBranches());
+				rows.add(new String[] { ok ? "✅" : "⚠️", className, lineCell, branchCell });
+			}
+			if (!rows.isEmpty()) {
+				rows.sort(Comparator.comparingInt(r -> rank(r[0])));
+				md.append("\n| | Changed production class | Lines | Branches |\n| :-: | --- | --- | --- |\n");
+				rows.stream().limit(30).forEach(r -> md.append(
+						String.format(Locale.ROOT, "| %s | `%s` | `%s` | `%s` |%n", r[0], r[1], r[2], r[3])));
+				if (rows.size() > 30) {
+					md.append(String.format(Locale.ROOT, "| | … and %d more | | |%n", rows.size() - 30));
+				}
+			}
+			return md.toString();
+		}
+
 		String timing(String marker, List<String> javas, String pr) {
-			StringBuilder md = new StringBuilder(marker).append("\n### Test time changes\n\n");
+			return marker + "\n### Test time changes\n\n" + timingBody(javas, pr);
+		}
+
+		private String timingBody(List<String> javas, String pr) {
+			StringBuilder md = new StringBuilder();
 			md.append(chart(javas, pr)).append('\n');
 			Report head = head(this.tablesFrom);
 			List<Report> base = bases(this.tablesFrom);
@@ -586,10 +855,20 @@ public final class TestReport {
 				areaRows.add(new AreaRow(mark, area, median(runs), now, areaRows.size()));
 			}
 			areaRows.sort(Comparator.comparingInt((AreaRow r) -> rank(r.mark())).thenComparingInt(AreaRow::order));
-			md.append("#### Areas · ").append(java).append("\n\n| | Area | main | PR | Δ |\n| :-: | --- | ---: | ---: | ---: |\n");
+			boolean allAreasGreen = areaRows.stream().allMatch(r -> r.mark().equals("✅"));
+			if (allAreasGreen) {
+				md.append("<details>\n<summary>✅ Areas · ").append(java)
+					.append(" (all within baseline)</summary>\n\n| | Area | main | PR | Δ |\n| :-: | --- | ---: | ---: | ---: |\n");
+			}
+			else {
+				md.append("#### Areas · ").append(java).append("\n\n| | Area | main | PR | Δ |\n| :-: | --- | ---: | ---: | ---: |\n");
+			}
 			for (AreaRow r : areaRows) {
 				md.append(String.format(Locale.ROOT, "| %s | `%s` | %s | %s | %s |%n", r.mark(), r.area(), time(r.main()),
 						time(r.pr()), signedTime(r.pr() - r.main())));
+			}
+			if (allAreasGreen) {
+				md.append("\n</details>\n");
 			}
 			// Tests: changed against every main run, in the same direction.
 			record Changed(String mark, Test test, double main, double classMain, double classNow) {
@@ -730,6 +1009,52 @@ public final class TestReport {
 	}
 
 	// ---------------------------------------------------------------- formatting
+
+	static String humanize(String method) {
+		if (method == null || method.isBlank()) {
+			return "";
+		}
+		String spaced = method.replace('_', ' ');
+		StringBuilder out = new StringBuilder();
+		for (int i = 0; i < spaced.length(); i++) {
+			char cur = spaced.charAt(i);
+			if (i > 0 && cur != ' ') {
+				char prev = spaced.charAt(i - 1);
+				boolean nextLower = i + 1 < spaced.length() && Character.isLowerCase(spaced.charAt(i + 1));
+				if ((Character.isLowerCase(prev) && Character.isUpperCase(cur))
+						|| (Character.isUpperCase(prev) && Character.isUpperCase(cur) && nextLower)
+						|| (Character.isDigit(prev) && Character.isLetter(cur))
+						|| (Character.isLetter(prev) && Character.isDigit(cur))) {
+					out.append(' ');
+				}
+			}
+			out.append(cur);
+		}
+		String[] words = out.toString().trim().split("\\s+");
+		if (words.length == 0) {
+			return "";
+		}
+		StringBuilder sentence = new StringBuilder();
+		for (int i = 0; i < words.length; i++) {
+			String w = words[i];
+			boolean acronym = w.length() >= 2 && w.chars().allMatch(c -> Character.isUpperCase(c) || Character.isDigit(c))
+					&& w.chars().anyMatch(Character::isUpperCase);
+			String formatted = acronym ? w : w.toLowerCase(Locale.ROOT);
+			if (i == 0 && !acronym && !formatted.isEmpty()) {
+				formatted = Character.toUpperCase(formatted.charAt(0)) + formatted.substring(1);
+			}
+			if (i > 0) {
+				sentence.append(' ');
+			}
+			sentence.append(formatted);
+		}
+		return sentence.toString();
+	}
+
+	private static String bar(double pct) {
+		int filled = (int) Math.round(Math.max(0, Math.min(100, pct)) / 10.0);
+		return "█".repeat(filled) + "░".repeat(10 - filled);
+	}
 
 	private static int runs(java.util.Collection<Test> tests) {
 		return tests.stream().mapToInt(Test::runs).sum();
@@ -876,6 +1201,26 @@ public final class TestReport {
 		String noBase = new Comparison(List.of(untaggedHead), List.of(taggedBase), "0000000", "25", rules)
 			.counts("<!-- m -->");
 		check(!noBase.contains("→"), "no comparison without the exact base commit: " + noBase);
+
+		// Living test specification humanizer & combined tests.md with coverage + PIT.
+		check(humanize("choiceFailureTakesPrecedenceOverANullSibling")
+			.equals("Choice failure takes precedence over a null sibling"), "camelCase humanize");
+		check(humanize("auto_configured_beans_can_be_replaced").equals("Auto configured beans can be replaced"),
+				"snake_case humanize");
+		check(humanize("parseHTTPResponse21").equals("Parse HTTP response 21"), "acronym + digit humanize");
+		String xrayData = """
+				#pr-xray\t1
+				file\tM\t12\t4\topenrouter-spring-ai/src/main/java/de/subhransu/openrouter/springai/chat/OpenRouterChatModel.java
+				modcov\topenrouter-spring-ai\t95\t5\t42\t8
+				cov\topenrouter-spring-ai/src/main/java/de/subhransu/openrouter/springai/chat/OpenRouterChatModel.java\t18\t2\t7\t3
+				pit\t82\t90
+				""";
+		XRayCoverage xcov = parseXRayCoverage(xrayData);
+		String combined = c.testsComment("<!-- test-report:tests:def5678 -->", List.of("25", "21"), "#1", xcov);
+		check(combined.contains("Living test specification (+1 added · −1 removed)"), "living spec: " + combined);
+		check(combined.contains("Module totals") && combined.contains("`OpenRouterChatModel`")
+				&& combined.contains("70.0% (7/10)") && combined.contains("Mutation score (PIT): **82/90 killed"),
+				"coverage + pit: " + combined);
 		System.out.println("selftest passed");
 	}
 
