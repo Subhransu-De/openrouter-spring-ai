@@ -25,7 +25,7 @@
   </properties>
 
   <dependencies>
-    <!-- Compiled for Java 25, newer than the Java 21 that consumers run; setup-future-bytecode installs it. -->
+    <!-- Compiled for Java 25, newer than the Java 17 that consumers run; setup-future-bytecode installs it. -->
     <dependency>
       <groupId>example</groupId>
       <artifactId>future-bytecode</artifactId>

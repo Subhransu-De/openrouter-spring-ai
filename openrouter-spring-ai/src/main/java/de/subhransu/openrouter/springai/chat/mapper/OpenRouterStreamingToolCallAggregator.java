@@ -209,7 +209,7 @@ public final class OpenRouterStreamingToolCallAggregator {
 
 	private ChatCompletionChunk merge(List<ChatCompletionChunk> buffered) {
 		if (buffered.size() == 1) {
-			return buffered.getFirst();
+			return buffered.get(0);
 		}
 		// A mid-stream error chunk must surface as-is so the response mapper can throw;
 		// merging it away would disguise a failed stream as a clean tool call.
@@ -218,8 +218,8 @@ public final class OpenRouterStreamingToolCallAggregator {
 				return chunk;
 			}
 		}
-		ChatCompletionChunk first = buffered.getFirst();
-		ChatCompletionChunk last = buffered.getLast();
+		ChatCompletionChunk first = buffered.get(0);
+		ChatCompletionChunk last = buffered.get(buffered.size() - 1);
 		Map<Integer, ChoiceBuffer> buffersByChoice = new TreeMap<>();
 		Map<String, @Nullable Object> extensions = new LinkedHashMap<>();
 		var usage = first.usage();
@@ -276,7 +276,7 @@ public final class OpenRouterStreamingToolCallAggregator {
 
 	private static <T> List<T> items(@Nullable List<? extends @Nullable T> values, String field) {
 		return values != null && values.size() == 1
-				? List.of(ResponseValues.CHAT_COMPLETIONS.required(values.getFirst(), field))
+				? List.of(ResponseValues.CHAT_COMPLETIONS.required(values.get(0), field))
 				: ResponseValues.CHAT_COMPLETIONS.items(values, field);
 	}
 
@@ -679,7 +679,7 @@ public final class OpenRouterStreamingToolCallAggregator {
 				return combine(ready);
 			}
 			if (choices.size() == 1) {
-				acceptChoice(chunk, ResponseValues.CHAT_COMPLETIONS.required(choices.getFirst(), "choice"), ready);
+				acceptChoice(chunk, ResponseValues.CHAT_COMPLETIONS.required(choices.get(0), "choice"), ready);
 			}
 			else {
 				ResponseValues.CHAT_COMPLETIONS.items(choices, "choice")
@@ -745,8 +745,7 @@ public final class OpenRouterStreamingToolCallAggregator {
 			buffered.close();
 			ChatCompletionChunk merged = merge(buffered.chunks);
 			if (!OpenRouterChoiceErrorExceptionFactory.isFailure(choice)) {
-				Choice completed = ResponseValues.CHAT_COMPLETIONS.items(merged.choices(), "completed choice")
-					.getFirst();
+				Choice completed = ResponseValues.CHAT_COMPLETIONS.items(merged.choices(), "completed choice").get(0);
 				Delta delta = ResponseValues.CHAT_COMPLETIONS.required(completed.delta(), "completed tool-call delta");
 				for (ToolCall toolCall : ResponseValues.CHAT_COMPLETIONS.items(delta.toolCalls(),
 						"completed tool call")) {
