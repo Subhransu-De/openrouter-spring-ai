@@ -38,11 +38,13 @@ public final class OptionSnapshots {
 
 	@Contract("!null -> !null")
 	public static @Nullable Object value(@Nullable Object value) {
-		return switch (value) {
-			case Map<?, ?> map -> map(map);
-			case List<?> list -> list.isEmpty() ? EMPTY_LIST : list.stream().map(OptionSnapshots::value).toList();
-			case null, default -> value;
-		};
+		if (value instanceof Map<?, ?> map) {
+			return map(map);
+		}
+		if (value instanceof List<?> list) {
+			return list.isEmpty() ? EMPTY_LIST : list.stream().map(OptionSnapshots::value).toList();
+		}
+		return value;
 	}
 
 }
