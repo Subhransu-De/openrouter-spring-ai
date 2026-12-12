@@ -512,10 +512,9 @@ jobs:
       - name: Compare Maven and Gradle runtime class paths
         if: matrix.java-version == '25'
         run: |
-          mvn -B -q -DskipTests test-compile
+          mvn -B -q -DskipTests compile dependency:list -DincludeScope=runtime \
+            -DoutputFile=target/maven-runtime-deps.txt -DexcludeTransitive=false
           for module in openrouter-spring-ai openrouter-spring-ai-autoconfigure; do
-            mvn -B -q -pl "$module" dependency:list -DincludeScope=runtime \
-              -DoutputFile=target/maven-runtime-deps.txt -DexcludeTransitive=false
             grep -oE '[a-z0-9._-]+:[a-zA-Z0-9._-]+:jar:[^:]+' "$module/target/maven-runtime-deps.txt" \
               | awk -F: '{print $1 ":" $2 ":" $4}' | sort -u > "$RUNNER_TEMP/maven-$module.deps"
             gradle --no-daemon -q ":$module:printRuntimeDeps" | sort -u > "$RUNNER_TEMP/gradle-$module.deps"

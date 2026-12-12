@@ -1,6 +1,7 @@
 package de.subhransu.openrouter.springai.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,9 +25,11 @@ import org.junit.jupiter.api.Test;
 @Tag("build-release.architecture")
 class SuppressionRatchetTests {
 
-	private static final Pattern ANNOTATION = Pattern.compile("@SuppressWarnings\\s*\\(([^)]+)\\)");
+	private static final Pattern ANNOTATION = Pattern.compile("@(?:java\\.lang\\.)?SuppressWarnings\\s*\\(([^)]*)\\)");
 
 	private static final Pattern STRING_LITERAL = Pattern.compile("\"([^\"]+)\"");
+
+	private static final Pattern VALUE_PREFIX = Pattern.compile("\\bvalue\\s*=");
 
 	private static final Map<String, Long> EXPECTED = new TreeMap<>(
 			Map.of("PMD.CyclomaticComplexity", 1L, "ReferenceEquality", 2L, "UnusedNestedClass", 1L));
@@ -37,7 +40,7 @@ class SuppressionRatchetTests {
 		Map<String, Long> actual = new TreeMap<>();
 		try (Stream<Path> files = Files.walk(mainJava)) {
 			for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-				for (String check : suppressions(file)) {
+				for (String check : suppressions(file.toString(), Files.readString(file, StandardCharsets.UTF_8))) {
 					actual.merge(check, 1L, Long::sum);
 				}
 			}
@@ -47,14 +50,34 @@ class SuppressionRatchetTests {
 			.isEqualTo(EXPECTED);
 	}
 
-	private static List<String> suppressions(Path file) throws IOException {
-		String source = Files.readString(file, StandardCharsets.UTF_8);
+	@Test
+	void countsQualifiedSuppressionsAndRejectsNonLiteralArguments() {
+		assertThat(suppressions("Fixture.java", """
+				@java.lang.SuppressWarnings("unchecked")
+				@SuppressWarnings(value = { "rawtypes", "removal" })
+				class Fixture {}
+				""")).containsExactly("unchecked", "rawtypes", "removal");
+		assertThatThrownBy(() -> suppressions("Fixture.java", "@SuppressWarnings(CONSTANT) class Fixture {}"))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("Unparsable @SuppressWarnings");
+	}
+
+	private static List<String> suppressions(String sourceName, String source) {
 		List<String> checks = new ArrayList<>();
 		Matcher annotation = ANNOTATION.matcher(source);
 		while (annotation.find()) {
-			Matcher literal = STRING_LITERAL.matcher(annotation.group(1));
+			String args = annotation.group(1);
+			Matcher literal = STRING_LITERAL.matcher(args);
+			int found = 0;
 			while (literal.find()) {
 				checks.add(literal.group(1));
+				found++;
+			}
+			String remainder = VALUE_PREFIX.matcher(STRING_LITERAL.matcher(args).replaceAll(""))
+				.replaceAll("")
+				.replaceAll("[\\s{},]", "");
+			if (found == 0 || !remainder.isEmpty()) {
+				throw new AssertionError("Unparsable @SuppressWarnings in " + sourceName + ": " + annotation.group(0));
 			}
 		}
 		return checks;

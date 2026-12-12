@@ -21,6 +21,8 @@ import de.subhransu.openrouter.springai.image.OpenRouterImageModel;
 import de.subhransu.openrouter.springai.image.OpenRouterImageOptions;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,114 +71,124 @@ class OpenRouterSecretLeakTests {
 		HttpStatus httpStatus = HttpStatus.valueOf(status);
 
 		// Chat Completions call + stream
-		assertNoKeyLeak(catchThrowable(
-				() -> chatModel(httpStatus, OpenRouterRequestMode.CHAT_COMPLETIONS).call(new Prompt("hi"))));
-		assertNoKeyLeak(catchThrowable(
-				() -> chatModel(httpStatus, OpenRouterRequestMode.CHAT_COMPLETIONS).stream(new Prompt("hi"))
+		assertNoKeyLeak(httpStatus,
+				api -> chatModel(api, OpenRouterRequestMode.CHAT_COMPLETIONS).call(new Prompt("hi")));
+		assertNoKeyLeak(httpStatus,
+				api -> chatModel(api, OpenRouterRequestMode.CHAT_COMPLETIONS).stream(new Prompt("hi"))
 					.collectList()
-					.block()));
+					.block());
 
 		// Responses call + stream
-		assertNoKeyLeak(
-				catchThrowable(() -> chatModel(httpStatus, OpenRouterRequestMode.RESPONSES).call(new Prompt("hi"))));
-		assertNoKeyLeak(
-				catchThrowable(() -> chatModel(httpStatus, OpenRouterRequestMode.RESPONSES).stream(new Prompt("hi"))
-					.collectList()
-					.block()));
+		assertNoKeyLeak(httpStatus, api -> chatModel(api, OpenRouterRequestMode.RESPONSES).call(new Prompt("hi")));
+		assertNoKeyLeak(httpStatus,
+				api -> chatModel(api, OpenRouterRequestMode.RESPONSES).stream(new Prompt("hi")).collectList().block());
 
 		// Embeddings
-		assertNoKeyLeak(catchThrowable(() -> OpenRouterEmbeddingModel.builder()
-			.openRouterApi(failingApi(httpStatus))
-			.options(OpenRouterEmbeddingOptions.builder().model("openai/text-embedding-3-small").build())
-			.retryTemplate(NO_RETRIES)
-			.build()
-			.call(new EmbeddingRequest(List.of("hi"), null))));
+		assertNoKeyLeak(httpStatus,
+				api -> OpenRouterEmbeddingModel.builder()
+					.openRouterApi(api)
+					.options(OpenRouterEmbeddingOptions.builder().model("openai/text-embedding-3-small").build())
+					.retryTemplate(NO_RETRIES)
+					.build()
+					.call(new EmbeddingRequest(List.of("hi"), null)));
 
 		// Images call + stream
-		assertNoKeyLeak(catchThrowable(() -> OpenRouterImageModel.builder()
-			.openRouterApi(failingApi(httpStatus))
-			.options(OpenRouterImageOptions.builder().model("openai/gpt-image-1").build())
-			.retryTemplate(NO_RETRIES)
-			.build()
-			.call(new ImagePrompt("cat"))));
-		assertNoKeyLeak(catchThrowable(() -> OpenRouterImageModel.builder()
-			.openRouterApi(failingApi(httpStatus))
-			.options(OpenRouterImageOptions.builder().model("openai/gpt-image-1").build())
-			.retryTemplate(NO_RETRIES)
-			.build()
-			.stream(new ImagePrompt("cat"))
-			.collectList()
-			.block()));
+		assertNoKeyLeak(httpStatus,
+				api -> OpenRouterImageModel.builder()
+					.openRouterApi(api)
+					.options(OpenRouterImageOptions.builder().model("openai/gpt-image-1").build())
+					.retryTemplate(NO_RETRIES)
+					.build()
+					.call(new ImagePrompt("cat")));
+		assertNoKeyLeak(httpStatus,
+				api -> OpenRouterImageModel.builder()
+					.openRouterApi(api)
+					.options(OpenRouterImageOptions.builder().model("openai/gpt-image-1").build())
+					.retryTemplate(NO_RETRIES)
+					.build()
+					.stream(new ImagePrompt("cat"))
+					.collectList()
+					.block());
 
 		// Decisions
-		assertNoKeyLeak(catchThrowable(() -> OpenRouterDecisionModel.builder()
-			.openRouterApi(failingApi(httpStatus))
-			.options(OpenRouterDecisionOptions.builder().model("openrouter/decision").build())
-			.retryTemplate(NO_RETRIES)
-			.build()
-			.call(DecisionPrompt.builder()
-				.input(DecisionInput.text("ok"))
-				.question("valid", YesNoQuestion.of("valid?"))
-				.build())));
+		assertNoKeyLeak(httpStatus,
+				api -> OpenRouterDecisionModel.builder()
+					.openRouterApi(api)
+					.options(OpenRouterDecisionOptions.builder().model("openrouter/decision").build())
+					.retryTemplate(NO_RETRIES)
+					.build()
+					.call(DecisionPrompt.builder()
+						.input(DecisionInput.text("ok"))
+						.question("valid", YesNoQuestion.of("valid?"))
+						.build()));
 
 		// Audio speech call + stream
-		assertNoKeyLeak(catchThrowable(() -> OpenRouterAudioSpeechModel.builder()
-			.openRouterApi(failingApi(httpStatus))
-			.options(OpenRouterAudioSpeechOptions.builder().model("openai/tts-1").voice("alloy").build())
-			.retryTemplate(NO_RETRIES)
-			.build()
-			.call(new TextToSpeechPrompt("hello"))));
-		assertNoKeyLeak(catchThrowable(() -> OpenRouterAudioSpeechModel.builder()
-			.openRouterApi(failingApi(httpStatus))
-			.options(OpenRouterAudioSpeechOptions.builder().model("openai/tts-1").voice("alloy").build())
-			.retryTemplate(NO_RETRIES)
-			.build()
-			.stream(new TextToSpeechPrompt("hello"))
-			.collectList()
-			.block()));
+		assertNoKeyLeak(httpStatus,
+				api -> OpenRouterAudioSpeechModel.builder()
+					.openRouterApi(api)
+					.options(OpenRouterAudioSpeechOptions.builder().model("openai/tts-1").voice("alloy").build())
+					.retryTemplate(NO_RETRIES)
+					.build()
+					.call(new TextToSpeechPrompt("hello")));
+		assertNoKeyLeak(httpStatus,
+				api -> OpenRouterAudioSpeechModel.builder()
+					.openRouterApi(api)
+					.options(OpenRouterAudioSpeechOptions.builder().model("openai/tts-1").voice("alloy").build())
+					.retryTemplate(NO_RETRIES)
+					.build()
+					.stream(new TextToSpeechPrompt("hello"))
+					.collectList()
+					.block());
 
 		// Audio transcription
-		assertNoKeyLeak(catchThrowable(() -> OpenRouterAudioTranscriptionModel.builder()
-			.openRouterApi(failingApi(httpStatus))
+		assertNoKeyLeak(httpStatus, api -> OpenRouterAudioTranscriptionModel.builder()
+			.openRouterApi(api)
 			.options(OpenRouterAudioTranscriptionOptions.builder().model("openai/whisper-1").audioFormat("wav").build())
 			.retryTemplate(NO_RETRIES)
 			.build()
-			.call(new AudioTranscriptionPrompt(new ByteArrayResource(new byte[] { 1, 2, 3 })))));
+			.call(new AudioTranscriptionPrompt(new ByteArrayResource(new byte[] { 1, 2, 3 }))));
 	}
 
-	private static OpenRouterChatModel chatModel(HttpStatus status, OpenRouterRequestMode mode) {
+	private static OpenRouterChatModel chatModel(OpenRouterApi api, OpenRouterRequestMode mode) {
 		return OpenRouterChatModel.builder()
-			.openRouterApi(failingApi(status))
+			.openRouterApi(api)
 			.options(OpenRouterChatOptions.builder().model("openai/gpt-5.4").requestMode(mode).build())
 			.retryTemplate(NO_RETRIES)
 			.build();
 	}
 
-	private static OpenRouterApi failingApi(HttpStatus status) {
+	private static void assertNoKeyLeak(HttpStatus status, Consumer<OpenRouterApi> call) {
+		AtomicInteger hits = new AtomicInteger();
 		RestClient.Builder restBuilder = RestClient.builder();
 		MockRestServiceServer server = MockRestServiceServer.bindTo(restBuilder).build();
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
 		headers.add("X-Echo-Auth", "Bearer " + CANARY_KEY);
-		server.expect(anything()).andRespond(withStatus(status).headers(headers).body(ECHO_BODY));
+		server.expect(anything()).andRespond(request -> {
+			hits.incrementAndGet();
+			return withStatus(status).headers(headers).body(ECHO_BODY).createResponse(request);
+		});
 
-		WebClient.Builder webBuilder = WebClient.builder()
-			.exchangeFunction(request -> Mono.just(ClientResponse.create(status)
+		WebClient.Builder webBuilder = WebClient.builder().exchangeFunction(request -> {
+			hits.incrementAndGet();
+			return Mono.just(ClientResponse.create(status)
 				.header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
 				.header("X-Echo-Auth", "Bearer " + CANARY_KEY)
 				.body(ECHO_BODY)
-				.build()));
+				.build());
+		});
 
-		return OpenRouterApi.builder()
+		OpenRouterApi api = OpenRouterApi.builder()
 			.apiKey(CANARY_KEY)
 			.baseUrl("https://openrouter.example.test/api/v1")
 			.restClientBuilder(restBuilder)
 			.webClientBuilder(webBuilder)
 			.build();
-	}
 
-	private static void assertNoKeyLeak(Throwable thrown) {
-		assertThat(thrown).isNotNull();
+		Throwable thrown = catchThrowable(() -> call.accept(api));
+		assertThat(hits.get()).as("mock echoing HTTP %d response must be consumed", status.value()).isEqualTo(1);
+		assertThat(thrown).isInstanceOf(OpenRouterHttpFailure.class);
+		assertThat(((OpenRouterHttpFailure) thrown).getStatusCode()).isEqualTo(status);
 		assertThat(allDiagnosticStrings(thrown)).noneMatch(text -> text.contains(CANARY_KEY));
 	}
 
