@@ -22,7 +22,7 @@ import org.springframework.http.HttpStatusCode;
 class OpenRouterErrorEnvelopeTests {
 
 	private final OpenRouterHttpExceptionFactory httpFactory = new OpenRouterHttpExceptionFactory(new ObjectMapper(),
-			null);
+			null, java.time.Clock.systemUTC());
 
 	@ParameterizedTest(name = "[{index}] root [{0}], nested [{1}], metadata [{2}] -> {3} {4}")
 	@CsvSource(value = { "rate_limit_error|NULL|NULL|rate_limit_error|RATE_LIMIT",

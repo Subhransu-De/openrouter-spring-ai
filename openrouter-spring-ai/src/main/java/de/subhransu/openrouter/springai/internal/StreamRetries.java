@@ -47,6 +47,8 @@ public final class StreamRetries {
 	 * Reuse the template's policy and backoff without blocking a reactive thread.
 	 * Blocking RetryListener callbacks are not invoked.
 	 */
+	// The rejection slot holds the very failure being retried.
+	@SuppressWarnings("ReferenceEquality")
 	public static <T> Flux<T> stream(Flux<T> source, RetryTemplate template) {
 		return Flux.defer(() -> {
 			State state = new State();

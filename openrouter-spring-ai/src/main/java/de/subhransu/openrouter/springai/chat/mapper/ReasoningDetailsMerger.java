@@ -15,6 +15,8 @@ final class ReasoningDetailsMerger {
 	private ReasoningDetailsMerger() {
 	}
 
+	// Identity tells whether a fragment continues the active entry.
+	@SuppressWarnings("ReferenceEquality")
 	static List<JsonNode> merge(@Nullable List<? extends @Nullable JsonNode> earlier,
 			@Nullable List<? extends @Nullable JsonNode> fragments) {
 		List<JsonNode> result = new ArrayList<>(ResponseValues.CHAT_COMPLETIONS.items(earlier, "reasoning detail"));

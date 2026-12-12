@@ -71,10 +71,6 @@ public final class OpenRouterStreamingToolCallAggregator {
 
 	private final Duration maxDuration;
 
-	public OpenRouterStreamingToolCallAggregator() {
-		this(new ObjectMapper(), DEFAULT_MAX_BYTES, DEFAULT_MAX_CHUNKS, DEFAULT_MAX_DURATION);
-	}
-
 	public OpenRouterStreamingToolCallAggregator(ObjectMapper objectMapper, long maxBytes, int maxChunks,
 			Duration maxDuration) {
 		Assert.notNull(objectMapper, "ObjectMapper must not be null");
@@ -89,21 +85,16 @@ public final class OpenRouterStreamingToolCallAggregator {
 		this.maxDuration = maxDuration;
 	}
 
-	public Flux<ChatCompletionChunk> aggregate(Flux<ChatCompletionChunk> chunks) {
-		return aggregate(chunks, false).map(Output::chunk);
-	}
-
 	/**
-	 * Aggregates as {@link #aggregate(Flux)}, and with {@code toolCallDeltas} also emits
-	 * each buffered chunk that holds tool-call fragments as it arrives, marked as a
-	 * delta, so that the response mapper can stream the arguments as partial parts. The
-	 * merged chunk still follows; a delta is never a tool call.
+	 * Aggregates streamed tool-call fragments per choice and emits each buffered chunk
+	 * that carries tool-call fragments as it arrives (marked as a delta), followed by the
+	 * merged chunk when the choice finishes.
 	 */
-	Flux<Output> aggregate(Flux<ChatCompletionChunk> chunks, boolean toolCallDeltas) {
-		return Flux.create(sink -> subscribe(chunks, sink, toolCallDeltas), FluxSink.OverflowStrategy.BUFFER);
+	Flux<Output> aggregate(Flux<ChatCompletionChunk> chunks) {
+		return Flux.create(sink -> subscribe(chunks, sink), FluxSink.OverflowStrategy.BUFFER);
 	}
 
-	private void subscribe(Flux<ChatCompletionChunk> chunks, FluxSink<Output> sink, boolean toolCallDeltas) {
+	private void subscribe(Flux<ChatCompletionChunk> chunks, FluxSink<Output> sink) {
 		AtomicBoolean cancelled = new AtomicBoolean();
 		AtomicLong pendingRequests = new AtomicLong();
 		AtomicReference<@Nullable Subscription> upstream = new AtomicReference<>();
@@ -114,7 +105,7 @@ public final class OpenRouterStreamingToolCallAggregator {
 				sink.error(failure);
 			}
 		};
-		AggregationState state = new AggregationState(fail, toolCallDeltas);
+		AggregationState state = new AggregationState(fail);
 		sink.onRequest(requested -> {
 			pendingRequests.updateAndGet(current -> addSaturated(current, requested));
 			drainRequests.run();
@@ -265,6 +256,20 @@ public final class OpenRouterStreamingToolCallAggregator {
 		return earlier;
 	}
 
+	private static List<Choice> choiceFailures(List<@Nullable Choice> choices) {
+		if (choices.stream().noneMatch(Objects::isNull)) {
+			return List.of();
+		}
+		List<Choice> failures = new ArrayList<>();
+		for (@Nullable
+		Choice choice : choices) {
+			if (choice != null && OpenRouterChoiceErrorExceptionFactory.isFailure(choice)) {
+				failures.add(choice);
+			}
+		}
+		return failures;
+	}
+
 	private static <T extends @Nullable Object> T value(T preferred, T fallback) {
 		return preferred != null ? preferred : fallback;
 	}
@@ -387,6 +392,8 @@ public final class OpenRouterStreamingToolCallAggregator {
 			return key;
 		}
 
+		// Identity marks the list this buffer already owns.
+		@SuppressWarnings("ReferenceEquality")
 		private void appendMessageExtensions(Delta first, Map<String, @Nullable Object> later) {
 			if (later.isEmpty()) {
 				return;
@@ -618,13 +625,10 @@ public final class OpenRouterStreamingToolCallAggregator {
 
 		private final Consumer<Throwable> timeoutHandler;
 
-		private final boolean toolCallDeltas;
-
 		private final List<ChatCompletionChunk> deltas = new ArrayList<>();
 
-		private AggregationState(Consumer<Throwable> timeoutHandler, boolean toolCallDeltas) {
+		private AggregationState(Consumer<Throwable> timeoutHandler) {
 			this.timeoutHandler = timeoutHandler;
-			this.toolCallDeltas = toolCallDeltas;
 		}
 
 		private synchronized List<Output> acceptAll(ChatCompletionChunk chunk) {
@@ -669,6 +673,11 @@ public final class OpenRouterStreamingToolCallAggregator {
 			}
 
 			List<ChatCompletionChunk> ready = new ArrayList<>();
+			List<Choice> failures = choiceFailures(choices);
+			if (!failures.isEmpty()) {
+				failures.forEach(choice -> acceptChoice(chunk, choice, ready));
+				return combine(ready);
+			}
 			if (choices.size() == 1) {
 				acceptChoice(chunk, ResponseValues.CHAT_COMPLETIONS.required(choices.get(0), "choice"), ready);
 			}
@@ -717,8 +726,7 @@ public final class OpenRouterStreamingToolCallAggregator {
 				boolean finished = choice.finishReason() != null || failed;
 				// The finish chunk can carry the last argument fragment of a call that
 				// already streamed.
-				if (this.toolCallDeltas && hasToolCallDelta(choice)
-						&& (!finished || !failed && buffered.chunks.size() > 1)) {
+				if (hasToolCallDelta(choice) && (!finished || !failed && buffered.chunks.size() > 1)) {
 					this.deltas.add(choiceChunk);
 				}
 				if (finished) {
@@ -741,11 +749,8 @@ public final class OpenRouterStreamingToolCallAggregator {
 				Delta delta = ResponseValues.CHAT_COMPLETIONS.required(completed.delta(), "completed tool-call delta");
 				for (ToolCall toolCall : ResponseValues.CHAT_COMPLETIONS.items(delta.toolCalls(),
 						"completed tool call")) {
-					var function = toolCall.function();
-					if (function == null || !StringUtils.hasText(function.name())) {
-						throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.MISSING_FIELD, ENDPOINT,
-								"Completed streamed tool call has no function name");
-					}
+					var function = ResponseValues.CHAT_COMPLETIONS.required(toolCall.function(), "tool call function");
+					ResponseValues.CHAT_COMPLETIONS.requiredText(function.name(), "tool call name");
 				}
 			}
 			ready.add(withoutSupersededSnapshots(merged, buffered));
@@ -755,6 +760,8 @@ public final class OpenRouterStreamingToolCallAggregator {
 			release(buffered.retainedChunks, buffered.retainedBytes);
 		}
 
+		// Unchanged usage is the same instance.
+		@SuppressWarnings("ReferenceEquality")
 		private ChatCompletionChunk withoutSupersededSnapshots(ChatCompletionChunk merged, ToolCallBuffer buffered) {
 			if (this.bufferedByChoice.isEmpty() && this.deliveredUsageSequence == 0
 					&& this.deliveredExtensionSequences.isEmpty()) {

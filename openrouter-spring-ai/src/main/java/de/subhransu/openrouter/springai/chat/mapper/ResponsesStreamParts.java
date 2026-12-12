@@ -133,20 +133,6 @@ final class ResponsesStreamParts {
 	}
 
 	/** The parts of a stateless mapping, without stream index. */
-	static List<MessagePart> unindexed(@Nullable String reasoning, boolean summary, Map<Integer, String> text,
-			List<IndexedItem> toolCalls) {
-		List<MessagePart> parts = new ArrayList<>();
-		if (StringUtils.hasLength(reasoning)) {
-			parts.add(new ReasoningPart(summary ? null : reasoning, summary ? reasoning : null, null, Map.of()));
-		}
-		String joined = String.join("", text.values());
-		if (!joined.isEmpty()) {
-			parts.add(TextPart.of(joined));
-		}
-		toolCalls.forEach(call -> parts.add(toolCallPart(call.item())));
-		return parts;
-	}
-
 	void clear() {
 		this.reasoningText.clear();
 		this.reasoningSummary.clear();

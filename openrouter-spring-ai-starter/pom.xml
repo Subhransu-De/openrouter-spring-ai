@@ -15,7 +15,10 @@
 
   <properties>
     <flatten.mode>ossrh</flatten.mode>
+    <cyclonedx.skip>false</cyclonedx.skip>
     <coverage.skip>${skipTests}</coverage.skip>
+    <!-- A dependency-only starter declares what applications need, not what its code uses. -->
+    <mdep.analyze.skip>true</mdep.analyze.skip>
   </properties>
 
   <dependencies>

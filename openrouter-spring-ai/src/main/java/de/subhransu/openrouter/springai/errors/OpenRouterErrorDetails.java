@@ -52,10 +52,12 @@ public record OpenRouterErrorDetails(@Nullable String code, @Nullable String mes
 	 * the error had a metadata value.
 	 * @return the metadata, never {@code null}
 	 */
+	@Override
 	public JsonNode metadata() {
 		return Objects.requireNonNull(this.metadata);
 	}
 
+	@Override
 	public OpenRouterErrorCategory category() {
 		return Objects.requireNonNull(this.category);
 	}

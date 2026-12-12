@@ -30,8 +30,7 @@ class OpenRouterTypedRequestOptionsPropertiesTests {
 					PREFIX + "prompt-cache-options.mode=explicit", PREFIX + "prompt-cache-options.ttl=12h")
 			.run(context -> {
 				assertThat(context).hasNotFailed();
-				OpenRouterChatOptions options = (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class)
-					.getOptions();
+				OpenRouterChatOptions options = context.getBean(OpenRouterChatModel.class).getOptions();
 				assertThat(options.getLogprobs()).isTrue();
 				assertThat(options.getTopLogprobs()).isZero();
 				assertThat(options.getLogitBias()).containsExactlyEntriesOf(Map.of("50256", -100));
@@ -44,8 +43,7 @@ class OpenRouterTypedRequestOptionsPropertiesTests {
 	@Test
 	void unsetPropertiesLeaveTheTypedRequestOptionsUnset() {
 		this.runner.run(context -> {
-			OpenRouterChatOptions options = (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class)
-				.getOptions();
+			OpenRouterChatOptions options = context.getBean(OpenRouterChatModel.class).getOptions();
 			assertThat(options.getLogprobs()).isNull();
 			assertThat(options.getTopLogprobs()).isNull();
 			assertThat(options.getLogitBias()).isNull();

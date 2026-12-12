@@ -16,7 +16,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.part.MediaPart;
 import org.springframework.ai.chat.messages.part.MessagePart;
@@ -45,12 +44,6 @@ public final class OpenRouterResponsesStreamingResponseMapper {
 
 	private final OpenRouterDiagnosticSanitizer sanitizer;
 
-	public OpenRouterResponsesStreamingResponseMapper() {
-		this(new ObjectMapper(), OpenRouterStreamingToolCallAggregator.DEFAULT_MAX_BYTES,
-				OpenRouterStreamingToolCallAggregator.DEFAULT_MAX_CHUNKS,
-				OpenRouterStreamingToolCallAggregator.DEFAULT_MAX_DURATION, OpenRouterDiagnosticSanitizer.keyless());
-	}
-
 	public OpenRouterResponsesStreamingResponseMapper(ObjectMapper objectMapper, long maxBytes, int maxChunks,
 			Duration maxDuration, OpenRouterDiagnosticSanitizer sanitizer) {
 		this.budget = new ResponsesStreamBudget(objectMapper, maxBytes, maxChunks, maxDuration);
@@ -63,20 +56,9 @@ public final class OpenRouterResponsesStreamingResponseMapper {
 				State::clear);
 	}
 
-	/**
-	 * Map one event without stream history. Text-done and message-item snapshots do not
-	 * emit text. Generated images are emitted only by item-done events. Parts carry no
-	 * stream index. Use {@link #map(Flux)} for subscription-local snapshot reconciliation
-	 * and indexed parts.
-	 */
-	public ChatResponse map(ResponsesStreamEvent event) {
-		return map(event, new ReasoningMetadata.Accumulator(), new ArrayList<>(), new RefusalMetadata.Accumulator(),
-				null, null);
-	}
-
 	private ChatResponse map(ResponsesStreamEvent event, ReasoningMetadata.Accumulator accumulator,
-			List<IndexedItem> pending, RefusalMetadata.Accumulator refusal, @Nullable ResponsesOutputState outputState,
-			@Nullable ResponsesStreamParts parts) {
+			List<IndexedItem> pending, RefusalMetadata.Accumulator refusal, ResponsesOutputState outputState,
+			ResponsesStreamParts parts) {
 		validateEvent(event);
 		String type = event.type();
 		ResponsesResult result = terminalResult(event);
@@ -95,20 +77,18 @@ public final class OpenRouterResponsesStreamingResponseMapper {
 		var output = result != null ? result.output() : null;
 		List<MessagePart> media = terminalMedia(output, outputState, itemMedia);
 
-		List<MessagePart> messageParts = parts != null
-				? parts.map(event, reasoning, summary, text, output, toolCalls, refusal)
-				: ResponsesStreamParts.unindexed(reasoning, summary, text, toolCalls);
+		List<MessagePart> messageParts = parts.map(event, reasoning, summary, text, output, toolCalls, refusal);
 		messageParts.addAll(media);
 		AssistantMessage assistantMessage = AssistantMessage.builder()
 			.parts(MessageParts.orEmptyText(messageParts))
 			.properties(snapshot)
 			.build();
-		ChatGenerationMetadata generationMetadata = outputState == null || result != null || !snapshot.isEmpty()
+		ChatGenerationMetadata generationMetadata = result != null || !snapshot.isEmpty()
 				? generationMetadata(result, finishReason, nativeFinishReason, snapshot, reasoning)
 				: EMPTY_GENERATION_METADATA;
 		ChatResponseMetadata.Builder responseMetadata = ChatResponseMetadata.builder();
 		responseMetadata.keyValue(OpenRouterMetadata.OBJECT, type);
-		String responseId = parts != null ? parts.responseId() : null;
+		String responseId = parts.responseId();
 		if (result != null) {
 			ResponseValues.ifPresent(result.id(), responseMetadata::id);
 			ResponseValues.ifPresent(result.model(), responseMetadata::model);
@@ -186,17 +166,13 @@ public final class OpenRouterResponsesStreamingResponseMapper {
 
 	// The released text by output index.
 	private Map<Integer, String> text(ResponsesStreamEvent event, @Nullable Integer itemIndex,
-			@Nullable ResponsesResult result, @Nullable ResponsesOutputState state) {
+			@Nullable ResponsesResult result, ResponsesOutputState state) {
 		var output = result != null ? result.output() : null;
 		if (output != null) {
-			return state != null ? state.terminal(output) : Map.of(0, OpenRouterResponsesResponseMapper.text(output));
+			return state.terminal(output);
 		}
 		if ("response.output_text.delta".equals(event.type())) {
-			return state != null ? state.delta(event)
-					: Map.of(0, event.delta() != null ? Objects.requireNonNull(event.delta()) : "");
-		}
-		if (state == null) {
-			return Map.of();
+			return state.delta(event);
 		}
 		if ("response.output_text.done".equals(event.type())) {
 			return state.done(event);
@@ -206,13 +182,10 @@ public final class OpenRouterResponsesStreamingResponseMapper {
 	}
 
 	private List<MessagePart> itemMedia(ResponsesStreamEvent event, @Nullable Integer itemIndex,
-			@Nullable ResponsesOutputState state) {
+			ResponsesOutputState state) {
 		var item = event.item();
 		if (!OUTPUT_ITEM_DONE.equals(event.type()) || item == null || !"image_generation_call".equals(item.type())) {
 			return List.of();
-		}
-		if (state == null) {
-			return GeneratedImageMapper.responsesMedia(List.of(item)).stream().<MessagePart>map(MediaPart::of).toList();
 		}
 		// The terminal output places an image whose event has no output index.
 		return itemIndex != null ? mediaParts(state.image(item, itemIndex), itemIndex) : List.of();
@@ -220,8 +193,8 @@ public final class OpenRouterResponsesStreamingResponseMapper {
 
 	// The images of the terminal output replace those of the event.
 	private List<MessagePart> terminalMedia(@Nullable List<? extends @Nullable ResponsesOutputItem> output,
-			@Nullable ResponsesOutputState state, List<MessagePart> itemMedia) {
-		if (output == null || state == null) {
+			ResponsesOutputState state, List<MessagePart> itemMedia) {
+		if (output == null) {
 			return itemMedia;
 		}
 		List<MessagePart> images = new ArrayList<>();

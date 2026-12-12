@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.chat;
 
+import de.subhransu.openrouter.springai.chat.mapper.ResponseMappers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,7 +9,6 @@ import de.subhransu.openrouter.springai.api.dto.ChatCompletionRequest;
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionResponse;
 import de.subhransu.openrouter.springai.api.dto.ResponsesRequest;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterChatRequestMapper;
-import de.subhransu.openrouter.springai.chat.mapper.OpenRouterChatResponseMapper;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterResponsesRequestMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -234,7 +234,7 @@ class OpenRouterTypedRequestOptionsTests {
 				   "refusal":[{"token":"No","logprob":-4,"bytes":null,"top_logprobs":[]}]}}]}
 				""", ChatCompletionResponse.class);
 
-		AssistantMessage output = new OpenRouterChatResponseMapper().map(wire).getResult().getOutput();
+		AssistantMessage output = ResponseMappers.chat().map(wire).getResult().getOutput();
 		OpenRouterLogprobs logprobs = OpenRouterLogprobs.from(output).orElseThrow();
 
 		assertThat(logprobs.content()).extracting(OpenRouterLogprobs.Token::token)
@@ -259,8 +259,7 @@ class OpenRouterTypedRequestOptionsTests {
 					  "message":{"role":"assistant","content":"Hi"}}]}
 					""".formatted(logprobs), ChatCompletionResponse.class);
 
-			assertThat(OpenRouterLogprobs.from(new OpenRouterChatResponseMapper().map(wire).getResult().getOutput()))
-				.as(logprobs)
+			assertThat(OpenRouterLogprobs.from(ResponseMappers.chat().map(wire).getResult().getOutput())).as(logprobs)
 				.isEmpty();
 		}
 		assertThat(OpenRouterLogprobs.from(new AssistantMessage("Hi"))).isEmpty();

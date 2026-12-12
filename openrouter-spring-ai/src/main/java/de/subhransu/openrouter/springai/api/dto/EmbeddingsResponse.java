@@ -26,6 +26,8 @@ public record EmbeddingsResponse(@Nullable String object, @Nullable List<@Nullab
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	@JsonInclude(Include.NON_NULL)
+	// float[] is the wire shape; equals and hashCode compare it by value.
+	@SuppressWarnings("ArrayRecordComponent")
 	public record EmbeddingData(@Nullable String object,
 			@JsonDeserialize(using = IndexDeserializer.class) @Nullable Integer index, float @Nullable [] embedding) {
 

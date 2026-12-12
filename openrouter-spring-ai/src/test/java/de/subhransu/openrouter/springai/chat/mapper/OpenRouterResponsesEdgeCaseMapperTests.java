@@ -37,9 +37,9 @@ class OpenRouterResponsesEdgeCaseMapperTests {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
-	private final OpenRouterResponsesResponseMapper responseMapper = new OpenRouterResponsesResponseMapper();
+	private final OpenRouterResponsesResponseMapper responseMapper = ResponseMappers.responses();
 
-	private final OpenRouterResponsesStreamingResponseMapper streamingMapper = new OpenRouterResponsesStreamingResponseMapper();
+	private final OpenRouterResponsesStreamingResponseMapper streamingMapper = ResponseMappers.responsesStreaming();
 
 	private final OpenRouterResponsesRequestMapper requestMapper = new OpenRouterResponsesRequestMapper(
 			new ObjectMapper());
@@ -143,7 +143,7 @@ class OpenRouterResponsesEdgeCaseMapperTests {
 				  "error": {"code":"server_error","message":"line one\\r\\nline two Bearer response-stream-secret"} }
 				""");
 
-		assertThatThrownBy(() -> this.streamingMapper.map(event))
+		assertThatThrownBy(() -> ResponseMappers.responsesEvent(this.streamingMapper, event))
 			.isInstanceOfSatisfying(OpenRouterTransientApiException.class, exception -> {
 				assertThat(exception.getMessage()).isEqualTo(
 						"OpenRouter responses stream failed in /responses with status 500 INTERNAL_SERVER_ERROR, category PROVIDER_UNAVAILABLE");
@@ -210,7 +210,7 @@ class OpenRouterResponsesEdgeCaseMapperTests {
 	@Tag("api.reasoning")
 	@Test
 	void mapsReasoningTextDeltaUnderReasoningMetadata() throws Exception {
-		ChatResponse mapped = this.streamingMapper.map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(this.streamingMapper, streamEvent("""
 				{ "type": "response.reasoning_text.delta", "delta": "thinking" }
 				"""));
 
@@ -222,7 +222,7 @@ class OpenRouterResponsesEdgeCaseMapperTests {
 	@Tag("streaming.lifecycle")
 	@Test
 	void mapsIncompleteStreamEventToReasonFromDetails() throws Exception {
-		ChatResponse mapped = this.streamingMapper.map(streamEvent(
+		ChatResponse mapped = ResponseMappers.responsesEvent(this.streamingMapper, streamEvent(
 				"""
 						{
 						  "type": "response.incomplete",
@@ -238,7 +238,7 @@ class OpenRouterResponsesEdgeCaseMapperTests {
 	@Tag("streaming.aggregation")
 	@Test
 	void unknownStreamEventTypeIsANoOp() throws Exception {
-		ChatResponse mapped = this.streamingMapper.map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(this.streamingMapper, streamEvent("""
 				{ "type": "response.some_future_event", "data": 123 }
 				"""));
 
@@ -251,7 +251,7 @@ class OpenRouterResponsesEdgeCaseMapperTests {
 	@Tag("observability.usage")
 	@Test
 	void completedEventExtractsUsageAndIdentity() throws Exception {
-		ChatResponse mapped = this.streamingMapper.map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(this.streamingMapper, streamEvent("""
 				{
 				  "type": "response.completed",
 				  "response": {

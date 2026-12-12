@@ -146,9 +146,9 @@ jobs:
           zizmor --offline --no-config --no-ignores --strict-collection --format=json --no-exit-codes . > "$RUNNER_TEMP/action-audit.json"
           jq -e '[.[] | select(.ident == "unpinned-uses")] | if length == 0 then true else ., false end' "$RUNNER_TEMP/action-audit.json"
 
-  nullaway:
+  errorprone:
     if: github.event_name != 'workflow_dispatch'
-    name: NullAway · ${{ matrix.build }}
+    name: Error Prone and NullAway · ${{ matrix.build }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -168,12 +168,12 @@ jobs:
         if: matrix.build == 'Gradle'
         with:
           gradle-version: 9.7.1
-      - name: Check production null contracts with Maven
+      - name: Check production code with Maven
         if: matrix.build == 'Maven'
-        run: mvn -B -Pnullaway -DskipTests compile
-      - name: Check production null contracts with Gradle
+        run: mvn -B -Perrorprone -DskipTests compile
+      - name: Check production code with Gradle
         if: matrix.build == 'Gradle'
-        run: gradle --no-daemon -Pnullaway compileJava
+        run: gradle --no-daemon -Perrorprone compileJava
 
   spotbugs:
     if: github.event_name != 'workflow_dispatch'
@@ -234,7 +234,7 @@ jobs:
 
   qodana:
     if: github.event_name != 'workflow_dispatch'
-    name: Qodana declaration access
+    name: Qodana code quality
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -244,7 +244,7 @@ jobs:
         with:
           persist-credentials: false
       # Annotations and PR comments need write tokens, so findings are annotated from SARIF below.
-      - name: Check declaration access
+      - name: Check declaration access and Java 17 idioms
         uses: JetBrains/qodana-action@ebc36052f1e11cb3d0c02c2de950d70d538d9e30 # v2026.3.2
         with:
           pr-mode: false
@@ -323,7 +323,7 @@ jobs:
           restore-keys: maven-verify-java${{ matrix.java-version }}-
 
       - name: Maven test
-        run: mvn -B ${{ matrix.java-version == '25' && '-Pmodernizer-java25' || '' }} verify
+        run: mvn -B verify
 
       - name: Collect the test report
         if: ${{ !cancelled() }}

@@ -198,8 +198,9 @@ class StreamRetriesTests {
 
 	@Test
 	void evenAnOtherwiseEligibleFailureCannotReplayAnEmittedMetadataElement() {
-		RuntimeException rejection = new OpenRouterHttpExceptionFactory(new ObjectMapper(), null).create("/responses",
-				HttpStatus.TOO_MANY_REQUESTS, new HttpHeaders(), "{}");
+		RuntimeException rejection = new OpenRouterHttpExceptionFactory(new ObjectMapper(), null,
+				java.time.Clock.systemUTC())
+			.create("/responses", HttpStatus.TOO_MANY_REQUESTS, new HttpHeaders(), "{}");
 		AtomicInteger attempts = new AtomicInteger();
 		Flux<String> source = Flux.defer(() -> {
 			attempts.incrementAndGet();

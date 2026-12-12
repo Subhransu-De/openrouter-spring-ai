@@ -21,6 +21,7 @@ public record ChatMessage(@Nullable String role, @Nullable Object content, @Null
 		@Nullable List<@Nullable ContentPart> images, @Nullable String reasoning,
 		@JsonProperty("reasoning_details") @Nullable List<@Nullable JsonNode> reasoningDetails,
 		@Nullable String refusal, @JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
+	@Override
 	public Map<String, @Nullable Object> extensions() {
 		return Objects.requireNonNull(this.extensions);
 	}

@@ -116,16 +116,14 @@ class OptionSnapshotTests {
 		var options = OpenRouterChatOptions.builder().provider(provider).build();
 		var model = OpenRouterChatModel.builder().openRouterApi(mock(OpenRouterApi.class)).options(options).build();
 		routes.clear();
-		for (var snapshot : List.of(options, options.mutate().build(), options.merge(null),
-				(OpenRouterChatOptions) model.getOptions())) {
+		for (var snapshot : List.of(options, options.mutate().build(), options.merge(null), model.getOptions())) {
 			for (var values : List.of(snapshot.getProvider().order(), snapshot.getProvider().ignore(),
 					snapshot.getProvider().quantizations())) {
 				assertThat(values).containsExactly("synthetic-route");
 				assertThatThrownBy(values::clear).isInstanceOf(UnsupportedOperationException.class);
 			}
 		}
-		assertThat(((OpenRouterChatOptions) model.getOptions()).getProvider().order())
-			.containsExactly("synthetic-route");
+		assertThat(model.getOptions().getProvider().order()).containsExactly("synthetic-route");
 		assertThat(new OpenRouterProviderPreferences(null, null, null, null, List.of(), null, null).order()).isNull();
 	}
 

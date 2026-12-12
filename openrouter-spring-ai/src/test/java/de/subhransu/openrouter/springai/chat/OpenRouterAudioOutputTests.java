@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.chat;
 
+import de.subhransu.openrouter.springai.chat.mapper.ResponseMappers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,7 +16,6 @@ import de.subhransu.openrouter.springai.api.dto.ChatCompletionChunk;
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionRequest;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterChatRequestMapper;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterResponsesRequestMapper;
-import de.subhransu.openrouter.springai.chat.mapper.OpenRouterStreamingResponseMapper;
 import de.subhransu.openrouter.springai.errors.OpenRouterLimitExceededException;
 import de.subhransu.openrouter.springai.errors.OpenRouterProtocolException;
 import de.subhransu.openrouter.springai.errors.OpenRouterTruncatedResponseException;
@@ -190,8 +190,7 @@ class OpenRouterAudioOutputTests {
 		assertThat(this.json.valueToTree(request).path("audio").path("format").asString()).isEqualTo(format);
 		assertThat(this.json.valueToTree(request).path("audio").path("voice").asString())
 			.isEqualTo("provider-specific-voice");
-		ChatResponse response = new OpenRouterStreamingResponseMapper()
-			.map(Flux.just(chunk(0, null, "AA==", null, "stop")), config)
+		ChatResponse response = ResponseMappers.chatStream(Flux.just(chunk(0, null, "AA==", null, "stop")), config)
 			.blockLast();
 		assertThat(response.getResult().getOutput().getMedia().get(0).getMimeType().getType()).isEqualTo("audio");
 	}
@@ -476,7 +475,7 @@ class OpenRouterAudioOutputTests {
 	}
 
 	private Flux<ChatResponse> map(Flux<ChatCompletionChunk> chunks) {
-		return new OpenRouterStreamingResponseMapper().map(chunks, this.audio);
+		return ResponseMappers.chatStream(chunks, this.audio);
 	}
 
 	private String encoded(byte[] bytes) {
