@@ -7,6 +7,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -123,7 +124,7 @@ public final class OpenRouterExceptionMessage {
 		Map<String, @Nullable Object> sanitized = new LinkedHashMap<>();
 		metadata.forEach((key, value) -> sanitized.put(sanitize(key, apiKey),
 				isCredentialField(key) ? "[REDACTED]" : sanitizeMetadataValue(value, apiKey)));
-		return sanitized;
+		return Collections.unmodifiableMap(sanitized);
 	}
 
 	/**

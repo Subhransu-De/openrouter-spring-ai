@@ -152,7 +152,7 @@ public final class OpenRouterDecisionResponseMapper {
 			}
 			probabilities.set(level, probability);
 		});
-		return probabilities;
+		return List.copyOf(probabilities);
 	}
 
 	private static String answerTo(String name) {

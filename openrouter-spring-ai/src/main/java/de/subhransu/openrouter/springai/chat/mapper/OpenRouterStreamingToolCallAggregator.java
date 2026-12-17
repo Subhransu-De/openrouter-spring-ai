@@ -267,7 +267,7 @@ public final class OpenRouterStreamingToolCallAggregator {
 				failures.add(choice);
 			}
 		}
-		return failures;
+		return List.copyOf(failures);
 	}
 
 	private static <T extends @Nullable Object> T value(T preferred, T fallback) {
