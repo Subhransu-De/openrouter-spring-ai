@@ -30,7 +30,7 @@ jobs:
           mvn -B -pl openrouter-spring-ai -am -Pmutation test-compile
           org.pitest:pitest-maven:mutationCoverage
           -Dmutation.targets='de.subhransu.openrouter.springai.*.mapper.*'
-          -DmutationThreshold=0
+          -Dmutation.threshold=0
 
       - name: Upload PIT report
         if: always()
