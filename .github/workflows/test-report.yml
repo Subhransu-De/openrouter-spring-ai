@@ -60,6 +60,12 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'test-report-java*' --dir head
+          # PIT runs in its own job; its score joins the head report it was not collected with.
+          if gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name mutation-reports --dir mutation \
+            && [ -f head/test-report-java25/xray.data ]; then
+            java .github/scripts/PrXRay.java collect --out mutation.data mutation
+            grep '^pit' mutation.data >> head/test-report-java25/xray.data || true
+          fi
           base_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$BASE_SHA&status=success&per_page=10" \
             --jq '[.workflow_runs[] | select(.head_branch == "main") | select(.event == "push")
                    | select(.head_repository.full_name == env.GITHUB_REPOSITORY)][0].id // empty')

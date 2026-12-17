@@ -404,7 +404,8 @@ jobs:
   test-report:
     name: Test report comments
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: maven-test
+    # The mutation job runs on its own runner, so its PIT report reaches the comment through its artifact.
+    needs: [maven-test, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # One report job at a time per pull request, so an older commit cannot post over a newer one.
@@ -433,6 +434,20 @@ jobs:
         with:
           pattern: test-report-java*
           path: head
+
+      - name: Download this pull request's mutation report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation-reports
+          path: mutation
+
+      - name: Add the mutation score to the head report
+        run: |
+          java .github/scripts/PrXRay.java collect --out mutation.data mutation
+          if [ -f head/test-report-java25/xray.data ]; then
+            grep '^pit' mutation.data >> head/test-report-java25/xray.data || true
+          fi
 
       - name: Download the test reports of the base commit and the last five main runs
         env:
