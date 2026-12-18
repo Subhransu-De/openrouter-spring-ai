@@ -22,4 +22,11 @@
     <spring-javaformat.validate.skip>true</spring-javaformat.validate.skip>
     <checkstyle.skip>true</checkstyle.skip>
   </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+  </dependencies>
 </project>
