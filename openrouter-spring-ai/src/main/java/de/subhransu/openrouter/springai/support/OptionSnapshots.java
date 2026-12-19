@@ -16,9 +16,6 @@ import org.springframework.lang.Contract;
  */
 public final class OptionSnapshots {
 
-	private static final Map<@Nullable Object, @Nullable Object> EMPTY_MAP = Collections
-		.unmodifiableMap(new LinkedHashMap<>());
-
 	private static final List<?> EMPTY_LIST = Stream.empty().toList();
 
 	private OptionSnapshots() {
@@ -33,11 +30,6 @@ public final class OptionSnapshots {
 	public static <K extends @Nullable Object> @Nullable Map<K, @Nullable Object> map(@Nullable Map<K, ?> values) {
 		if (values == null) {
 			return null;
-		}
-		if (values.isEmpty()) {
-			@SuppressWarnings("unchecked")
-			Map<K, @Nullable Object> empty = (Map<K, @Nullable Object>) EMPTY_MAP;
-			return empty;
 		}
 		Map<K, @Nullable Object> copy = new LinkedHashMap<>(Math.min(values.size(), 8) * 2);
 		values.forEach((key, value) -> copy.put(key, value(value)));
