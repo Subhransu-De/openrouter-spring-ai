@@ -68,14 +68,15 @@ final class RefusalMetadata {
 					.append(delta);
 				return delta;
 			}
-			if ("response.refusal.done".equals(event.type()) && event.refusal() != null) {
+			String done = "response.refusal.done".equals(event.type()) ? event.refusal() : null;
+			if (done != null) {
 				this.parts.computeIfAbsent(outputIndex, key -> new TreeMap<>())
-					.put(contentIndex, new StringBuilder(event.refusal()));
-				return event.refusal();
+					.put(contentIndex, new StringBuilder(done));
+				return done;
 			}
 			boolean itemDone = "response.output_item.done".equals(event.type()) && item != null;
-			if (itemDone && event.outputIndex() != null) {
-				// The terminal output places an item done without an output index.
+			// The terminal output places an item done without an output index.
+			if (itemDone && item != null && event.outputIndex() != null) {
 				snapshot(outputIndex, item);
 			}
 			return terminal(event) || itemDone ? refusal() : null;
@@ -141,8 +142,9 @@ final class RefusalMetadata {
 								key -> new TreeMap<>());
 						// Sparse snapshots must not erase an explanation already
 						// received.
-						if (part.refusal() != null) {
-							content.put(index, new StringBuilder(part.refusal()));
+						String refusal = part.refusal();
+						if (refusal != null) {
+							content.put(index, new StringBuilder(refusal));
 						}
 						else {
 							content.putIfAbsent(index, new StringBuilder());

@@ -97,7 +97,7 @@ final class ReasoningMetadata {
 	 */
 	static final class Accumulator {
 
-		// Strings are kept as StringBuilders, lists as Items and extension maps as
+		// Strings are kept as Text, lists as Items and extension maps as
 		// ExtensionMetadata.Merged; reasoning details as their unmerged fragments.
 		private final Map<String, Object> metadata = new LinkedHashMap<>();
 
@@ -120,8 +120,8 @@ final class ReasoningMetadata {
 			if (earlier instanceof ExtensionMetadata.Merged merged && value instanceof Map<?, ?> later) {
 				merged.add(later);
 			}
-			else if (earlier instanceof StringBuilder text && value instanceof String later) {
-				text.append(later);
+			else if (earlier instanceof Text text && value instanceof String later) {
+				text.value.append(later);
 			}
 			else if (earlier instanceof Items items && value instanceof List<?> later) {
 				items.values.addAll(later);
@@ -136,7 +136,7 @@ final class ReasoningMetadata {
 				return new ExtensionMetadata.Merged(key, map);
 			}
 			if (value instanceof String text) {
-				return new StringBuilder(text);
+				return new Text(text);
 			}
 			return value instanceof List<?> list ? new Items(list) : value;
 		}
@@ -147,8 +147,8 @@ final class ReasoningMetadata {
 				if (value instanceof ExtensionMetadata.Merged merged) {
 					snapshot.put(key, merged.snapshot());
 				}
-				else if (value instanceof StringBuilder text) {
-					snapshot.put(key, text.toString());
+				else if (value instanceof Text text) {
+					snapshot.put(key, text.value.toString());
 				}
 				else if (value instanceof Items items) {
 					snapshot.put(key, Collections.unmodifiableList(new ArrayList<>(items.values)));
@@ -161,6 +161,17 @@ final class ReasoningMetadata {
 				snapshot.put(DETAILS, ReasoningDetailsMerger.merge(null, details(snapshot)));
 			}
 			return snapshot;
+		}
+
+	}
+
+	// A string value of a streamed choice, appended to in place.
+	private static final class Text {
+
+		private final StringBuilder value;
+
+		private Text(String first) {
+			this.value = new StringBuilder(first);
 		}
 
 	}
