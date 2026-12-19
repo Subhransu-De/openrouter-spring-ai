@@ -68,6 +68,7 @@
     <pitest.version>1.31.0</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
     <mutation.threads>2</mutation.threads>
+    <mutation.threshold>80</mutation.threshold>
     <mutation.skip>true</mutation.skip>
     <mutation.targets>de.subhransu.openrouter.springai.errors.OpenRouterRetryAfter*,de.subhransu.openrouter.springai.errors.OpenRouterHttpExceptionFactory*,de.subhransu.openrouter.springai.chat.mapper.ReasoningDetailsMerger*,de.subhransu.openrouter.springai.chat.mapper.OpenRouterStreamingToolCallAggregator*,de.subhransu.openrouter.springai.api.OpenRouterImageResponseValidator*</mutation.targets>
     <wiremock.version>3.13.3</wiremock.version>
@@ -77,6 +78,7 @@
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     <coverage.line.minimum>0.90</coverage.line.minimum>
     <coverage.branch.minimum>0.80</coverage.branch.minimum>
+    <coverage.class.minimum>0.50</coverage.class.minimum>
     <coverage.skip>true</coverage.skip>
     <skipTests>false</skipTests>
     <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
@@ -442,6 +444,20 @@
                     </limit>
                   </limits>
                 </rule>
+                <rule>
+                  <element>CLASS</element>
+                  <excludes>
+                    <!-- Wire DTO records carry schema fields rather than standalone logic. -->
+                    <exclude>*.dto.*</exclude>
+                  </excludes>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>${coverage.class.minimum}</minimum>
+                    </limit>
+                  </limits>
+                </rule>
               </rules>
             </configuration>
           </execution>
@@ -749,7 +765,7 @@
               <mutators>
                 <mutator>DEFAULTS</mutator>
               </mutators>
-              <mutationThreshold>80</mutationThreshold>
+              <mutationThreshold>${mutation.threshold}</mutationThreshold>
               <failWhenNoMutations>true</failWhenNoMutations>
               <outputFormats>
                 <param>HTML</param>
@@ -832,6 +848,34 @@
                     <arg>-XDcompilePolicy=simple</arg>
                     <arg>--should-stop=ifError=FLOW</arg>
                     <arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:OperatorPrecedence:OFF -Xep:InlineMeSuggester:OFF -Xep:NullAway:${nullaway.severity} ${nullaway.scope} -XepOpt:NullAway:JSpecifyMode=${nullaway.jspecify-mode} -XepOpt:NullAway:AcknowledgeRestrictiveAnnotations=true -XepOpt:NullAway:CustomContractAnnotations=org.springframework.lang.Contract</arg>
+                    <arg>-Xmaxerrs</arg>
+                    <arg>10000</arg>
+                    <arg>-Xmaxwarns</arg>
+                    <arg>10000</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</arg>
+                    <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
+                    <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
+                    <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
+                  </compilerArgs>
+                </configuration>
+              </execution>
+              <execution>
+                <id>default-testCompile</id>
+                <configuration>
+                  <!-- Catch common silent test bugs without enabling NullAway or strict javac -Werror on tests. -->
+                  <failOnWarning>false</failOnWarning>
+                  <compilerArgs combine.self="override">
+                    <arg>-Xpkginfo:always</arg>
+                    <arg>${javac.lint}</arg>
+                    <arg>-XDcompilePolicy=simple</arg>
+                    <arg>--should-stop=ifError=FLOW</arg>
+                    <arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -XepDisableAllChecks -Xep:JUnit4TestNotRun:ERROR -Xep:MissingFail:ERROR -Xep:AssertionFailureIgnored:ERROR -Xep:SelfAssertion:ERROR -Xep:TestExceptionChecker:ERROR -Xep:NullAway:OFF</arg>
                     <arg>-Xmaxerrs</arg>
                     <arg>10000</arg>
                     <arg>-Xmaxwarns</arg>
