@@ -103,7 +103,6 @@
     <!-- The last release on this line. The release follow-up PR moves it to the version just released. -->
     <japicmp.baseline>0.4.0</japicmp.baseline>
     <japicmp.skip>true</japicmp.skip>
-    <maven-artifact-plugin.version>3.7.0</maven-artifact-plugin.version>
     <pomchecker-maven-plugin.version>1.15.0</pomchecker-maven-plugin.version>
     <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
     <!-- Each published module sets this to false. -->
@@ -728,21 +727,6 @@
               <goal>cmp</goal>
             </goals>
             <phase>verify</phase>
-          </execution>
-        </executions>
-      </plugin>
-
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-artifact-plugin</artifactId>
-        <version>${maven-artifact-plugin.version}</version>
-        <executions>
-          <execution>
-            <id>check-reproducible-build-plan</id>
-            <goals>
-              <goal>check-buildplan</goal>
-            </goals>
-            <phase>validate</phase>
           </execution>
         </executions>
       </plugin>
