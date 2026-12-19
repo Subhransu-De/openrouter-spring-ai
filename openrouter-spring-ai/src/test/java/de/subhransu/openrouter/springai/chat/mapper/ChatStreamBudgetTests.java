@@ -66,7 +66,7 @@ class ChatStreamBudgetTests {
 				.assertNext(response -> assertThat(response.getResult().getOutput().getMetadata())
 					.containsEntry(ReasoningMetadata.REASONING, "é😀"))
 				.assertNext(response -> assertThat(response.getResult().getOutput().getMetadata())
-					.containsEntry(ReasoningMetadata.REASONING, "é😀é😀"))
+					.containsEntry(ReasoningMetadata.REASONING, "é😀"))
 				.expectErrorSatisfies(error -> {
 					assertThat(error).isInstanceOf(OpenRouterLimitExceededException.class);
 					var limit = (OpenRouterLimitExceededException) error;

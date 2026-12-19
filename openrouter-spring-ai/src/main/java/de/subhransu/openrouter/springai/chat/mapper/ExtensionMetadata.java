@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
-import org.springframework.util.CollectionUtils;
 
 /**
  * Opaque response extensions are exposed for inspection, never automatically replayed.
@@ -50,18 +49,8 @@ final class ExtensionMetadata {
 		}
 	}
 
-	static Map<String, @Nullable Object> merge(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
-		if (CollectionUtils.isEmpty(earlier) && CollectionUtils.isEmpty(later)) {
-			return Map.of();
-		}
-		return OptionSnapshots.map(combine(earlier, later));
-	}
-
-	private static Map<String, @Nullable Object> combine(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
-		Map<String, @Nullable Object> result = new LinkedHashMap<>();
-		putStringKeys(result, earlier);
-		putStringKeys(result, later);
-		return result;
+	static boolean merges(String key) {
+		return MESSAGE.equals(key) || CHOICE.equals(key) || TOOLS.equals(key);
 	}
 
 	static void putStringKeys(Map<String, @Nullable Object> target, @Nullable Map<?, ?> source) {
@@ -74,47 +63,91 @@ final class ExtensionMetadata {
 		}
 	}
 
-	static Map<String, @Nullable Object> mergeMessage(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
-		if (CollectionUtils.isEmpty(earlier) && CollectionUtils.isEmpty(later)) {
-			return Map.of();
-		}
-		Map<String, @Nullable Object> result = combine(earlier, later);
-		// Only message annotations have incremental semantics. Identically named
-		// fields at other wire locations remain opaque, with latest-value precedence.
-		if (earlier != null && later != null && earlier.get("annotations") instanceof List<?> first
-				&& later.get("annotations") instanceof List<?> second) {
-			List<@Nullable Object> combined = new ArrayList<>(first);
-			combined.addAll(second);
-			result.put("annotations", combined);
-		}
-		return OptionSnapshots.map(result);
-	}
+	/**
+	 * An extension map of one streamed choice, merged chunk by chunk in place. Later
+	 * values win, except that message annotations and choice logprobs entries append.
+	 */
+	static final class Merged {
 
-	static Map<String, @Nullable Object> mergeChoice(@Nullable Map<?, ?> earlier, @Nullable Map<?, ?> later) {
-		if (CollectionUtils.isEmpty(earlier) && CollectionUtils.isEmpty(later)) {
-			return Map.of();
+		private final String key;
+
+		private final Map<String, @Nullable Object> values = new LinkedHashMap<>();
+
+		private @Nullable List<@Nullable Object> annotations;
+
+		private @Nullable Map<String, @Nullable Object> logprobs;
+
+		private @Nullable List<@Nullable Object> content;
+
+		private @Nullable List<@Nullable Object> refusal;
+
+		Merged(String key, Map<?, ?> first) {
+			this.key = key;
+			add(first);
 		}
-		Map<String, @Nullable Object> result = combine(earlier, later);
-		if (earlier != null && earlier.get("logprobs") instanceof Map<?, ?> first) {
-			Object next = later != null ? later.get("logprobs") : null;
-			if (next == null) {
-				result.put("logprobs", first);
+
+		void add(Map<?, ?> later) {
+			putStringKeys(this.values, later);
+			if (MESSAGE.equals(this.key) && later.containsKey("annotations")) {
+				// Only message annotations have incremental semantics. Identically named
+				// fields at other wire locations remain opaque, with latest-value
+				// precedence.
+				Object incoming = later.get("annotations");
+				this.annotations = incoming instanceof List<?>
+						? append(this.values, "annotations", this.annotations, incoming) : null;
 			}
-			else if (next instanceof Map<?, ?> second) {
-				Map<String, @Nullable Object> logprobs = combine(first, second);
-				for (String key : List.of("content", "refusal")) {
-					if (first.get(key) instanceof List<?> previous) {
-						List<@Nullable Object> entries = new ArrayList<>(previous);
-						if (second.get(key) instanceof List<?> additional) {
-							entries.addAll(additional);
-						}
-						logprobs.put(key, entries);
-					}
+			else if (CHOICE.equals(this.key) && later.containsKey("logprobs")) {
+				addLogprobs(later.get("logprobs"));
+			}
+		}
+
+		private void addLogprobs(@Nullable Object incoming) {
+			Map<String, @Nullable Object> merged = this.logprobs;
+			if (incoming == null) {
+				// A null keeps the logprobs already received.
+				if (merged != null) {
+					this.values.put("logprobs", merged);
 				}
-				result.put("logprobs", logprobs);
+			}
+			else if (incoming instanceof Map<?, ?> later) {
+				if (merged == null) {
+					merged = new LinkedHashMap<>();
+					this.logprobs = merged;
+				}
+				putStringKeys(merged, later);
+				this.content = append(merged, "content", this.content, later.get("content"));
+				this.refusal = append(merged, "refusal", this.refusal, later.get("refusal"));
+				this.values.put("logprobs", merged);
+			}
+			else {
+				this.logprobs = null;
+				this.content = null;
+				this.refusal = null;
 			}
 		}
-		return OptionSnapshots.map(result);
+
+		// The owned list keeps earlier entries, as the wire sends each entry once.
+		private static @Nullable List<@Nullable Object> append(Map<String, @Nullable Object> target, String key,
+				@Nullable List<@Nullable Object> owned, @Nullable Object incoming) {
+			List<@Nullable Object> entries = owned;
+			if (incoming instanceof List<?> additional) {
+				if (entries == null) {
+					entries = new ArrayList<>(additional);
+				}
+				else {
+					entries.addAll(additional);
+				}
+			}
+			if (entries != null) {
+				target.put(key, entries);
+			}
+			return entries;
+		}
+
+		Map<String, @Nullable Object> snapshot() {
+			return OptionSnapshots.map(this.values);
+		}
+
 	}
 
 }

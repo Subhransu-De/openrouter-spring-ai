@@ -155,12 +155,14 @@ public final class OpenRouterResponsesStreamingResponseMapper {
 			@Nullable String reasoning, ReasoningMetadata.Accumulator accumulator) {
 		Map<String, Object> metadata = ReasoningMetadata.chat(reasoning, null);
 		var item = event.item();
-		if (OUTPUT_ITEM_DONE.equals(event.type()) && item != null) {
+		boolean itemDone = OUTPUT_ITEM_DONE.equals(event.type()) && item != null;
+		if (itemDone) {
 			metadata.putAll(ReasoningMetadata.responses(List.of(item)));
 			metadata.remove(ReasoningMetadata.REASONING);
 		}
-		Map<String, Object> snapshot = accumulator.append(metadata);
 		var output = result != null ? result.output() : null;
+		// A finished item or response carries the metadata of the whole stream so far.
+		Map<String, Object> snapshot = accumulator.append(metadata, itemDone || result != null && output == null);
 		return output != null ? accumulator.replace(ReasoningMetadata.responses(output)) : snapshot;
 	}
 

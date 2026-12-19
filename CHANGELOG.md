@@ -4,9 +4,17 @@ Notable changes in each release. The full notes for each release are on the [Rel
 
 ## Unreleased
 
+### Upgrade notes
+
+- A streamed chunk's message metadata now holds only that chunk's logprobs, refusal, annotations, extensions and deprecated reasoning keys, not everything received so far. The chunk that finishes a choice holds them all, so the aggregated message is unchanged.
+
 ### Added
 
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
+
+### Fixed
+
+- Streams with logprobs, reasoning, reasoning details, refusals or annotations no longer cost more for each chunk received. A 4,000-token logprobs stream took 4.7 s and allocated 10 GiB in the mapper; it now takes 35 ms.
 
 ## [0.4.0](https://github.com/Subhransu-De/openrouter-spring-ai/releases/tag/v0.4.0) - 2026-11-29
 

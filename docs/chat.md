@@ -24,6 +24,8 @@ Flux<String> tokens = chatClient.prompt().user("Tell a short story.").stream().c
 
 Chunks follow Spring AI's streaming contract for message parts: every chunk carries the response id, and reasoning, text and tool-call argument deltas are partial parts with a part index. Spring AI's `MessageAggregator` rebuilds the message that `call()` returns. A partial `ToolCallPart` only shows a call while the model writes it; it is not a tool call, and the complete call follows once, at the same index. In Chat Completions mode streamed media stays on its chunk, as in Spring AI's OpenAI model, so it is not aggregated: a message aggregated from a stream with generated media has no media and replays without it, while the message `call()` returns replays it. In Responses mode a generated image is a complete part at its output index and aggregates with the rest. The chunks are grouped by the id of the stream's first event. When that event is not `response.created`, they are grouped under a generated id, and the aggregated message has that id even if `response.created` arrives later; the native response id is not used to correlate the chunks.
 
+A chunk's message metadata holds only that chunk's OpenRouter values: its logprobs, refusal text, annotations and extensions. The chunk that finishes a choice, and in Responses mode the event that finishes an item or the response, holds everything received so far. Spring AI's `MessageAggregator` keeps the last value of each key, so the aggregated message has them all.
+
 ### Per-request options
 
 Unset fields keep the defaults.
@@ -164,6 +166,8 @@ List<OpenRouterLogprobs.Token> tokens =
         .map(OpenRouterLogprobs::content)
         .orElse(List.of()); // empty when the provider sent none
 ```
+
+A streamed chunk holds only its own tokens; read all of them from the message Spring AI's `MessageAggregator` builds.
 
 ### Predicted output
 
