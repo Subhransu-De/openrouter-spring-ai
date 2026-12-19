@@ -44,9 +44,14 @@ final class RefusalMetadata {
 		return refusal;
 	}
 
+	/**
+	 * The refusal of one Responses stream. An event carries only its own refusal text,
+	 * and a finished item or response the whole refusal so far: joining it on every event
+	 * would make a stream cost the square of its length.
+	 */
 	static final class Accumulator {
 
-		private final Map<Integer, Map<Integer, String>> parts = new TreeMap<>();
+		private final Map<Integer, Map<Integer, StringBuilder>> parts = new TreeMap<>();
 
 		void clear() {
 			this.parts.clear();
@@ -57,19 +62,36 @@ final class RefusalMetadata {
 			int outputIndex = Objects.requireNonNullElse(event.outputIndex(), 0);
 			int contentIndex = Objects.requireNonNullElse(event.contentIndex(), 0);
 			if ("response.refusal.delta".equals(event.type())) {
+				String delta = event.delta() != null ? event.delta() : "";
 				this.parts.computeIfAbsent(outputIndex, key -> new TreeMap<>())
-					.merge(contentIndex, event.delta() != null ? event.delta() : "", String::concat);
+					.computeIfAbsent(contentIndex, key -> new StringBuilder())
+					.append(delta);
+				return delta;
 			}
-			else if ("response.refusal.done".equals(event.type()) && event.refusal() != null) {
-				this.parts.computeIfAbsent(outputIndex, key -> new TreeMap<>()).put(contentIndex, event.refusal());
+			String done = "response.refusal.done".equals(event.type()) ? event.refusal() : null;
+			if (done != null) {
+				this.parts.computeIfAbsent(outputIndex, key -> new TreeMap<>())
+					.put(contentIndex, new StringBuilder(done));
+				return done;
 			}
-			else if ("response.output_item.done".equals(event.type()) && item != null && event.outputIndex() != null) {
+			boolean itemDone = false;
+			if ("response.output_item.done".equals(event.type()) && item != null) {
+				itemDone = true;
 				// The terminal output places an item done without an output index.
-				snapshot(outputIndex, item);
+				if (event.outputIndex() != null) {
+					snapshot(outputIndex, item);
+				}
 			}
-			terminal(event);
-			return this.parts.isEmpty() ? null
-					: this.parts.values().stream().flatMap(part -> part.values().stream()).reduce("", String::concat);
+			return terminal(event) || itemDone ? refusal() : null;
+		}
+
+		private @Nullable String refusal() {
+			if (this.parts.isEmpty()) {
+				return null;
+			}
+			StringBuilder refusal = new StringBuilder();
+			this.parts.values().forEach(part -> part.values().forEach(refusal::append));
+			return refusal.toString();
 		}
 
 		/**
@@ -77,7 +99,7 @@ final class RefusalMetadata {
 		 * a sparse snapshot replays the explanation already received.
 		 */
 		ResponsesOutputItem reconcile(int outputIndex, ResponsesOutputItem item) {
-			Map<Integer, String> received = this.parts.get(outputIndex);
+			Map<Integer, StringBuilder> received = this.parts.get(outputIndex);
 			JsonNode raw = item.rawItem();
 			if (received == null || raw == null || !raw.path("content").isArray()) {
 				return item;
@@ -86,10 +108,10 @@ final class RefusalMetadata {
 			ArrayNode parts = (ArrayNode) reconciled.get("content");
 			boolean changed = false;
 			for (int index = 0; index < parts.size(); index++) {
-				String refusal = received.get(index);
+				StringBuilder refusal = received.get(index);
 				if (parts.get(index) instanceof ObjectNode part && "refusal".equals(part.path("type").asString(""))
 						&& !part.hasNonNull("refusal") && refusal != null && !refusal.isEmpty()) {
-					part.put("refusal", refusal);
+					part.put("refusal", refusal.toString());
 					changed = true;
 				}
 			}
@@ -98,15 +120,18 @@ final class RefusalMetadata {
 					: item;
 		}
 
-		private void terminal(ResponsesStreamEvent event) {
+		private boolean terminal(ResponsesStreamEvent event) {
+			if (!"response.completed".equals(event.type()) && !"response.incomplete".equals(event.type())) {
+				return false;
+			}
 			var response = event.response();
-			if (("response.completed".equals(event.type()) || "response.incomplete".equals(event.type()))
-					&& response != null && response.output() != null) {
+			if (response != null && response.output() != null) {
 				List<ResponsesOutputItem> output = ResponseValues.RESPONSES.items(response.output(), "output item");
 				for (int index = 0; index < output.size(); index++) {
 					snapshot(index, output.get(index));
 				}
 			}
+			return true;
 		}
 
 		private void snapshot(int outputIndex, ResponsesOutputItem item) {
@@ -116,14 +141,16 @@ final class RefusalMetadata {
 					ResponsesContent part = ResponseValues.RESPONSES.required(messageContent.get(index),
 							"message content");
 					if ("refusal".equals(part.type())) {
-						Map<Integer, String> content = this.parts.computeIfAbsent(outputIndex, key -> new TreeMap<>());
+						Map<Integer, StringBuilder> content = this.parts.computeIfAbsent(outputIndex,
+								key -> new TreeMap<>());
 						// Sparse snapshots must not erase an explanation already
 						// received.
-						if (part.refusal() != null) {
-							content.put(index, part.refusal());
+						String refusal = part.refusal();
+						if (refusal != null) {
+							content.put(index, new StringBuilder(refusal));
 						}
 						else {
-							content.putIfAbsent(index, "");
+							content.putIfAbsent(index, new StringBuilder());
 						}
 					}
 				}

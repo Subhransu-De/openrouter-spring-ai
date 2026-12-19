@@ -114,7 +114,7 @@ public final class OpenRouterStreamingResponseMapper {
 					key -> new ReasoningMetadata.Accumulator());
 			AssistantMessage message = AssistantMessage.builder()
 				.parts(MessageParts.assistant(null, "", List.of(), completion.media()))
-				.properties(accumulator.append(completion.metadata()))
+				.properties(accumulator.append(completion.metadata(), true))
 				.build();
 			// No finish reason is fabricated: the provider did not send one.
 			ChatGenerationMetadata.Builder metadata = ChatGenerationMetadata.builder()
@@ -236,7 +236,7 @@ public final class OpenRouterStreamingResponseMapper {
 		budget.append(choiceIndex(choice), properties);
 		List<Media> media = new ArrayList<>(GeneratedImageMapper.media(delta != null ? delta.images() : null));
 		audio.append(choice, properties, media);
-		Map<String, Object> snapshot = reasoning.append(properties);
+		Map<String, Object> snapshot = reasoning.append(properties, choice.finishReason() != null);
 		AssistantMessage assistantMessage = AssistantMessage.builder()
 			.parts(parts.chunk(choiceIndex(choice), choice.finishReason() != null, delta, snapshot, media))
 			.properties(snapshot)

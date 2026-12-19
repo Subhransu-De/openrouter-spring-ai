@@ -156,9 +156,10 @@ class OpenRouterStreamingToolCallAggregatorTests {
 		for (Map<String, Object> first : extensions) {
 			for (Map<String, Object> second : extensions) {
 				for (Map<String, Object> third : extensions) {
-					Map<String, Object> expected = ExtensionMetadata.mergeChoice(
-							ExtensionMetadata.mergeChoice(ExtensionMetadata.mergeChoice(first, second), third),
-							Map.of());
+					var incremental = new ExtensionMetadata.Merged(ExtensionMetadata.CHOICE, first);
+					incremental.add(second);
+					incremental.add(third);
+					Map<String, Object> expected = incremental.snapshot();
 					Choice start = toolFragment(0, 0, "call-0", "lookup", "{}");
 					Flux<ChatCompletionChunk> source = Flux.just(
 							chunk(new Choice(0, null, start.delta(), null, null, null, first)),
