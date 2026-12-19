@@ -74,10 +74,13 @@ final class RefusalMetadata {
 					.put(contentIndex, new StringBuilder(done));
 				return done;
 			}
-			boolean itemDone = "response.output_item.done".equals(event.type()) && item != null;
-			// The terminal output places an item done without an output index.
-			if (itemDone && item != null && event.outputIndex() != null) {
-				snapshot(outputIndex, item);
+			boolean itemDone = false;
+			if ("response.output_item.done".equals(event.type()) && item != null) {
+				itemDone = true;
+				// The terminal output places an item done without an output index.
+				if (event.outputIndex() != null) {
+					snapshot(outputIndex, item);
+				}
 			}
 			return terminal(event) || itemDone ? refusal() : null;
 		}
