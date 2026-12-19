@@ -175,7 +175,7 @@ class ResponsesStreamLimitsTests {
 			var responses = mapper.map(events)
 				.map(response -> response.getResult().getOutput().getMetadata().get("openrouter.reasoning"));
 			return Flux.merge(responses, responses);
-		}).thenAwait(Duration.ofSeconds(3)).expectNext("a", "a", "ab", "ab", "ab", "ab").verifyComplete();
+		}).thenAwait(Duration.ofSeconds(3)).expectNext("a", "a", "b", "b", "ab", "ab").verifyComplete();
 	}
 
 	@Tag("streaming.limits")

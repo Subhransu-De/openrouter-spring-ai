@@ -14,9 +14,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.MessageAggregator;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 import tools.jackson.databind.ObjectMapper;
@@ -130,7 +133,18 @@ class OpenRouterExtensionTests {
 					assertThat(typed.content()).extracting(OpenRouterLogprobs.Token::token).containsExactly("t0", "t1");
 					assertThat(typed.refusal()).extracting(OpenRouterLogprobs.Token::logprob)
 						.containsExactly(-2.0, -2.0);
+					if (!tools) {
+						// A chunk before the last carries only its own tokens.
+						assertThat(OpenRouterLogprobs.from(responses.get(1).getResult().getOutput())
+							.orElseThrow()
+							.content()).extracting(OpenRouterLogprobs.Token::token).containsExactly("t1");
+					}
 				}).verifyComplete();
+				AtomicReference<ChatResponse> aggregated = new AtomicReference<>();
+				new MessageAggregator().aggregate(stream, aggregated::set).blockLast();
+				assertThat(OpenRouterLogprobs.from(aggregated.get().getResult().getOutput()).orElseThrow().content())
+					.extracting(OpenRouterLogprobs.Token::token)
+					.containsExactly("t0", "t1");
 			}
 		}
 	}

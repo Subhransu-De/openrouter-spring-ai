@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import de.subhransu.openrouter.springai.api.dto.ResponsesOutputItem;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,8 +88,17 @@ final class ReasoningMetadata {
 		}
 	}
 
+	/**
+	 * The metadata of one streamed choice. A chunk's message carries only that chunk's
+	 * metadata, and the finishing chunk carries the whole choice's, built once: a
+	 * snapshot on every chunk would copy everything received so far, so a stream would
+	 * cost the square of its length. Spring AI's {@code MessageAggregator} keeps the last
+	 * value of each metadata key, so the aggregated message gets the whole choice's.
+	 */
 	static final class Accumulator {
 
+		// Strings are kept as StringBuilders, lists as Items and extension maps as
+		// ExtensionMetadata.Merged; reasoning details as their unmerged fragments.
 		private final Map<String, Object> metadata = new LinkedHashMap<>();
 
 		void clear() {
@@ -96,40 +106,72 @@ final class ReasoningMetadata {
 		}
 
 		Map<String, Object> replace(Map<String, Object> complete) {
-			this.metadata.putAll(complete);
-			return new LinkedHashMap<>(this.metadata);
+			complete.forEach((key, value) -> this.metadata.put(key, open(key, value)));
+			return snapshot();
 		}
 
-		Map<String, Object> append(Map<String, Object> delta) {
-			if (delta.containsKey(DETAILS)) {
-				this.metadata.put(DETAILS, ReasoningDetailsMerger.merge(details(this.metadata), details(delta)));
+		Map<String, Object> append(Map<String, Object> delta, boolean finished) {
+			delta.forEach(this::add);
+			return finished ? snapshot() : delta;
+		}
+
+		private void add(String key, Object value) {
+			Object earlier = this.metadata.get(key);
+			if (earlier instanceof ExtensionMetadata.Merged merged && value instanceof Map<?, ?> later) {
+				merged.add(later);
 			}
-			delta.forEach((key, value) -> {
-				if (DETAILS.equals(key)) {
-					return;
+			else if (earlier instanceof StringBuilder text && value instanceof String later) {
+				text.append(later);
+			}
+			else if (earlier instanceof Items items && value instanceof List<?> later) {
+				items.values.addAll(later);
+			}
+			else {
+				this.metadata.put(key, open(key, value));
+			}
+		}
+
+		private static Object open(String key, Object value) {
+			if (value instanceof Map<?, ?> map && ExtensionMetadata.merges(key)) {
+				return new ExtensionMetadata.Merged(key, map);
+			}
+			if (value instanceof String text) {
+				return new StringBuilder(text);
+			}
+			return value instanceof List<?> list ? new Items(list) : value;
+		}
+
+		private Map<String, Object> snapshot() {
+			Map<String, Object> snapshot = new LinkedHashMap<>();
+			this.metadata.forEach((key, value) -> {
+				if (value instanceof ExtensionMetadata.Merged merged) {
+					snapshot.put(key, merged.snapshot());
 				}
-				this.metadata.merge(key, value, (earlier, later) -> {
-					if ((ExtensionMetadata.MESSAGE.equals(key) || ExtensionMetadata.CHOICE.equals(key)
-							|| ExtensionMetadata.TOOLS.equals(key)) && earlier instanceof Map<?, ?> first
-							&& later instanceof Map<?, ?> second) {
-						return switch (key) {
-							case ExtensionMetadata.MESSAGE -> ExtensionMetadata.mergeMessage(first, second);
-							case ExtensionMetadata.CHOICE -> ExtensionMetadata.mergeChoice(first, second);
-							default -> ExtensionMetadata.merge(first, second);
-						};
-					}
-					if (earlier instanceof String first && later instanceof String second) {
-						return first + second;
-					}
-					if (earlier instanceof List<?> first && later instanceof List<?> second) {
-						List<@Nullable Object> items = new ArrayList<>(first);
-						items.addAll(second);
-						return java.util.Collections.unmodifiableList(items);
-					}
-					return later;
-				});
+				else if (value instanceof StringBuilder text) {
+					snapshot.put(key, text.toString());
+				}
+				else if (value instanceof Items items) {
+					snapshot.put(key, Collections.unmodifiableList(new ArrayList<>(items.values)));
+				}
+				else {
+					snapshot.put(key, value);
+				}
 			});
-			return new LinkedHashMap<>(this.metadata);
+			if (snapshot.containsKey(DETAILS)) {
+				snapshot.put(DETAILS, ReasoningDetailsMerger.merge(null, details(snapshot)));
+			}
+			return snapshot;
+		}
+
+	}
+
+	// A list value of a streamed choice, appended to in place.
+	private static final class Items {
+
+		private final List<@Nullable Object> values;
+
+		private Items(List<?> first) {
+			this.values = new ArrayList<>(first);
 		}
 
 	}
