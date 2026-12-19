@@ -330,9 +330,22 @@ jobs:
         env:
           JAVA_VERSION: ${{ matrix.java-version }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           java .github/scripts/TestReport.java collect --java "$JAVA_VERSION" --commit "$COMMIT" \
             --out test-report/head.tsv openrouter-spring-ai*/target
+          if [ "$JAVA_VERSION" = "25" ]; then
+            base_arg=""
+            if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+              git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+              if git rev-parse --verify "${BASE_SHA}^{commit}" >/dev/null 2>&1; then
+                base_arg="$BASE_SHA"
+              fi
+            fi
+            java .github/scripts/PrXRay.java collect --commit "$COMMIT" --base "$base_arg" \
+              --out test-report/xray.data openrouter-spring-ai*/target
+          fi
 
       # Test counts compare with the exact main commit the pull request was tested against. When main has no
       # report for that commit yet, test it here too. JaCoCo stays on, as in the pull request's own run.
@@ -355,6 +368,10 @@ jobs:
           (cd "$RUNNER_TEMP/base" && mvn -B -ntp -Dmaven.test.failure.ignore=true test) || true
           java .github/scripts/TestReport.java collect --java "$JAVA_VERSION" --commit "$BASE_SHA" \
             --out test-report/base.tsv "$RUNNER_TEMP"/base/openrouter-spring-ai*/target
+          if [ "$JAVA_VERSION" = "25" ]; then
+            java .github/scripts/PrXRay.java collect --commit "$BASE_SHA" \
+              --out test-report/base-xray.data "$RUNNER_TEMP"/base/openrouter-spring-ai*/target
+          fi
 
       - name: Upload the test report
         if: ${{ !cancelled() }}
@@ -387,7 +404,8 @@ jobs:
   test-report:
     name: Test report comments
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: maven-test
+    # The mutation job runs on its own runner, so its PIT report reaches the comment through its artifact.
+    needs: [maven-test, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # One report job at a time per pull request, so an older commit cannot post over a newer one.
@@ -416,6 +434,20 @@ jobs:
         with:
           pattern: test-report-java*
           path: head
+
+      - name: Download this pull request's mutation report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation-reports
+          path: mutation
+
+      - name: Add the mutation score to the head report
+        run: |
+          java .github/scripts/PrXRay.java collect --out mutation.data mutation
+          if [ -f head/test-report-java25/xray.data ]; then
+            grep '^pit' mutation.data >> head/test-report-java25/xray.data || true
+          fi
 
       - name: Download the test reports of the base commit and the last five main runs
         env:
@@ -447,9 +479,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           java .github/scripts/TestReport.java selftest
+          java .github/scripts/PrXRay.java selftest
+          java .github/scripts/PrXRay.java render --head head --base base \
+            --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --out comments
           java .github/scripts/TestReport.java diff --head head --base base --pr "$PR" \
             --head-commit "$HEAD_SHA" --base-commit "$BASE_SHA" --java 25,21,17 --tables-from 25 --out comments
-          cat comments/counts.md comments/timing.md >> "$GITHUB_STEP_SUMMARY"
+          cat comments/architecture.md comments/tests.md >> "$GITHUB_STEP_SUMMARY"
 
       # Pull requests from forks and from Dependabot get a read-only token here; test-report.yml comments on those.
       - name: Post the comments
