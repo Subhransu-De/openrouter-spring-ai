@@ -6,7 +6,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 
 ### Upgrade notes
 
-- A streamed chunk's message metadata now holds only that chunk's logprobs, refusal, annotations, extensions and deprecated reasoning keys, not everything received so far. The chunk that finishes a choice holds them all, so the aggregated message is unchanged.
+- A streamed chunk's message metadata, and the refusal in its generation metadata, now hold only that chunk's logprobs, refusal, annotations, extensions and deprecated reasoning keys, not everything received so far. The chunk that finishes a choice holds them all, so the aggregated message is unchanged. A choice that never gets a finish reason aggregates only its last chunk's values.
 
 ### Added
 
