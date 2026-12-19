@@ -17,6 +17,7 @@ public record Choice(@Nullable Integer index, @Nullable ChatMessage message, @Nu
 		@JsonProperty("finish_reason") @Nullable String finishReason,
 		@JsonProperty("native_finish_reason") @Nullable Object nativeFinishReason, @Nullable ChoiceError error,
 		@JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
+	@Override
 	public Map<String, @Nullable Object> extensions() {
 		return Objects.requireNonNull(this.extensions);
 	}

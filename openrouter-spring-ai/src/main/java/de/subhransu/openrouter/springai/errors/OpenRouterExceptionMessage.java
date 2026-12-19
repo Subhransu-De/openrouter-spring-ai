@@ -7,6 +7,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -107,22 +108,6 @@ public final class OpenRouterExceptionMessage {
 	}
 
 	/**
-	 * Retained for source compatibility. Provider diagnostics are deliberately excluded
-	 * from {@link Throwable#getMessage()}.
-	 * @param message host-controlled exception message
-	 * @param responseBody provider-controlled response body that must not become the
-	 * exception message
-	 * @return the host-controlled message
-	 */
-	public static String build(String message, @Nullable String responseBody) {
-		if (responseBody == null) {
-			return message;
-		}
-		// A non-null provider response is deliberately excluded from the host message.
-		return message;
-	}
-
-	/**
 	 * Recursively sanitize provider metadata while preserving maps, lists, and scalar
 	 * value types.
 	 * @param metadata provider-controlled metadata
@@ -139,7 +124,7 @@ public final class OpenRouterExceptionMessage {
 		Map<String, @Nullable Object> sanitized = new LinkedHashMap<>();
 		metadata.forEach((key, value) -> sanitized.put(sanitize(key, apiKey),
 				isCredentialField(key) ? "[REDACTED]" : sanitizeMetadataValue(value, apiKey)));
-		return sanitized;
+		return Collections.unmodifiableMap(sanitized);
 	}
 
 	/**

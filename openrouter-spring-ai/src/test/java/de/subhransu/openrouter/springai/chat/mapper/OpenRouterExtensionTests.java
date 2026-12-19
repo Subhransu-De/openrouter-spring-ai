@@ -47,7 +47,7 @@ class OpenRouterExtensionTests {
 		items.clear();
 		extensions.clear();
 		List<String> emitted = new ArrayList<>();
-		var stream = new OpenRouterStreamingResponseMapper().map(Flux.just(empty, first, empty, replacement, empty));
+		var stream = ResponseMappers.chatStream(Flux.just(empty, first, empty, replacement, empty));
 		for (int subscription = 0; subscription < 2; subscription++) {
 			emitted.clear();
 			var responses = stream
@@ -115,8 +115,7 @@ class OpenRouterExtensionTests {
 						+ (index == 2 ? this.json.writeValueAsString(tools ? "tool_calls" : "stop") : "null") + "}]}",
 						ChatCompletionChunk.class));
 			}
-			var stream = new OpenRouterStreamingResponseMapper()
-				.map(new OpenRouterStreamingToolCallAggregator().aggregate(Flux.fromIterable(chunks)));
+			var stream = ResponseMappers.chatStream(ResponseMappers.aggregate(Flux.fromIterable(chunks)));
 			for (int attempt = 0; attempt < 2; attempt++) {
 				StepVerifier.create(stream.collectList()).assertNext(responses -> {
 					assertThat(responses).hasSize(tools ? 1 : 3);
@@ -258,7 +257,7 @@ class OpenRouterExtensionTests {
 		var wire = this.json.valueToTree(response);
 		assertThat(wire.get("choices").get(0).get("message").get("future").isNull()).isTrue();
 		assertThat(wire.get("opaque_root").get("enabled").asBoolean()).isFalse();
-		var assistant = new OpenRouterChatResponseMapper().map(response).getResult().getOutput();
+		var assistant = ResponseMappers.chat().map(response).getResult().getOutput();
 		assertThat(assistant.getMetadata()).containsKeys(ExtensionMetadata.MESSAGE, ExtensionMetadata.CHOICE,
 				ExtensionMetadata.TOOLS);
 		var replay = new OpenRouterChatRequestMapper(this.json).map(List.of(assistant),
@@ -276,10 +275,10 @@ class OpenRouterExtensionTests {
 				{"type":"function_call","call_id":"call-1","name":"lookup","arguments":"{}","future":0}]}
 				""";
 		var response = this.json.readValue(fixture, ResponsesResult.class);
-		var sync = new OpenRouterResponsesResponseMapper().map(response);
+		var sync = ResponseMappers.responses().map(response);
 		var event = this.json.readValue("{\"type\":\"response.completed\",\"response\":" + fixture + "}",
 				ResponsesStreamEvent.class);
-		var streaming = new OpenRouterResponsesStreamingResponseMapper().map(event);
+		var streaming = ResponseMappers.responsesEvent(event);
 		for (var mapped : List.of(sync, streaming)) {
 			var snapshot = this.json.valueToTree(
 					mapped.getResult().getOutput().getMetadata().get(ReasoningMetadata.RESPONSES_OUTPUT_ITEMS));
@@ -292,8 +291,8 @@ class OpenRouterExtensionTests {
 	@Tag("api.extensions")
 	@Test
 	void plainTextStreamsRetainEarlierAnnotationsAtCompletion() {
-		var stream = new OpenRouterStreamingResponseMapper()
-			.map(Flux.just(chunk("{\"content\":\"a\",\"annotations\":[{\"id\":1}]}", null),
+		var stream = ResponseMappers
+			.chatStream(Flux.just(chunk("{\"content\":\"a\",\"annotations\":[{\"id\":1}]}", null),
 					chunk("{\"content\":\"b\",\"annotations\":[{\"id\":2}]}", null), chunk("{}", "stop")));
 		StepVerifier.create(stream).expectNextCount(2).assertNext(response -> {
 			var metadata = this.json.valueToTree(response.getResult().getOutput().getMetadata());
@@ -313,8 +312,7 @@ class OpenRouterExtensionTests {
 				{"choices":[{"index":0,"delta":{},"finish_reason":"stop"},
 				{"index":1,"delta":{},"finish_reason":"stop"}]}
 				""", ChatCompletionChunk.class);
-		var stream = new OpenRouterStreamingResponseMapper()
-			.map(new OpenRouterStreamingToolCallAggregator().aggregate(Flux.just(first, last)));
+		var stream = ResponseMappers.chatStream(ResponseMappers.aggregate(Flux.just(first, last)));
 		StepVerifier.create(stream).thenConsumeWhile(response -> {
 			var root = this.json.valueToTree(response.getMetadata().get(ExtensionMetadata.RESPONSE));
 			assertThat(root.get("annotations").size()).isEqualTo(1);
@@ -339,8 +337,7 @@ class OpenRouterExtensionTests {
 		var last = chunk("""
 				{"annotations":[{"id":2}],"tool_calls":[{"index":0,"function":{"arguments":"}"},"future":0}]}
 				""", "tool_calls");
-		var stream = new OpenRouterStreamingResponseMapper()
-			.map(new OpenRouterStreamingToolCallAggregator().aggregate(Flux.just(first, last)));
+		var stream = ResponseMappers.chatStream(ResponseMappers.aggregate(Flux.just(first, last)));
 		for (int attempt = 0; attempt < 2; attempt++) {
 			StepVerifier.create(stream).assertNext(response -> {
 				var output = response.getResult().getOutput();

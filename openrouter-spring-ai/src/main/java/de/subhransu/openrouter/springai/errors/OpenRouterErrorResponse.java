@@ -35,6 +35,8 @@ public record OpenRouterErrorResponse(@Nullable Error error, @JsonDeserialize(
 	 */
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	@JsonInclude(Include.NON_NULL)
+	// Named after the wire object; always used qualified.
+	@SuppressWarnings("AvoidCommonTypeNames")
 	public record Error(@Nullable JsonNode code, @Nullable JsonNode message, @Nullable JsonNode metadata,
 			@JsonDeserialize(
 					using = TolerantJsonStringDeserializer.class) @JsonProperty("error_type") @Nullable String errorType) {

@@ -59,7 +59,7 @@ class OpenRouterStructuredOutputPropertiesTests {
 				assertThat(context).hasNotFailed();
 				assertThat(context.getBean(OpenRouterChatProperties.class).toOptions().getToolStrict())
 					.isEqualTo(strict);
-				var defaults = (OpenRouterChatOptions) context.getBean(OpenRouterChatModel.class).getOptions();
+				var defaults = context.getBean(OpenRouterChatModel.class).getOptions();
 				assertThat(defaults.getToolStrict()).isEqualTo(strict);
 			});
 		}
@@ -129,7 +129,7 @@ class OpenRouterStructuredOutputPropertiesTests {
 			.run(context -> {
 				assertThat(context).hasNotFailed();
 				var model = context.getBean(OpenRouterChatModel.class);
-				var bound = (OpenRouterChatOptions) model.getOptions();
+				var bound = model.getOptions();
 				assertThat(bound.getResponseFormat()).isEqualTo(javaOptions.getResponseFormat());
 				assertThat(bound.getOutputSchema()).isEqualTo(javaOptions.getOutputSchema());
 				var prompt = new Prompt("Return a synthetic answer");

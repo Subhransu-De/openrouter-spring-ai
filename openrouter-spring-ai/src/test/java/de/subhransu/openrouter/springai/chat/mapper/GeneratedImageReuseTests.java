@@ -104,11 +104,12 @@ class GeneratedImageReuseTests {
 			ResponsesOutputItem item = this.json.readValue("""
 					{"type":"image_generation_call","result":"%s","output_format":"%s"}
 					""".formatted(result, format), ResponsesOutputItem.class);
-			var sync = new OpenRouterResponsesResponseMapper().map(new ResponsesResult("response-1", "response", 0L,
-					"synthetic/model", "completed", List.of(item), null, null));
-			var streamed = new OpenRouterResponsesStreamingResponseMapper().map(this.json.readValue(
-					"{\"type\":\"response.output_item.done\",\"item\":" + this.json.writeValueAsString(item) + "}",
-					ResponsesStreamEvent.class));
+			var sync = ResponseMappers.responses()
+				.map(new ResponsesResult("response-1", "response", 0L, "synthetic/model", "completed", List.of(item),
+						null, null));
+			var streamed = ResponseMappers.responsesEvent(
+					this.json.readValue("{\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":"
+							+ this.json.writeValueAsString(item) + "}", ResponsesStreamEvent.class));
 			Media media = sync.getResult().getOutput().getMedia().get(0);
 			assertThat(streamed.getResult().getOutput().getMedia().get(0).getData()).isEqualTo(media.getData());
 			assertThat(streamed.getResult().getOutput().getMedia().get(0).getMimeType()).isEqualTo(media.getMimeType());

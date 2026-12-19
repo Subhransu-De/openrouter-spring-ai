@@ -69,6 +69,8 @@ final class OpenRouterChatObservationAggregator {
 
 		private ChatGenerationMetadata metadata = ChatGenerationMetadata.NULL;
 
+		// ChatGenerationMetadata.NULL is a sentinel instance.
+		@SuppressWarnings("ReferenceEquality")
 		private void add(Generation generation) {
 			AssistantMessage output = generation.getOutput();
 			String content = output.getText();

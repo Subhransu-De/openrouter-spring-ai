@@ -29,7 +29,7 @@ class OpenRouterChatResponseMapperTests {
 			var response = new ChatCompletionResponse("gen-1", "chat.completion", 123L, "model", "provider", List
 				.of(new Choice(0, new ChatMessage("assistant", null, null, null, List.of(tool)), null, reason, null)),
 					null);
-			ChatResponse mapped = new OpenRouterChatResponseMapper().map(response);
+			ChatResponse mapped = ResponseMappers.chat().map(response);
 			assertThat(mapped.hasToolCalls()).isTrue();
 			assertThat(mapped.getResult().getMetadata().getFinishReason()).isEqualTo("TOOL_CALLS");
 		}
@@ -44,7 +44,7 @@ class OpenRouterChatResponseMapperTests {
 			var response = new ChatCompletionResponse("gen-1", "chat.completion", 123L, "model", "provider", List
 				.of(new Choice(0, new ChatMessage("assistant", null, null, null, List.of(tool)), null, reason, null)),
 					null);
-			assertThatThrownBy(() -> new OpenRouterChatResponseMapper().map(response))
+			assertThatThrownBy(() -> ResponseMappers.chat().map(response))
 				.isInstanceOf(OpenRouterTruncatedResponseException.class);
 		}
 	}
@@ -59,7 +59,7 @@ class OpenRouterChatResponseMapperTests {
 					"gen-1", "chat.completion", 123L, "model", "provider", List.of(new Choice(0,
 							new ChatMessage("assistant", null, null, null, List.of(tool)), null, "tool_calls", null)),
 					null);
-			assertThatThrownBy(() -> new OpenRouterChatResponseMapper().map(response))
+			assertThatThrownBy(() -> ResponseMappers.chat().map(response))
 				.isInstanceOf(OpenRouterProtocolException.class)
 				.hasMessageContaining("nonblank tool call name");
 		}
@@ -74,7 +74,7 @@ class OpenRouterChatResponseMapperTests {
 				List.of(new Choice(0, new ChatMessage("assistant", "hello", null, null, null), null, "stop", "stop")),
 				new Usage(10, 5, 15, 2, 1, 0.001, null, null, null));
 
-		ChatResponse mapped = new OpenRouterChatResponseMapper().map(response);
+		ChatResponse mapped = ResponseMappers.chat().map(response);
 
 		assertThat(mapped.getResult().getOutput().getText()).isEqualTo("hello");
 		assertThat(mapped.getResult().getMetadata().getFinishReason()).isEqualTo("STOP");
@@ -91,8 +91,7 @@ class OpenRouterChatResponseMapperTests {
 		ChatCompletionResponse response = new ChatCompletionResponse("gen-empty", "chat.completion", 1L, "m", "p",
 				List.of(), null);
 
-		assertThatThrownBy(() -> new OpenRouterChatResponseMapper().map(response))
-			.isInstanceOf(OpenRouterProtocolException.class);
+		assertThatThrownBy(() -> ResponseMappers.chat().map(response)).isInstanceOf(OpenRouterProtocolException.class);
 	}
 
 	@Tag("api")
@@ -102,8 +101,7 @@ class OpenRouterChatResponseMapperTests {
 		ChatCompletionResponse response = new ChatCompletionResponse("gen-null", "chat.completion", 1L, "m", "p", null,
 				null);
 
-		assertThatThrownBy(() -> new OpenRouterChatResponseMapper().map(response))
-			.isInstanceOf(OpenRouterProtocolException.class);
+		assertThatThrownBy(() -> ResponseMappers.chat().map(response)).isInstanceOf(OpenRouterProtocolException.class);
 	}
 
 	@Tag("observability")
@@ -117,7 +115,7 @@ class OpenRouterChatResponseMapperTests {
 				List.of(new Choice(0, new ChatMessage("assistant", "hello", null, null, null), null, "stop", "stop")),
 				usage);
 
-		ChatResponse mapped = new OpenRouterChatResponseMapper().map(response);
+		ChatResponse mapped = ResponseMappers.chat().map(response);
 
 		OpenRouterUsage mappedUsage = (OpenRouterUsage) mapped.getMetadata().getUsage();
 		assertThat(mappedUsage.getCachedTokens()).isEqualTo(3);

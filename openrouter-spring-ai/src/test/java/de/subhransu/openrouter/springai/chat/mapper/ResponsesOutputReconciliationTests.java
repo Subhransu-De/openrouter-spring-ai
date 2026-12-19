@@ -35,7 +35,7 @@ class ResponsesOutputReconciliationTests {
 
 	private final ObjectMapper json = new ObjectMapper();
 
-	private final OpenRouterResponsesStreamingResponseMapper mapper = new OpenRouterResponsesStreamingResponseMapper();
+	private final OpenRouterResponsesStreamingResponseMapper mapper = ResponseMappers.responsesStreaming();
 
 	@Tag("streaming")
 	@Tag("streaming.aggregation")
@@ -100,8 +100,7 @@ class ResponsesOutputReconciliationTests {
 			.containsExactly("hello", "", "", " world \nsecond! last");
 		assertThat(
 				aggregate(Flux.just(delta(0, 0, "hello"), delta(0, 1, " "), delta(1, 0, "second"), terminal)).getText())
-			.isEqualTo(
-					new OpenRouterResponsesResponseMapper().map(terminal.response()).getResult().getOutput().getText());
+			.isEqualTo(ResponseMappers.responses().map(terminal.response()).getResult().getOutput().getText());
 	}
 
 	@Tag("streaming")
@@ -227,10 +226,7 @@ class ResponsesOutputReconciliationTests {
 					.formatted(format, format, format));
 		var item = new ResponsesStreamEvent(OUTPUT_ITEM_DONE, null, terminal.response().output().get(0), null, null,
 				null, null, null, null, null, 0, null);
-		var expected = new OpenRouterResponsesResponseMapper().map(terminal.response())
-			.getResult()
-			.getOutput()
-			.getMedia();
+		var expected = ResponseMappers.responses().map(terminal.response()).getResult().getOutput().getMedia();
 		assertMedia(media(Flux.just(terminal)), expected);
 		assertMedia(media(Flux.just(item, item, terminal)), expected);
 		assertThat(expected).hasSize(3);
@@ -249,19 +245,6 @@ class ResponsesOutputReconciliationTests {
 			.flatMapIterable(response -> response.getResult().getOutput().getMedia())
 			.collectList()
 			.block(), model.call(prompt).getResult().getOutput().getMedia());
-	}
-
-	@Tag("multimodal")
-	@Tag("multimodal.image-output")
-	@Test
-	void singleEventMappingPreservesStatelessImageDelivery() {
-		var terminal = terminal("completed", """
-				{"type":"image_generation_call","result":"AQID"}
-				""");
-		var item = new ResponsesStreamEvent(OUTPUT_ITEM_DONE, null, terminal.response().output().get(0), null, null);
-		assertThat(this.mapper.map(item).getResult().getOutput().getMedia()).hasSize(1);
-		assertThat(this.mapper.map(terminal).getResult().getOutput().getMedia()).isEmpty();
-		assertThat(media(Flux.just(terminal))).hasSize(1);
 	}
 
 	@Tag("multimodal")

@@ -12,8 +12,6 @@ import de.subhransu.openrouter.springai.api.dto.ResponsesStreamEvent;
 import de.subhransu.openrouter.springai.api.dto.Usage;
 import de.subhransu.openrouter.springai.chat.OpenRouterCostDetails;
 import de.subhransu.openrouter.springai.chat.OpenRouterUsage;
-import de.subhransu.openrouter.springai.embedding.mapper.OpenRouterEmbeddingResponseMapper;
-import de.subhransu.openrouter.springai.image.mapper.OpenRouterImageResponseMapper;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -36,13 +34,13 @@ class UsageWireMappingTests {
 				""".formatted(usageJson(true, cached, reasoning, written));
 		ResponsesResult result = this.mapper.readValue(json, ResponsesResult.class);
 		assertWireDetails(result.usage(), cached, reasoning);
-		assertUsage(new OpenRouterResponsesResponseMapper().map(result).getMetadata().getUsage(), result.usage(),
-				cached, reasoning, written);
+		assertUsage(ResponseMappers.responses().map(result).getMetadata().getUsage(), result.usage(), cached, reasoning,
+				written);
 
 		ResponsesStreamEvent event = this.mapper
 			.readValue("{\"type\":\"response.completed\",\"response\":" + json + "}", ResponsesStreamEvent.class);
 		assertWireDetails(event.response().usage(), cached, reasoning);
-		StepVerifier.create(new OpenRouterResponsesStreamingResponseMapper().map(Flux.just(event)))
+		StepVerifier.create(ResponseMappers.responsesStreaming().map(Flux.just(event)))
 			.assertNext(response -> assertUsage(response.getMetadata().getUsage(), event.response().usage(), cached,
 					reasoning, written))
 			.verifyComplete();
@@ -55,11 +53,11 @@ class UsageWireMappingTests {
 		ChatCompletionResponse chat = this.mapper
 			.readValue("{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}],\"usage\":"
 					+ usage + "}", ChatCompletionResponse.class);
-		assertUsage(new OpenRouterChatResponseMapper().map(chat).getMetadata().getUsage(), chat.usage(), cached,
-				reasoning, written);
+		assertUsage(ResponseMappers.chat().map(chat).getMetadata().getUsage(), chat.usage(), cached, reasoning,
+				written);
 		ChatCompletionChunk chunk = this.mapper.readValue("{\"choices\":[],\"usage\":" + usage + "}",
 				ChatCompletionChunk.class);
-		StepVerifier.create(new OpenRouterStreamingResponseMapper().map(Flux.just(chunk)))
+		StepVerifier.create(ResponseMappers.chatStream(Flux.just(chunk)))
 			.assertNext(response -> assertUsage(response.getMetadata().getUsage(), chunk.usage(), cached, reasoning,
 					written))
 			.verifyComplete();
@@ -67,15 +65,15 @@ class UsageWireMappingTests {
 		EmbeddingsResponse embeddings = this.mapper.readValue(
 				"{\"model\":\"test-model\",\"data\":[{\"index\":0,\"embedding\":[0.5]}],\"usage\":" + usage + "}",
 				EmbeddingsResponse.class);
-		assertUsage(new OpenRouterEmbeddingResponseMapper().map(embeddings).getMetadata().getUsage(),
-				embeddings.usage(), cached, reasoning, written);
+		assertUsage(ResponseMappers.embed(embeddings).getMetadata().getUsage(), embeddings.usage(), cached, reasoning,
+				written);
 		ImagesResponse images = this.mapper.readValue("{\"data\":[],\"usage\":" + usage + "}", ImagesResponse.class);
-		assertUsage(new OpenRouterImageResponseMapper().map(images).getMetadata().get("openrouter.image.usage"),
-				images.usage(), cached, reasoning, written);
+		assertUsage(ResponseMappers.image().map(images).getMetadata().get("openrouter.image.usage"), images.usage(),
+				cached, reasoning, written);
 		ImagesStreamEvent imageEvent = this.mapper.readValue(
 				"{\"type\":\"image_generation.completed\",\"b64_json\":\"aW1hZ2U=\",\"usage\":" + usage + "}",
 				ImagesStreamEvent.class);
-		assertUsage(new OpenRouterImageResponseMapper().map(imageEvent).getMetadata().get("openrouter.image.usage"),
+		assertUsage(ResponseMappers.image().map(imageEvent).getMetadata().get("openrouter.image.usage"),
 				imageEvent.usage(), cached, reasoning, written);
 	}
 
@@ -90,15 +88,17 @@ class UsageWireMappingTests {
 			.formatted(split);
 
 		OpenRouterUsage mapped = responses
-				? (OpenRouterUsage) new OpenRouterResponsesResponseMapper().map(this.mapper.readValue(
-						"{\"id\":\"r\",\"status\":\"completed\",\"output\":[],\"usage\":" + usage + "}",
-						ResponsesResult.class))
+				? (OpenRouterUsage) ResponseMappers.responses()
+					.map(this.mapper.readValue(
+							"{\"id\":\"r\",\"status\":\"completed\",\"output\":[],\"usage\":" + usage + "}",
+							ResponsesResult.class))
 					.getMetadata()
 					.getUsage()
-				: (OpenRouterUsage) new OpenRouterChatResponseMapper().map(this.mapper.readValue(
-						"{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}],\"usage\":"
-								+ usage + "}",
-						ChatCompletionResponse.class))
+				: (OpenRouterUsage) ResponseMappers.chat()
+					.map(this.mapper.readValue(
+							"{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}],\"usage\":"
+									+ usage + "}",
+							ChatCompletionResponse.class))
 					.getMetadata()
 					.getUsage();
 
@@ -114,7 +114,7 @@ class UsageWireMappingTests {
 		ChatCompletionChunk chunk = this.mapper.readValue("{\"choices\":[],\"usage\":" + usage + "}",
 				ChatCompletionChunk.class);
 
-		StepVerifier.create(new OpenRouterStreamingResponseMapper().map(Flux.just(chunk))).assertNext(response -> {
+		StepVerifier.create(ResponseMappers.chatStream(Flux.just(chunk))).assertNext(response -> {
 			OpenRouterUsage mapped = (OpenRouterUsage) response.getMetadata().getUsage();
 			assertThat(mapped.getByok()).isNull();
 			assertThat(mapped.getCostDetails()).isEqualTo(new OpenRouterCostDetails(null, null, null, null));

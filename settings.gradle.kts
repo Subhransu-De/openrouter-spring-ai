@@ -12,6 +12,7 @@ pluginManagement {
 		mavenCentral()
 	}
 	plugins {
+		id("de.thetaphi.forbiddenapis") version pomProperty("forbiddenapis.version")
 		id("net.ltgt.errorprone") version pomProperty("error-prone-gradle-plugin.version")
 	}
 }

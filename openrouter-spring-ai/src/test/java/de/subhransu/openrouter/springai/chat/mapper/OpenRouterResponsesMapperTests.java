@@ -134,7 +134,7 @@ class OpenRouterResponsesMapperTests {
 								List.of(new ResponsesContent("output_text", "here you go")))),
 				null, null);
 
-		ChatResponse mapped = new OpenRouterResponsesResponseMapper().map(result);
+		ChatResponse mapped = ResponseMappers.responses().map(result);
 
 		assertThat(mapped.getResult().getOutput().getText()).isEqualTo("here you go");
 		assertThat(mapped.getResult().getOutput().getMedia()).hasSize(1);
@@ -146,9 +146,10 @@ class OpenRouterResponsesMapperTests {
 	@Tag("multimodal.image-output")
 	@Test
 	void mapsCompletedImageGenerationCallItemsFromResponsesStream() throws Exception {
-		ChatResponse mapped = new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.output_item.done",
+				  "output_index": 0,
 				  "item": {
 				    "type": "image_generation_call",
 				    "id": "ig-1",
@@ -173,7 +174,7 @@ class OpenRouterResponsesMapperTests {
 						"function_call", "completed", null, null, "call-1", "get_weather", WEATHER_ARGUMENTS, null)),
 				null, null);
 
-		ChatResponse mapped = new OpenRouterResponsesResponseMapper().map(result);
+		ChatResponse mapped = ResponseMappers.responses().map(result);
 
 		assertThat(mapped.hasToolCalls()).isTrue();
 		assertThat(mapped.getResult().getMetadata().getFinishReason()).isEqualTo("TOOL_CALLS");
@@ -193,7 +194,7 @@ class OpenRouterResponsesMapperTests {
 								new ResponsesContent("output_text", " world")))),
 				new Usage(4, 2, 6, null, null, null, null, null, null), null);
 
-		ChatResponse mapped = new OpenRouterResponsesResponseMapper().map(result);
+		ChatResponse mapped = ResponseMappers.responses().map(result);
 
 		assertThat(mapped.getResult().getOutput().getText()).isEqualTo("hello world");
 		assertThat(mapped.getResult().getMetadata().getFinishReason()).isEqualTo("STOP");
@@ -205,7 +206,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("streaming.aggregation")
 	@Test
 	void mapsResponsesTextDeltaStreamEvent() throws Exception {
-		ChatResponse mapped = new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.output_text.delta",
 				  "delta": "hello"
@@ -222,11 +223,11 @@ class OpenRouterResponsesMapperTests {
 	@Tag("streaming.aggregation")
 	@Test
 	void aggregatedPerEventResultsKeepTheLastEventMetadata() throws Exception {
-		OpenRouterResponsesStreamingResponseMapper mapper = new OpenRouterResponsesStreamingResponseMapper();
-		ChatResponse reasoning = mapper.map(streamEvent("""
+		OpenRouterResponsesStreamingResponseMapper mapper = ResponseMappers.responsesStreaming();
+		ChatResponse reasoning = ResponseMappers.responsesEvent(mapper, streamEvent("""
 				{"type": "response.reasoning_text.delta", "delta": "thinking"}
 				"""));
-		ChatResponse text = mapper.map(streamEvent("""
+		ChatResponse text = ResponseMappers.responsesEvent(mapper, streamEvent("""
 				{"type": "response.output_text.delta", "delta": "hello"}
 				"""));
 		List<ChatResponse> aggregated = new ArrayList<>();
@@ -254,16 +255,15 @@ class OpenRouterResponsesMapperTests {
 		String outputItemDone = """
 				{
 				  "type": "response.output_item.done",
+				  "output_index": 0,
 				  "item": {
 				    "type": "message",
 				    "content": [{"type": "output_text", "text": "already streamed"}]
 				  }
 				}
 				""";
-		OpenRouterResponsesStreamingResponseMapper mapper = new OpenRouterResponsesStreamingResponseMapper();
+		OpenRouterResponsesStreamingResponseMapper mapper = ResponseMappers.responsesStreaming();
 
-		assertThat(mapper.map(streamEvent(outputTextDone)).getResult().getOutput().getText()).isEmpty();
-		assertThat(mapper.map(streamEvent(outputItemDone)).getResult().getOutput().getText()).isEmpty();
 		var responses = mapper.map(reactor.core.publisher.Flux.just(
 				new ResponsesStreamEvent("response.output_text.delta", "already streamed", null, null, null),
 				streamEvent(outputTextDone), streamEvent(outputItemDone)))
@@ -277,7 +277,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("streaming.lifecycle")
 	@Test
 	void mapsResponsesCompletedEventToFinishReason() throws Exception {
-		ChatResponse mapped = new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.completed",
 				  "response": {"status": "completed", "output": []}
@@ -292,9 +292,10 @@ class OpenRouterResponsesMapperTests {
 	@Tag("tools.calls")
 	@Test
 	void doesNotExposeFunctionCallBeforeTerminalResponse() throws Exception {
-		ChatResponse mapped = new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.output_item.done",
+				  "output_index": 0,
 				  "item": {
 				    "type": "function_call",
 				    "id": "fc-1",
@@ -313,7 +314,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("observability.usage")
 	@Test
 	void mapsUsageAndIdentityFromResponsesCompletedEvent() throws Exception {
-		ChatResponse mapped = new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		ChatResponse mapped = ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.completed",
 				  "response": {
@@ -339,7 +340,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("http.errors")
 	@Test
 	void throwsOnResponsesFailedStreamEvent() throws Exception {
-		assertThatThrownBy(() -> new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		assertThatThrownBy(() -> ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.failed",
 				  "response": {
@@ -360,7 +361,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("http.errors")
 	@Test
 	void failedResponsesStreamKeepsTaxonomyWithNonStringMessage() throws Exception {
-		assertThatThrownBy(() -> new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		assertThatThrownBy(() -> ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.failed",
 				  "response": {
@@ -379,7 +380,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("http.errors")
 	@Test
 	void failedResponsesStreamPreservesNonStringRootErrorType() throws Exception {
-		assertThatThrownBy(() -> new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		assertThatThrownBy(() -> ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.failed",
 				  "response": {
@@ -404,7 +405,7 @@ class OpenRouterResponsesMapperTests {
 				 "error_type":{"kind":"authentication"}}
 				""", ResponsesResult.class);
 
-		assertThatThrownBy(() -> new OpenRouterResponsesResponseMapper().map(result))
+		assertThatThrownBy(() -> ResponseMappers.responses().map(result))
 			.isInstanceOfSatisfying(OpenRouterNonTransientApiException.class, exception -> {
 				assertThat(exception.getCategory()).isEqualTo(OpenRouterErrorCategory.UNKNOWN);
 				assertThat(exception.getErrorDetails().code()).isEqualTo("invalid_api_key");
@@ -419,7 +420,7 @@ class OpenRouterResponsesMapperTests {
 		ResponsesResult result = new ResponsesResult("resp-1", "response", 123L, "openai/gpt-5.4", "failed", List.of(),
 				null, new ResponseError("server_error", "add credits"), null, "payment_required");
 
-		assertThatThrownBy(() -> new OpenRouterResponsesResponseMapper().map(result))
+		assertThatThrownBy(() -> ResponseMappers.responses().map(result))
 			.isInstanceOfSatisfying(OpenRouterNonTransientApiException.class,
 					exception -> assertThat(exception.getCategory()).isEqualTo(OpenRouterErrorCategory.BILLING_CREDITS))
 			.hasMessage(
@@ -430,7 +431,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("http.errors")
 	@Test
 	void throwsOnResponsesStreamErrorEvents() throws Exception {
-		assertThatThrownBy(() -> new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		assertThatThrownBy(() -> ResponseMappers.responsesEvent(streamEvent("""
 				{
 				  "type": "response.failed.error",
 				  "error": {"message": "boom"}
@@ -444,7 +445,7 @@ class OpenRouterResponsesMapperTests {
 	@Tag("http.errors")
 	@Test
 	void eventLevelResponsesStreamErrorPreservesTypedDetails() throws Exception {
-		assertThatThrownBy(() -> new OpenRouterResponsesStreamingResponseMapper().map(streamEvent("""
+		assertThatThrownBy(() -> ResponseMappers.responsesEvent(streamEvent("""
 				{"type":"error","error":{"code":"server_error","message":"invalid key",
 				 "metadata":{"provider_code":"nested_code","upstream_request_id":"req-1"}},
 				 "error_type":"authentication","metadata":{"provider_code":"bad_key","trace":"abc"}}

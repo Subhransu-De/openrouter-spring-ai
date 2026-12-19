@@ -144,7 +144,8 @@ jobs:
           TEST_FILTER: ${{ steps.resolve.outputs.test_filter }}
         run: |
           set -euo pipefail
-          args=(-B -ntp "-Dspring-ai.version=${SPRING_AI}" "-Dspring-boot.version=${SPRING_BOOT}")
+          # New deprecations upstream must not stop the tests that show real breaks.
+          args=(-B -ntp "-Dspring-ai.version=${SPRING_AI}" "-Dspring-boot.version=${SPRING_BOOT}" -Dmaven.compiler.failOnWarning=false)
           if [[ -n "$TEST_FILTER" ]]; then
             args+=("$TEST_FILTER")
           fi

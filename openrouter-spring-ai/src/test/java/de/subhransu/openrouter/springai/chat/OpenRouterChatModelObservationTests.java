@@ -192,10 +192,10 @@ class OpenRouterChatModelObservationTests {
 		var metadata = observed.get(0).getMetadata();
 		assertThat(metadata.getId()).isEqualTo("synthetic");
 		assertThat(metadata.getModel()).isEqualTo("test-model");
-		assertThat((Object) metadata.get("openrouter.provider")).isEqualTo("synthetic-provider");
-		assertThat((Object) metadata.get("openrouter.created")).isEqualTo(123L);
-		assertThat((Object) metadata.get("openrouter.object")).isEqualTo("chat.completion.chunk");
-		assertThat((Object) metadata.get("openrouter.response.extensions"))
+		assertThat(metadata.<Object>get("openrouter.provider")).isEqualTo("synthetic-provider");
+		assertThat(metadata.<Object>get("openrouter.created")).isEqualTo(123L);
+		assertThat(metadata.<Object>get("openrouter.object")).isEqualTo("chat.completion.chunk");
+		assertThat(metadata.<Object>get("openrouter.response.extensions"))
 			.isEqualTo(java.util.Map.of("routing", java.util.Map.of("region", "synthetic")));
 		assertThat(metadata.getUsage()).isInstanceOfSatisfying(OpenRouterUsage.class, usage -> {
 			assertThat(usage.getCost()).isEqualTo(0.003);

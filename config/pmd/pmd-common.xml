@@ -9,9 +9,12 @@
   </description>
 
   <rule ref="category/java/bestpractices.xml/AvoidPrintStackTrace"/>
+  <rule ref="category/java/bestpractices.xml/UnusedLocalVariable"/>
   <rule ref="category/java/bestpractices.xml/UnusedPrivateMethod"/>
   <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>
   <rule ref="category/java/bestpractices.xml/UnusedFormalParameter"/>
+
+  <rule ref="category/java/codestyle.xml/UnnecessaryCast"/>
 
   <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals">
     <properties>
@@ -23,8 +26,11 @@
   <rule ref="category/java/errorprone.xml/EmptyCatchBlock"/>
   <rule ref="category/java/errorprone.xml/ImplicitSwitchFallThrough"/>
 
+  <rule ref="category/java/design.xml/CollapsibleIfStatements"/>
   <rule ref="category/java/design.xml/FinalFieldCouldBeStatic"/>
   <rule ref="category/java/design.xml/ImmutableField"/>
+  <rule ref="category/java/design.xml/SimplifyBooleanExpressions"/>
+  <rule ref="category/java/design.xml/SimplifyBooleanReturns"/>
 
   <rule ref="category/java/security.xml/HardCodedCryptoKey"/>
 </ruleset>

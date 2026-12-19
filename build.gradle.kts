@@ -1,3 +1,5 @@
+import de.thetaphi.forbiddenapis.gradle.CheckForbiddenApis
+import de.thetaphi.forbiddenapis.gradle.CheckForbiddenApisExtension
 import net.ltgt.gradle.errorprone.errorprone
 import org.gradle.api.plugins.quality.Checkstyle
 import org.gradle.api.plugins.quality.CheckstyleExtension
@@ -20,6 +22,7 @@ import org.gradle.testing.jacoco.plugins.JacocoPluginExtension
 
 plugins {
 	base
+	id("de.thetaphi.forbiddenapis") apply false
 	id("net.ltgt.errorprone") apply false
 }
 
@@ -31,9 +34,9 @@ fun pomProperty(name: String): String =
 		?.get(1)
 		?: error("Missing <$name> in the authoritative Maven POM")
 
-val nullawayEnabled = providers.gradleProperty("nullaway").isPresent
-if (nullawayEnabled) {
-	require(JavaVersion.current() >= JavaVersion.VERSION_25) { "NullAway requires build JDK 25 or newer; output remains Java 17" }
+val errorproneEnabled = providers.gradleProperty("errorprone").isPresent
+if (errorproneEnabled) {
+	require(JavaVersion.current() >= JavaVersion.VERSION_25) { "Error Prone and NullAway require build JDK 25 or newer; output remains Java 17" }
 }
 
 val javaVersion = pomProperty("java.version").toInt()
@@ -68,6 +71,7 @@ subprojects {
 	apply(plugin = "checkstyle")
 	apply(plugin = "jacoco")
 	apply(plugin = "pmd")
+	apply(plugin = "de.thetaphi.forbiddenapis")
 	if (name in libraryProjects) {
 		apply(plugin = "maven-publish")
 	}
@@ -116,7 +120,7 @@ subprojects {
 		}
 	}
 
-	if (nullawayEnabled) {
+	if (errorproneEnabled) {
 		apply(plugin = "net.ltgt.errorprone")
 		dependencies {
 			"errorprone"("com.google.errorprone:error_prone_core:${pomProperty("error-prone.version")}")
@@ -127,8 +131,9 @@ subprojects {
 			options.isIncremental = false
 			options.errorprone {
 				enabled.set(name == "compileJava")
-				disableAllChecks.set(true)
 				disableWarningsInGeneratedCode.set(true)
+				// Style, and an annotation dependency, as in the Maven errorprone profile.
+				disable("OperatorPrecedence", "InlineMeSuggester")
 				error("NullAway")
 				option("NullAway:OnlyNullMarked", "true")
 				option("NullAway:JSpecifyMode", "true")
@@ -141,7 +146,29 @@ subprojects {
 	tasks.withType<JavaCompile>().configureEach {
 		options.encoding = "UTF-8"
 		options.release.set(javaVersion)
-		options.compilerArgs.add("-Xpkginfo:always")
+		options.compilerArgs.addAll(listOf("-Xpkginfo:always", pomProperty("javac.lint")))
+	}
+	// As in Maven, any warning fails production compilation; test warnings are reported only.
+	tasks.named<JavaCompile>("compileJava") {
+		options.compilerArgs.add("-Werror")
+	}
+
+	configure<CheckForbiddenApisExtension> {
+		bundledSignatures = setOf("jdk-unsafe", "jdk-deprecated", "jdk-internal")
+		failOnUnsupportedJava = false
+	}
+	tasks.withType<CheckForbiddenApis>().configureEach {
+		// The plugin reads JDK signatures for targetCompatibility, which options.release does not set.
+		targetCompatibility = javaVersion.toString()
+		// Generated Spring AOT sources are not maintained code.
+		enabled = name in setOf("forbiddenApisMain", "forbiddenApisTest")
+	}
+	tasks.named<CheckForbiddenApis>("forbiddenApisMain") {
+		bundledSignatures = bundledSignatures + setOf("jdk-non-portable", "jdk-system-out", "jdk-reflection")
+		signatures = listOf("@defaultMessage Log through org.apache.commons.logging.LogFactory, as Spring does", "org.slf4j.**")
+	}
+	tasks.named<CheckForbiddenApis>("forbiddenApisTest") {
+		signaturesWithSeveritySuppress = setOf("java.lang.String#formatted(java.lang.Object[])")
 	}
 
 	dependencies {

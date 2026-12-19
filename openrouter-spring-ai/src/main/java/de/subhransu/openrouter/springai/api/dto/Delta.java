@@ -21,6 +21,7 @@ public record Delta(@Nullable String role, @Nullable String content, @Nullable S
 		@JsonProperty("reasoning_details") @Nullable List<@Nullable JsonNode> reasoningDetails,
 		@Nullable String refusal, @Nullable AudioOutput audio,
 		@JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
+	@Override
 	public Map<String, @Nullable Object> extensions() {
 		return Objects.requireNonNull(this.extensions);
 	}

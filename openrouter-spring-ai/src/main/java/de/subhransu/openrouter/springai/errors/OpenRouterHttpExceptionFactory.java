@@ -38,11 +38,7 @@ public final class OpenRouterHttpExceptionFactory {
 
 	private final Clock clock;
 
-	public OpenRouterHttpExceptionFactory(ObjectMapper objectMapper, @Nullable String apiKey) {
-		this(objectMapper, apiKey, Clock.systemUTC());
-	}
-
-	OpenRouterHttpExceptionFactory(ObjectMapper objectMapper, @Nullable String apiKey, Clock clock) {
+	public OpenRouterHttpExceptionFactory(ObjectMapper objectMapper, @Nullable String apiKey, Clock clock) {
 		this(objectMapper, OpenRouterDiagnosticSanitizer.forApiKey(apiKey), clock);
 	}
 

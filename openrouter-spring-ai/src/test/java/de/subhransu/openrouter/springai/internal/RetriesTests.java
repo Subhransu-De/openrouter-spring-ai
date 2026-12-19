@@ -171,20 +171,21 @@ class RetriesTests {
 
 	@Test
 	void retryAfterJustBelowProviderLimitIsHonored() {
-		Duration delay = Retries.MAX_PROVIDER_BACKOFF.minusMillis(1);
+		Duration delay = Duration.ofMinutes(5).minusMillis(1);
 
 		assertThat(Retries.effectiveBackOffMillis(25, delay, null)).isEqualTo(delay.toMillis());
 	}
 
 	@Test
 	void retryAfterAtProviderLimitIsHonored() {
-		assertThat(Retries.effectiveBackOffMillis(25, Retries.MAX_PROVIDER_BACKOFF, null))
-			.isEqualTo(Retries.MAX_PROVIDER_BACKOFF.toMillis());
+		Duration limit = Duration.ofMinutes(5);
+
+		assertThat(Retries.effectiveBackOffMillis(25, limit, null)).isEqualTo(limit.toMillis());
 	}
 
 	@Test
 	void retryAfterAboveProviderLimitFallsBackToConfiguredDelay() {
-		assertThat(Retries.effectiveBackOffMillis(25, Retries.MAX_PROVIDER_BACKOFF.plusMillis(1), null)).isEqualTo(25);
+		assertThat(Retries.effectiveBackOffMillis(25, Duration.ofMinutes(5).plusMillis(1), null)).isEqualTo(25);
 	}
 
 	@Test

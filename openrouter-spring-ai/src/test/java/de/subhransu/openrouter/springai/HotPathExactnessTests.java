@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai;
 
+import de.subhransu.openrouter.springai.chat.mapper.ResponseMappers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -11,8 +12,6 @@ import de.subhransu.openrouter.springai.api.dto.ChatMessage;
 import de.subhransu.openrouter.springai.api.dto.ResponsesStreamEvent;
 import de.subhransu.openrouter.springai.chat.OpenRouterChatModel;
 import de.subhransu.openrouter.springai.chat.OpenRouterChatOptions;
-import de.subhransu.openrouter.springai.chat.mapper.OpenRouterResponsesStreamingResponseMapper;
-import de.subhransu.openrouter.springai.chat.mapper.OpenRouterStreamingResponseMapper;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterStreamingToolCallAggregator;
 import de.subhransu.openrouter.springai.errors.OpenRouterLimitExceededException;
 import de.subhransu.openrouter.springai.errors.OpenRouterLimitExceededException.Limit;
@@ -70,7 +69,7 @@ class HotPathExactnessTests {
 	void statefulExtensionSerializerStartsFreshForEachSubscription() {
 		var chunk = new ChatCompletionChunk(null, null, null, null, null, List.of(), null, null,
 				Map.of("opaque", new Marker()));
-		var stream = new OpenRouterStreamingResponseMapper(14, 1).map(Flux.just(chunk));
+		var stream = ResponseMappers.chatStream(ResponseMappers.chatStreaming(14, 1), Flux.just(chunk));
 
 		assertThat(stream.collectList().block(WAIT)).hasSize(1);
 		assertThat(stream.collectList().block(WAIT)).hasSize(1);
@@ -97,7 +96,7 @@ class HotPathExactnessTests {
 				chunk("{\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":"
 						+ "{\"arguments\":\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}"));
 
-		var results = new OpenRouterStreamingToolCallAggregator(mapper, 6, 10, WAIT).aggregate(chunks)
+		var results = ResponseMappers.aggregate(new OpenRouterStreamingToolCallAggregator(mapper, 6, 10, WAIT), chunks)
 			.collectList()
 			.block(WAIT);
 
@@ -180,7 +179,7 @@ class HotPathExactnessTests {
 	void responsesTextDeltaReplacesEarlierGenerationMetadataWhenAggregated() {
 		var event = new ObjectMapper().readValue("{\"type\":\"response.output_text.delta\",\"delta\":\"hello\"}",
 				ResponsesStreamEvent.class);
-		ChatResponse delta = new OpenRouterResponsesStreamingResponseMapper().map(Flux.just(event)).blockFirst(WAIT);
+		ChatResponse delta = ResponseMappers.responsesStreaming().map(Flux.just(event)).blockFirst(WAIT);
 		ChatResponse previous = new ChatResponse(
 				List.of(new Generation(AssistantMessage.builder().content("previous").build(),
 						ChatGenerationMetadata.builder().metadata("synthetic", "previous").build())));

@@ -32,7 +32,8 @@ class OpenRouterExceptionMessageTests {
 	@ParameterizedTest
 	@MethodSource("encodedEchoes")
 	void retainedHttpBodiesAndDetailsRedactEncodedKeys(String echo) {
-		var factory = new OpenRouterHttpExceptionFactory(new ObjectMapper(), SYNTHETIC_KEY);
+		var factory = new OpenRouterHttpExceptionFactory(new ObjectMapper(), SYNTHETIC_KEY,
+				java.time.Clock.systemUTC());
 		String body = "{\"error\":{\"message\":\"echo " + echo + "\",\"metadata\":{\"echo\":\"" + echo + "\"}}}";
 		var whole = (OpenRouterHttpFailure) factory.create("/chat/completions", HttpStatus.UNAUTHORIZED,
 				HttpHeaders.EMPTY, body);
@@ -134,19 +135,6 @@ class OpenRouterExceptionMessageTests {
 
 		assertThat(sanitizer.sanitize("echo " + key + " and synthetic-long"))
 			.isEqualTo("echo [REDACTED] and [REDACTED]");
-	}
-
-	@Test
-	void hostMessageNeverIncludesTheProviderDiagnostic() {
-		assertThat(OpenRouterExceptionMessage.build("OpenRouter request failed", "provider\r\ninjected"))
-			.isEqualTo("OpenRouter request failed");
-	}
-
-	@Test
-	void hostMessageIsPreservedWhenItMatchesTheProviderDiagnostic() {
-		String hostMessage = "Unauthorized";
-
-		assertThat(OpenRouterExceptionMessage.build(hostMessage, "Unauthorized")).isSameAs(hostMessage);
 	}
 
 }

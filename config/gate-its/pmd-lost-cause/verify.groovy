@@ -1,2 +1,4 @@
 def log = new File(basedir, 'build.log').text
-assert log.contains('PreserveStackTrace') : 'PMD did not fail on PreserveStackTrace'
+for (rule in ['PreserveStackTrace', 'UnusedLocalVariable', 'UnnecessaryCast', 'CollapsibleIfStatements', 'SimplifyBooleanExpressions', 'SimplifyBooleanReturns']) {
+	assert log.contains("Rule:${rule}") : "PMD did not fail on ${rule}"
+}
