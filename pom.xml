@@ -99,7 +99,7 @@
     <findsecbugs.skip>true</findsecbugs.skip>
     <pmd.version>7.30.0</pmd.version>
     <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
-    <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
+    <extra-enforcer-rules.version>1.14.0</extra-enforcer-rules.version>
     <forbiddenapis.version>3.11</forbiddenapis.version>
     <japicmp-maven-plugin.version>0.27.0</japicmp-maven-plugin.version>
     <!-- The last release on this line. The release follow-up PR moves it to the version just released. -->
