@@ -299,25 +299,22 @@ class OpenRouterOptionValidationTests {
 	@Tag("api")
 	@Tag("api.extensions")
 	@Test
-	void responsesExtraBodyErrorNamesTheModeAndTheAcceptedKeys() {
+	void responsesExtraBodyErrorNamesTheMode() {
 		var options = base().extraBody(Map.of("verbosity", "low")).build();
 
 		assertThat(chat(options, List.of()).path("verbosity").stringValue()).isEqualTo("low");
 		assertThatIllegalArgumentException().isThrownBy(() -> responses(options, List.of()))
-			.withMessage("RESPONSES does not support extraBody key \"verbosity\"; remove it or use "
-					+ "CHAT_COMPLETIONS. Accepted keys in RESPONSES: prompt_cache_key, top_logprobs");
+			.withMessage("RESPONSES does not support extraBody key \"verbosity\"; remove it or use CHAT_COMPLETIONS");
 	}
 
 	@Tag("api")
 	@Tag("api.extensions")
 	@Test
-	void unknownExtraBodyKeyListsTheAcceptedKeys() {
+	void reservedExtraBodyKeyNamesTheTypedOption() {
 		assertThatIllegalArgumentException().isThrownBy(() -> base().extraBody(Map.of("model", "x")))
-			.withMessage("CHAT_COMPLETIONS does not support extraBody key \"model\". Accepted keys in "
-					+ "CHAT_COMPLETIONS: logit_bias, logprobs, prompt_cache_key, top_logprobs, transforms, verbosity");
-		assertThatIllegalArgumentException().isThrownBy(() -> base().providerExtraBody(Map.of("speed", "x")))
-			.withMessageContaining("providerExtraBody does not support key \"speed\"")
-			.withMessageContaining("max_price, only, preferred_max_latency");
+			.withMessage("extraBody must not set \"model\"; use the typed option instead");
+		assertThatIllegalArgumentException().isThrownBy(() -> base().providerExtraBody(Map.of("order", List.of())))
+			.withMessage("providerExtraBody must not set \"order\"; use the typed option instead");
 	}
 
 	// ---- vague ----------------------------------------------------------------------

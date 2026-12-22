@@ -68,7 +68,7 @@ class WireContractKeyTests {
 			.promptCacheKey("cache-1")
 			.promptCacheOptions(new PromptCacheOptions("explicit", "30m"))
 			.prediction(Prediction.content("expected"))
-			.extraBody(Map.of("transforms", List.of("middle-out")))
+			.extraBody(Map.of("plugins", List.of(Map.of("id", "web"))))
 			.build();
 
 		assertThat(keyPaths(this.json.valueToTree(request))).containsExactlyElementsOf(withProvider("audio.format",
@@ -76,14 +76,14 @@ class WireContractKeyTests {
 				"max_completion_tokens", "max_tokens", "messages[].content", "messages[].name", "messages[].role",
 				"messages[].tool_call_id", "messages[].tool_calls[].function.arguments",
 				"messages[].tool_calls[].function.name", "messages[].tool_calls[].id", "messages[].tool_calls[].type",
-				"metadata.k", "min_p", "modalities[]", "model", "models[]", "parallel_tool_calls", "prediction.content",
-				"prediction.type", "presence_penalty", "prompt_cache_key", "prompt_cache_options.mode",
-				"prompt_cache_options.ttl", "reasoning.effort", "reasoning.enabled", "reasoning.exclude",
-				"reasoning.max_tokens", "repetition_penalty", "response_format.type", "route", "seed", "service_tier",
-				"session_id", "stop[]", "stream", "temperature", "tool_choice", "tools[].function.description",
-				"tools[].function.name", "tools[].function.parameters.type", "tools[].function.strict", "tools[].type",
-				"top_a", "top_k", "top_logprobs", "top_p", "trace.trace_id", "transforms[]", "usage.include", "user",
-				"verbosity"));
+				"metadata.k", "min_p", "modalities[]", "model", "models[]", "parallel_tool_calls", "plugins[].id",
+				"prediction.content", "prediction.type", "presence_penalty", "prompt_cache_key",
+				"prompt_cache_options.mode", "prompt_cache_options.ttl", "reasoning.effort", "reasoning.enabled",
+				"reasoning.exclude", "reasoning.max_tokens", "repetition_penalty", "response_format.type", "route",
+				"seed", "service_tier", "session_id", "stop[]", "stream", "temperature", "tool_choice",
+				"tools[].function.description", "tools[].function.name", "tools[].function.parameters.type",
+				"tools[].function.strict", "tools[].type", "top_a", "top_k", "top_logprobs", "top_p", "trace.trace_id",
+				"usage.include", "user", "verbosity"));
 	}
 
 	@Test

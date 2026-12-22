@@ -7,9 +7,11 @@ Notable changes in each release. The full notes for each release are on the [Rel
 ### Upgrade notes
 
 - A streamed chunk's message metadata, and the refusal in its generation metadata, now hold only that chunk's logprobs, refusal, annotations, extensions and deprecated reasoning keys, not everything received so far. The chunk that finishes a choice holds them all, so the aggregated message is unchanged. A choice that never gets a finish reason aggregates only its last chunk's values.
+- `extraBody` no longer checks `transforms`, which is gone from OpenRouter's API. Turn context compression off with the `context-compression` plugin instead. See [Extra request fields](docs/chat.md#extra-request-fields).
 
 ### Added
 
+- `extraBody` accepts any request field without a typed option, such as `plugins`, `cache_control` or `stop_server_tools_when`, in both request modes, and `providerExtraBody` any provider field, such as `tee` or `options`. A field that the library or a typed option writes is still rejected. See [Extra request fields](docs/chat.md#extra-request-fields).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed

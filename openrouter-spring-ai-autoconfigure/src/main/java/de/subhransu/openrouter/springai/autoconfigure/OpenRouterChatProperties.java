@@ -158,14 +158,15 @@ public class OpenRouterChatProperties {
 	private @Nullable String outputSchema;
 
 	/**
-	 * Optional OpenRouter request fields without a typed option, added at the request
-	 * root. Unknown and standard keys are rejected.
+	 * OpenRouter request fields without a typed option, added at the request root. A
+	 * field that has a typed option is rejected. Boot binds a list here as a map keyed by
+	 * index, so set fields that contain lists, such as plugins, in Java.
 	 */
 	private @Nullable Map<String, @Nullable Object> extraBody;
 
 	/**
-	 * Optional provider routing fields without a typed option, added inside the provider
-	 * object.
+	 * Provider routing fields without a typed option, such as only, zdr or options, added
+	 * inside the provider object.
 	 */
 	private @Nullable Map<String, @Nullable Object> providerExtraBody;
 

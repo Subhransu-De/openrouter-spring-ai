@@ -854,11 +854,22 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 			return this;
 		}
 
+		/**
+		 * Provider routing fields without a typed option, such as {@code only},
+		 * {@code zdr} or {@code options}, added inside the {@code provider} object. A
+		 * field that {@link OpenRouterProviderPreferences} sets is rejected.
+		 */
 		public Builder providerExtraBody(@Nullable Map<String, @Nullable Object> providerExtraBody) {
 			this.options.providerExtraBody = RequestExtensions.provider(providerExtraBody, null);
 			return this;
 		}
 
+		/**
+		 * OpenRouter request fields without a typed option, such as {@code plugins}, sent
+		 * at the root of the request in both request modes. A request map is merged into
+		 * the default map by key. A field that the library or a typed option writes, such
+		 * as {@code model} or {@code tools}, is rejected.
+		 */
 		public Builder extraBody(@Nullable Map<String, @Nullable Object> extraBody) {
 			this.options.extraBody = RequestExtensions.chat(extraBody, false);
 			return this;

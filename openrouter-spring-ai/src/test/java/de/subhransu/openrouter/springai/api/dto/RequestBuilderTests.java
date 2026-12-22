@@ -21,7 +21,7 @@ class RequestBuilderTests {
 
 	private static final PromptCacheOptions CACHE = new PromptCacheOptions("explicit", "12h");
 
-	private static final Map<String, Object> EXTRA_BODY = Map.of("transforms", List.of());
+	private static final Map<String, Object> EXTRA_BODY = Map.of("plugins", List.of());
 
 	// Every value is distinct, so a builder method wired to the wrong component makes the
 	// records unequal. Same-typed neighbours such as the Double sampling fields are the

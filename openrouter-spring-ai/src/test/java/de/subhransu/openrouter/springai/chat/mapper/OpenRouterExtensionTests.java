@@ -158,7 +158,7 @@ class OpenRouterExtensionTests {
 		fields.put(CACHE_KEY, null);
 		fields.put("verbosity", "low");
 		fields.put("logit_bias", Map.of("42", 0));
-		fields.put("transforms", List.of());
+		fields.put("plugins", List.of());
 		var options = OpenRouterChatOptions.builder().model("synthetic/model").extraBody(fields).build();
 		for (boolean stream : List.of(false, true)) {
 			var request = new OpenRouterChatRequestMapper(this.json).map(List.of(new UserMessage("synthetic")), options,
@@ -170,12 +170,9 @@ class OpenRouterExtensionTests {
 			assertThat(wire.get(CACHE_KEY).isNull()).isTrue();
 			assertThat(wire.has("extraBody")).isFalse();
 			assertThat(wire.get("logit_bias").get("42").asInt()).isZero();
-			assertThat(wire.get("transforms").isArray()).isTrue();
-			assertThat(wire.get("transforms")).isEmpty();
+			assertThat(wire.get("plugins").isArray()).isTrue();
+			assertThat(wire.get("plugins")).isEmpty();
 		}
-		assertThatThrownBy(() -> OpenRouterChatOptions.builder().extraBody(Map.of("transforms", List.of(1))))
-			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining("transforms");
 	}
 
 	@Tag("api.options")
@@ -200,18 +197,16 @@ class OpenRouterExtensionTests {
 
 	@Tag("api.extensions")
 	@Test
-	void reservedAndUnsupportedKeysCannotBypassEitherEndpoint() {
-		for (String key : List.of("model", "messages", "input", "provider", "stream", "tools", "n", "store", "unknown",
-				"text")) {
+	void reservedAndChatOnlyKeysCannotBypassEitherEndpoint() {
+		for (String key : List.of("model", "messages", "input", "provider", "stream", "tools", "text", "stop")) {
 			assertThatThrownBy(() -> OpenRouterChatOptions.builder().extraBody(Map.of(key, false)))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessageContaining(key);
 		}
-		for (String key : List.of("logprobs", "logit_bias", "verbosity", "transforms")) {
+		for (String key : List.of("logprobs", "logit_bias", "verbosity")) {
 			Object value = switch (key) {
 				case "logprobs" -> false;
 				case "verbosity" -> "low";
-				case "transforms" -> List.of();
 				default -> Map.of("42", 0);
 			};
 			var options = OpenRouterChatOptions.builder().extraBody(Map.of(key, value)).build();
@@ -224,6 +219,29 @@ class OpenRouterExtensionTests {
 		for (boolean stream : List.of(false, true)) {
 			var request = new OpenRouterResponsesRequestMapper(this.json).map(List.of(), options, stream, List.of());
 			assertThat(this.json.valueToTree(request).get("top_logprobs").asInt()).isZero();
+		}
+	}
+
+	@Tag("api.extensions")
+	@Test
+	void fieldsWithoutATypedOptionReachBothEndpointsUnchanged() {
+		Map<String, Object> fields = Map.of("plugins",
+				List.of(Map.of("id", "context-compression", "enabled", false), Map.of("id", "web", "max_results", 3)),
+				"cache_control", Map.of("type", "ephemeral"), "stop_server_tools_when",
+				List.of(Map.of("type", "step_count_is", "step_count", 4)), "max_tool_calls", 5, "added_later", "x");
+		Map<String, Object> provider = Map.of("tee", true, "enforce_distillable_text", true, "options",
+				Map.of("openai", Map.of("flag", 1)));
+		var options = OpenRouterChatOptions.builder().extraBody(fields).providerExtraBody(provider).build();
+		for (boolean stream : List.of(false, true)) {
+			Object chat = new OpenRouterChatRequestMapper(this.json).map(List.of(), options, stream, List.of());
+			Object responses = new OpenRouterResponsesRequestMapper(this.json).map(List.of(), options, stream,
+					List.of());
+			for (Object request : List.of(chat, responses)) {
+				var wire = this.json.valueToTree(request);
+				fields
+					.forEach((key, value) -> assertThat(wire.get(key)).as(key).isEqualTo(this.json.valueToTree(value)));
+				assertThat(wire.get("provider")).isEqualTo(this.json.valueToTree(provider));
+			}
 		}
 	}
 

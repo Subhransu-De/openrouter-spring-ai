@@ -497,17 +497,26 @@ Double cost = usage.getCost(); // null when not reported
 
 ### Extra request fields
 
-Fields without a typed option.
+Any OpenRouter field without a typed option, in both request modes. This turns off context compression, which OpenRouter applies by default to models with a context of 8,192 tokens or less.
 
 ```java
 String answer =
     chatClient
         .prompt()
         .user("Say hello.")
-        .options(OpenRouterChatOptions.builder().extraBody(Map.of("transforms", List.of())))
+        .options(
+            OpenRouterChatOptions.builder()
+                .extraBody(
+                    Map.of(
+                        "plugins",
+                        List.of(Map.of("id", "context-compression", "enabled", false)))))
         .call()
         .content();
 ```
+
+`providerExtraBody` does the same inside the `provider` object, for fields such as `only`, `zdr`, `tee` and `options`. A field that has a typed option, such as `model`, `tools` or `stop`, is rejected, so nothing is replaced silently. The values are sent as they are, and OpenRouter validates them.
+
+Both maps are also Boot properties, `spring.ai.openrouter.chat.extra-body` and `provider-extra-body`. As with Spring AI's OpenAI `extra-body`, Boot binds a list inside such a map as a map keyed by index, so set a field that contains a list, such as `plugins`, in Java. `provider-extra-body.only` is the one list that works as a property. YAML keeps numbers and booleans, and a properties file gives strings.
 
 ### Low-level request
 

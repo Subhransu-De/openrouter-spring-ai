@@ -200,7 +200,7 @@ class OpenRouterChatOptionsRobustnessTests {
 			.modalities(List.of("image", "text"))
 			.imageConfig(Map.of("aspect_ratio", "16:9"))
 			.audio(new OpenRouterAudioOptions("alloy", "pcm16"))
-			.extraBody(Map.of("transforms", List.of()))
+			.extraBody(Map.of("plugins", List.of()))
 			.providerExtraBody(Map.of("zdr", true))
 			.customHeaders(Map.of("X-Request-Tag", "synthetic"))
 			.outputSchema("""

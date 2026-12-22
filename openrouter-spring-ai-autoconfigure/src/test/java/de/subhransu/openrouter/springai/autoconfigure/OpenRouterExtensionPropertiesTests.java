@@ -48,23 +48,18 @@ class OpenRouterExtensionPropertiesTests {
 	}
 
 	@Test
-	void transformsBindFromIndexedAndEmptyProperties() {
+	void fieldsWithoutATypedOptionBindIntoTheRequest() {
 		var json = new ObjectMapper();
-		this.runner.withPropertyValues("spring.ai.openrouter.chat.extra-body.[transforms][0]=middle-out")
+		this.runner
+			.withPropertyValues("spring.ai.openrouter.chat.extra-body.cache_control.type=ephemeral",
+					"spring.ai.openrouter.chat.provider-extra-body.options.openai.region=eu")
 			.run(context -> {
 				var options = context.getBean(OpenRouterChatProperties.class).toOptions();
 				var wire = json
 					.valueToTree(new OpenRouterChatRequestMapper(json).map(List.of(), options, false, List.of()));
-				assertThat(wire.get("transforms").isArray()).isTrue();
-				assertThat(wire.get("transforms").get(0).asString()).isEqualTo("middle-out");
+				assertThat(wire.at("/cache_control/type").asString()).isEqualTo("ephemeral");
+				assertThat(wire.at("/provider/options/openai/region").asString()).isEqualTo("eu");
 			});
-		this.runner.withPropertyValues("spring.ai.openrouter.chat.extra-body.[transforms]=").run(context -> {
-			var options = context.getBean(OpenRouterChatProperties.class).toOptions();
-			var wire = json
-				.valueToTree(new OpenRouterChatRequestMapper(json).map(List.of(), options, false, List.of()));
-			assertThat(wire.get("transforms").isArray()).isTrue();
-			assertThat(wire.get("transforms")).isEmpty();
-		});
 	}
 
 	@Test
