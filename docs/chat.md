@@ -28,7 +28,7 @@ A chunk's message metadata, and the refusal in its generation metadata, hold onl
 
 ### Per-request options
 
-Unset fields keep the defaults.
+Unset fields keep the defaults. [Options](#options) lists all of them.
 
 ```java
 String answer =
@@ -91,7 +91,7 @@ String thinking =
         .collect(Collectors.joining());
 ```
 
-The builder also has `summary` for the detail of a summary, `mode` for models with a `pro` mode, and `context` for the turns whose reasoning the model sees again.
+`effort` is `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Set `maxTokens` instead for a token budget; both together are rejected. `exclude` leaves the reasoning out of the reply, and `enabled` turns it on with the model's defaults. The builder also has `summary` for the detail of a summary, `mode` for models with a `pro` mode, and `context` for the turns whose reasoning the model sees again.
 
 Responses reasoning models often return only a summary, so the example falls back to `summary()` when a part has no text, as `OpenRouterMetadata.reasoning(...)` did.
 
@@ -244,6 +244,18 @@ String answer =
         .content();
 ```
 
+| Preference          | What it sets                                                          |
+| ------------------- | --------------------------------------------------------------------- |
+| `order`             | Provider slugs to try first, in this order                            |
+| `ignore`            | Provider slugs never to use                                           |
+| `allowFallbacks`    | Whether other providers may answer when the preferred ones cannot     |
+| `requireParameters` | Whether to use only providers that support every field of the request |
+| `dataCollection`    | `allow` or `deny` providers that store or train on the data           |
+| `quantizations`     | Accepted quantization levels, such as `fp8`                           |
+| `sort`              | `price`, `throughput`, `latency` or `exacto`                          |
+
+The property is `spring.ai.openrouter.chat.provider`, with kebab case names such as `allow-fallbacks`. Set `only`, `zdr`, `max_price` and other provider fields with `providerExtraBody`.
+
 ### Service tier
 
 Trade speed for price.
@@ -274,6 +286,8 @@ String answer =
         .call()
         .content();
 ```
+
+A trace has `traceId`, `traceName`, `spanName`, `generationName`, `parentSpanId`, and `metadata` for your own keys. The other models take `sessionId` and `trace` too.
 
 `sessionId` only groups requests at OpenRouter. To keep the history, use Spring AI's [session memory](https://docs.spring.io/spring-ai/reference/api/session.html) from `spring-ai-session-advisor`. It stores the message parts, so reasoning replays on the next turn.
 
@@ -555,6 +569,77 @@ ChatCompletionRequest request =
         .build();
 ChatCompletionResponse response = openRouterApi.chatCompletion(request);
 ```
+
+## Options
+
+Every option of `OpenRouterChatOptions`. Set it per request with the builder, or as a default under `spring.ai.openrouter.chat`, in kebab case: `topP` is `top-p`. `stopSequences` is the property `stop`. `prediction`, `toolCallbacks` and `toolContext` have no property. An unset option is not sent, so the model's own default applies.
+
+**Model and routing**
+
+| Option        | What it sets                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `model`       | Model id, such as `openai/gpt-oss-120b`                                                              |
+| `models`      | [Fallback models](#model-fallbacks), tried in order                                                  |
+| `provider`    | [Provider routing](#provider-routing) preferences                                                    |
+| `serviceTier` | [Service tier](#service-tier): `AUTO`, `DEFAULT`, `FLEX`, `PRIORITY`, `FAST`, `SCALE` or `ULTRAFAST` |
+| `requestMode` | Endpoint: `CHAT_COMPLETIONS`, the default, or [`RESPONSES`](#responses-mode-experimental)            |
+| `route`       | Routing strategy, which OpenRouter has deprecated                                                    |
+
+**Length and sampling**
+
+| Option                | What it sets                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| `maxCompletionTokens` | Largest number of tokens to generate                                                              |
+| `maxTokens`           | The older name of the same limit. Responses mode sends only one and prefers `maxCompletionTokens` |
+| `temperature`         | Randomness, from 0 to 2                                                                           |
+| `topP`                | Share of the probability mass to sample from, from 0 to 1                                         |
+| `topK`                | Number of most likely tokens to sample from                                                       |
+| `minP`                | Lowest probability, relative to the most likely token. Chat Completions only                      |
+| `topA`                | Lowest probability, based on that of the most likely token. Chat Completions only                 |
+| `frequencyPenalty`    | Penalty that grows with each repetition of a token, from -2 to 2                                  |
+| `presencePenalty`     | Penalty for a token that was already used, from -2 to 2                                           |
+| `repetitionPenalty`   | Penalty for repeated tokens; 1 means none. Chat Completions only                                  |
+| `stopSequences`       | Up to 4 strings that end the reply                                                                |
+| `seed`                | Seed for repeatable replies, where the provider supports it. Chat Completions only                |
+| `logitBias`           | Bias from -100 to 100 by token id. Chat Completions only                                          |
+| `verbosity`           | Length and detail of the reply: `low`, `medium`, `high`, `xhigh` or `max`                         |
+
+**Output**
+
+| Option                    | What it sets                                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `responseFormat`          | Text, JSON object, [JSON schema](#structured-output), grammar or Python. The last two are Chat Completions only       |
+| `outputSchema`            | JSON schema as text, which `ChatClient.entity(...)` sets. It wins over `responseFormat`                               |
+| `reasoning`               | [Reasoning](#reasoning) settings                                                                                      |
+| `modalities`              | Kinds of output: `text`, `image` and `audio`                                                                          |
+| `imageConfig`             | Settings for [images from a chat model](#images-from-a-chat-model) by wire name, such as `aspect_ratio`               |
+| `audio`                   | Voice and format of [audio output](#audio-output)                                                                     |
+| `logprobs`, `topLogprobs` | [Log probabilities](#log-probabilities) and up to 20 alternatives for each token. `logprobs` is Chat Completions only |
+| `prediction`              | [Predicted output](#predicted-output). Chat Completions only                                                          |
+
+**Tools**
+
+| Option                         | What it sets                                                 |
+| ------------------------------ | ------------------------------------------------------------ |
+| `toolCallbacks`, `toolContext` | Your [tools](#tool-calling) and the values that they receive |
+| `serverTools`                  | [Server tools](#server-tools) that OpenRouter runs           |
+| `toolChoice`                   | `auto`, `none`, `required` or one named tool                 |
+| `toolStrict`                   | [Strict schemas](#strict-tools) for all function tools       |
+| `parallelToolCalls`            | Whether the model may ask for several tool calls at once     |
+
+**Caching, tracking and extras**
+
+| Option                                 | What it sets                                                      |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| `promptCacheKey`, `promptCacheOptions` | [Prompt cache](#prompt-cache-options) grouping and controls       |
+| `includeUsage`                         | Asks for [usage and cost](#usage-and-cost). Chat Completions only |
+| `user`                                 | End-user identifier for OpenRouter                                |
+| `sessionId`, `trace`                   | [Sessions and traces](#sessions-and-traces)                       |
+| `metadata`                             | Up to 16 key and value pairs to attach to the request             |
+| `extraBody`, `providerExtraBody`       | [Fields without an option](#extra-request-fields)                 |
+| `customHeaders`                        | [HTTP headers](#custom-headers)                                   |
+
+An option that is Chat Completions only makes a Responses request fail before it is sent.
 
 ## Good to know
 

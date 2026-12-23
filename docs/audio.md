@@ -27,6 +27,24 @@ byte[] mp3 =
         .getOutput();
 ```
 
+### All speech options
+
+Every option of `OpenRouterAudioSpeechOptions`. Set it per request with the builder, or as a default under `spring.ai.openrouter.audio.speech`, in kebab case: `sessionId` is `session-id`. `inputReferences` has no property.
+
+| Option              | What it sets                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `model`             | Model id, such as `hexgrad/kokoro-82m`                                                        |
+| `voice`             | Voice name of the provider. Most models need one                                              |
+| `format`            | `pcm`, the default, `mp3`, or `wav`, which only some models support                           |
+| `speed`             | Speed multiplier; 1 is normal. Providers without speed control ignore or reject another value |
+| `instructions`      | How to speak, such as tone or pace, for providers that support it                             |
+| `inputReferences`   | Clips for [voice cloning](#voice-cloning)                                                     |
+| `provider`          | Routing preferences `order`, `ignore`, `allowFallbacks` and `dataCollection`                  |
+| `providerExtraBody` | Other `provider` fields by wire name: `only`, `zdr` and `options`                             |
+| `user`              | End-user identifier for OpenRouter's logs                                                     |
+| `sessionId`         | Groups related requests in OpenRouter's logs, at most 256 characters                          |
+| `trace`             | [Trace fields](chat.md#sessions-and-traces) for observability                                 |
+
 ## Speech streaming
 
 Chunks arrive in order; keep the audio only when the stream completes.
@@ -102,10 +120,31 @@ Double seconds = metadata.duration();
 List<OpenRouterTranscriptionMetadata.Word> words = metadata.words();
 ```
 
+## Transcription options
+
+Every option of `OpenRouterAudioTranscriptionOptions`. Set it per request with the builder, or as a default under `spring.ai.openrouter.audio.transcription`, in kebab case: `audioFormat` is `audio-format`.
+
+| Option                   | What it sets                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `model`                  | Model id, such as `openai/whisper-1`                                                                       |
+| `language`               | Language of the audio, such as `en`. The provider detects it when unset                                    |
+| `prompt`                 | Context, such as domain vocabulary or the text before the clip. Providers without prompt support ignore it |
+| `keyterms`               | Up to 1000 words or phrases to listen for, each up to 100 characters. Only some providers support them     |
+| `temperature`            | Randomness, from 0 to 1                                                                                    |
+| `responseFormat`         | `JSON`, the default, or `VERBOSE_JSON` for the duration, segments and words                                |
+| `timestampGranularities` | `WORD`, `SEGMENT` or both. Needs `VERBOSE_JSON`                                                            |
+| `diarize`                | Labels each word with its speaker. Needs `VERBOSE_JSON` and a provider that supports it                    |
+| `audioFormat`            | Format of the audio, such as `wav`. Taken from the file extension when unset                               |
+| `sendAudioUrl`           | Sends an HTTP(S) resource as a link that the provider downloads, instead of the bytes                      |
+| `provider`               | Routing preferences `order`, `ignore`, `allowFallbacks` and `dataCollection`                               |
+| `providerExtraBody`      | Other `provider` fields by wire name: `only`, `zdr` and `options`                                          |
+| `user`                   | End-user identifier for OpenRouter's logs                                                                  |
+| `sessionId`              | Groups related requests in OpenRouter's logs, at most 256 characters                                       |
+| `trace`                  | [Trace fields](chat.md#sessions-and-traces) for observability                                              |
+
 ## Good to know
 
-- **Provider routing:** `provider` takes `order`, `ignore`, `allowFallbacks` and `dataCollection`, and `providerExtraBody` takes `only`, `zdr` and `options`. The audio endpoints have no `requireParameters`, `quantizations` or `sort`, so a request that sets one fails.
-- **Transcription context:** `prompt` guides the transcription with vocabulary or the text before the clip. Providers without prompt support ignore it.
-- **Speech format:** the endpoint returns `pcm` by default, which is headerless 16-bit audio and not a WAV file. Set `mp3`, or `wav` on Gemini TTS, for a playable file.
+- **Provider routing:** the audio endpoints have no `requireParameters`, `quantizations` or `sort`, so a request that sets one fails.
+- **Speech format:** the endpoint returns `pcm` by default, which is headerless 16-bit audio and not a WAV file. Set `mp3`, or `wav` where the model supports it, for a playable file. `openRouterApi.endpointModels("/audio/speech")` lists the formats of each model.
 - **Transcription size:** the audio is sent inline as base64, up to 25 MiB. `spring.ai.openrouter.audio.transcription.max-inline-audio-size` raises the limit.
 - **No streaming transcription:** OpenRouter has none, so `TranscriptionModel.stream(...)` fails with `UnsupportedOperationException`.

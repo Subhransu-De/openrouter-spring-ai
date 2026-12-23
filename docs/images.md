@@ -81,7 +81,33 @@ ImageResponse edited =
 
 `imageEditDetails()` is `null` when the provider sends no state. `markup` takes a transparent PNG overlay that marks where to edit.
 
+## Options
+
+Every option of `OpenRouterImageOptions`. Set it per request with the builder, or as a default under `spring.ai.openrouter.image`, in kebab case: `aspectRatio` is `aspect-ratio`. `imageEditDetails` has no property. Which values work depends on the model; `openRouterApi.endpointModels("/images")` lists them.
+
+| Option              | What it sets                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `model`             | Model id, such as `bytedance-seed/seedream-4.5`                                                                          |
+| `n`                 | Largest number of images, from 1 to 10. A provider can return fewer, and some accept only 1                              |
+| `width`, `height`   | Exact size in pixels. Set both. Some providers accept only `resolution` and `aspectRatio`                                |
+| `resolution`        | Size tier, such as `1K`, `2K` or `4K`                                                                                    |
+| `aspectRatio`       | Shape, such as `1:1` or `16:9`                                                                                           |
+| `quality`           | `auto`, `low`, `medium`, `high`, `xhigh` or `max`                                                                        |
+| `background`        | `auto`, `transparent` or `opaque`. `transparent` needs `png` or `webp`                                                   |
+| `outputFormat`      | File type: `png`, `jpeg`, `webp`, `svg` or `gif`                                                                         |
+| `outputCompression` | Compression from 0 to 100, for `jpeg` and `webp`                                                                         |
+| `responseFormat`    | `b64_json`, the default, or `url` for a [download link](#image-url)                                                      |
+| `frameCount`        | Number of frames of a `gif`, from 2 to 64                                                                                |
+| `frameDurationMs`   | Time that each frame of a `gif` shows, from 20 to 2000 milliseconds                                                      |
+| `seed`              | Seed for repeatable images, where the provider supports it                                                               |
+| `inputReferences`   | Reference images as HTTP(S) or data URLs, for [image to image](#image-to-image)                                          |
+| `markup`            | Transparent PNG as an HTTP(S) or data URL that marks where to edit the first reference image                             |
+| `imageEditDetails`  | State of an earlier image, to [continue its edit](#continue-an-edit)                                                     |
+| `providerExtraBody` | The whole `provider` object by wire name, such as `order`, `only` or `options`. Images have no typed routing preferences |
+| `user`              | End-user identifier that OpenRouter uses against abuse                                                                   |
+| `sessionId`         | Groups related requests in OpenRouter's logs, at most 256 characters                                                     |
+| `trace`             | [Trace fields](chat.md#sessions-and-traces) for observability                                                            |
+
 ## Good to know
 
-- `n` is an upper bound. A provider can return fewer images.
-- Set provider-specific fields with `OpenRouterImageOptions.builder().providerExtraBody(Map)`. Boot properties bind lists as maps and numbers as strings.
+- As a property, `provider-extra-body` binds a list as a map keyed by index, so set a field with a list, such as `order`, in Java. YAML keeps numbers and booleans, and a properties file gives strings.

@@ -96,6 +96,18 @@ DecisionResponse response =
             .build());
 ```
 
+### All decision options
+
+Set them per request with `OpenRouterDecisionOptions.builder()`, or as defaults under `spring.ai.openrouter.decision`, in kebab case: `sessionId` is `session-id`.
+
+| Option      | What it sets                                                         |
+| ----------- | -------------------------------------------------------------------- |
+| `model`     | Decision model id, such as `typesafe/jev-1.14`                       |
+| `provider`  | [Provider routing](chat.md#provider-routing) preferences             |
+| `user`      | End-user identifier for OpenRouter's analytics and rate limits       |
+| `sessionId` | Groups related requests in OpenRouter's logs, at most 256 characters |
+| `trace`     | [Trace fields](chat.md#sessions-and-traces) for observability        |
+
 ## Other question types
 
 Spring AI has yes or no, choice and score questions. Ask OpenRouter's other types with an injected `OpenRouterApi`.

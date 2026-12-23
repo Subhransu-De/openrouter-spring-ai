@@ -1,6 +1,6 @@
 # OpenRouter Spring AI documentation
 
-Each page shows code examples for one part of the library. For every option, default and exception, read the Javadoc and the `spring.ai.openrouter.*` property metadata. For Spring AI itself, read the [Spring AI reference](https://docs.spring.io/spring-ai/reference/).
+Each page shows code examples for one part of the library and lists its options. For every default and exception, read the Javadoc and the `spring.ai.openrouter.*` property metadata. For Spring AI itself, read the [Spring AI reference](https://docs.spring.io/spring-ai/reference/).
 
 ![A call goes from your app through Spring AI's ChatClient into this library's model and API client, then to OpenRouter, which routes it to an upstream provider.](images/architecture.svg)
 

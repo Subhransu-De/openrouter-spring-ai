@@ -23,7 +23,7 @@ public class OpenRouterAudioSpeechProperties {
 	private @Nullable String voice;
 
 	/**
-	 * Audio format, sent as response_format: mp3, pcm or wav (Gemini TTS only). The
+	 * Audio format, sent as response_format: mp3, pcm or wav (some models only). The
 	 * endpoint defaults to pcm.
 	 */
 	private @Nullable String format;
