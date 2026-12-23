@@ -16,6 +16,21 @@ import de.subhransu.openrouter.springai.api.dto.ImagesRequest;
 import de.subhransu.openrouter.springai.api.dto.ImagesResponse;
 import de.subhransu.openrouter.springai.api.dto.ImagesStreamEvent;
 import de.subhransu.openrouter.springai.api.dto.ContentPart;
+import de.subhransu.openrouter.springai.api.dto.BatchDeletion;
+import de.subhransu.openrouter.springai.api.dto.BatchRequest;
+import de.subhransu.openrouter.springai.api.dto.BatchResponse;
+import de.subhransu.openrouter.springai.api.dto.BatchResultsResponse;
+import de.subhransu.openrouter.springai.api.dto.BatchesResponse;
+import de.subhransu.openrouter.springai.api.dto.CreditsResponse;
+import de.subhransu.openrouter.springai.api.dto.GenerationResponse;
+import de.subhransu.openrouter.springai.api.dto.JobResponse;
+import de.subhransu.openrouter.springai.api.dto.KeyResponse;
+import de.subhransu.openrouter.springai.api.dto.ModelEndpointsResponse;
+import de.subhransu.openrouter.springai.api.dto.ModelResponse;
+import de.subhransu.openrouter.springai.api.dto.ModelsResponse;
+import de.subhransu.openrouter.springai.api.dto.RerankRequest;
+import de.subhransu.openrouter.springai.api.dto.RerankResponse;
+import de.subhransu.openrouter.springai.api.dto.VideosRequest;
 import de.subhransu.openrouter.springai.api.dto.DecisionsRequest;
 import de.subhransu.openrouter.springai.api.dto.DecisionsResponse;
 import de.subhransu.openrouter.springai.api.dto.SpeechRequest;
@@ -47,7 +62,11 @@ public final class OpenRouterSerializationRuntimeHints implements RuntimeHintsRe
 				EmbeddingsResponse.class, ImagesRequest.class, ImagesResponse.class, ImagesStreamEvent.class,
 				ContentPart.class, SpeechRequest.class, SpeechResponse.class, SpeechStreamEvent.class,
 				TranscriptionRequest.class, TranscriptionResponse.class, DecisionsRequest.class,
-				DecisionsResponse.class, OpenRouterErrorResponse.class);
+				DecisionsResponse.class, BatchDeletion.class, BatchRequest.class, BatchResponse.class,
+				BatchResultsResponse.class, BatchesResponse.class, CreditsResponse.class, GenerationResponse.class,
+				JobResponse.class, KeyResponse.class, ModelEndpointsResponse.class, ModelResponse.class,
+				ModelsResponse.class, RerankRequest.class, RerankResponse.class, VideosRequest.class,
+				OpenRouterErrorResponse.class);
 	}
 
 }

@@ -40,9 +40,10 @@ A native [Spring AI](https://spring.io/projects/spring-ai) integration for [Open
 - Image generation behind Spring AI's `ImageModel`. See [Images](docs/images.md).
 - Text-to-speech behind Spring AI's `TextToSpeechModel`, with streamed audio, and transcription behind `TranscriptionModel`. See [Text-to-speech](docs/audio.md#text-to-speech) and [Transcription](docs/audio.md#transcription).
 - Typed yes or no, choice and score decisions behind Spring AI's `DecisionModel`, through OpenRouter's Decisions API. See [Decisions](docs/decisions.md).
+- Rerank, the model catalogue, generation costs, credits, videos, asynchronous jobs and batches through the low-level `OpenRouterApi`. See [Other endpoints](docs/endpoints.md).
 - Spring Boot auto-configuration under `spring.ai.openrouter.*`.
 
-Not supported yet: the models catalogue endpoint, multi-speaker speech, and multipart transcription uploads.
+Not supported yet: multi-speaker speech and multipart transcription uploads.
 
 ## Install
 
@@ -299,6 +300,7 @@ String text = transcriptionModel.transcribe(new FileSystemResource("inspection-n
 | [Embeddings](docs/embeddings.md)                               | `EmbeddingModel`, `DocumentEmbeddingModel` | Text, batches, text and image documents                                                                     |
 | [Speech and transcription](docs/audio.md)                      | `TextToSpeechModel`, `TranscriptionModel`  | Speech, streamed speech, transcription                                                                      |
 | [Decisions](docs/decisions.md)                                 | `DecisionModel`                            | Yes or no, choice and score questions, refusals, fields, conversations and media                            |
+| [Other endpoints](docs/endpoints.md)                           |                                            | Rerank, models, generations, credits, videos, jobs and batches                                              |
 | [Production](docs/production.md)                               |                                            | Retries, timeouts, limits, cost                                                                             |
 | [Supported API](docs/api.md)                                   |                                            | Types that applications can depend on                                                                       |
 | [Switching from another Spring AI provider](docs/switching.md) |                                            | What to change and what differs                                                                             |

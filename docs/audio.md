@@ -61,7 +61,7 @@ Spring AI's `Speech` holds only the audio, so use an injected `OpenRouterApi` wh
 ```java
 SpeechRequest request =
     new SpeechRequest(
-        "openai/gpt-4o-mini-tts", "Your car is ready for pickup.", "alloy", "mp3",
+        "elevenlabs/eleven-v4", "Your car is ready for pickup.", "george", "mp3",
         null, null, null, null, null, null, null,
         "url", // output_delivery
         null, // separate_tracks

@@ -22,6 +22,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - `inputReferences` on `OpenRouterAudioSpeechOptions` for voice cloning, and `prompt` on `OpenRouterAudioTranscriptionOptions`.
 - `OpenRouterApi.speechResponse(...)` for speech with timings, a download URL or separated tracks, and `speechEvents(...)` for speech as events. See [Timings, download links and tracks](docs/audio.md#timings-download-links-and-tracks).
 - `assets` and `reference_date` on the low-level `DecisionsRequest`, and every answer field of the question types that Spring AI does not have. See [Other question types](docs/decisions.md#other-question-types).
+- `OpenRouterApi` methods for rerank, the model catalogue, `/generation`, `/credits`, `/key`, videos, asynchronous image and speech jobs, and batches. See [Other endpoints](docs/endpoints.md).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed

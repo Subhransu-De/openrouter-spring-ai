@@ -1,5 +1,20 @@
 package de.subhransu.openrouter.springai.api;
 
+import de.subhransu.openrouter.springai.api.dto.BatchDeletion;
+import de.subhransu.openrouter.springai.api.dto.BatchRequest;
+import de.subhransu.openrouter.springai.api.dto.BatchResponse;
+import de.subhransu.openrouter.springai.api.dto.BatchResultsResponse;
+import de.subhransu.openrouter.springai.api.dto.BatchesResponse;
+import de.subhransu.openrouter.springai.api.dto.CreditsResponse;
+import de.subhransu.openrouter.springai.api.dto.GenerationResponse;
+import de.subhransu.openrouter.springai.api.dto.JobResponse;
+import de.subhransu.openrouter.springai.api.dto.KeyResponse;
+import de.subhransu.openrouter.springai.api.dto.ModelEndpointsResponse;
+import de.subhransu.openrouter.springai.api.dto.ModelResponse;
+import de.subhransu.openrouter.springai.api.dto.ModelsResponse;
+import de.subhransu.openrouter.springai.api.dto.RerankRequest;
+import de.subhransu.openrouter.springai.api.dto.RerankResponse;
+import de.subhransu.openrouter.springai.api.dto.VideosRequest;
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionChunk;
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionRequest;
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionResponse;
@@ -48,6 +63,7 @@ import org.springframework.core.codec.DecodingException;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
@@ -109,7 +125,7 @@ public class OpenRouterApi {
 
 	private final int maxErrorBodyBytes;
 
-	private final SpeechExchange speechExchange = new SpeechExchange();
+	private final MediaExchange mediaExchange = new MediaExchange();
 
 	private OpenRouterApi(Builder builder) {
 		Assert.hasText(builder.apiKey, "OpenRouter API key must not be empty");
@@ -246,7 +262,7 @@ public class OpenRouterApi {
 	 * @return the audio bytes in the requested format
 	 */
 	public byte[] speech(SpeechRequest request) {
-		return this.speechExchange.call(request);
+		return this.mediaExchange.speech(request);
 	}
 
 	/**
@@ -258,7 +274,7 @@ public class OpenRouterApi {
 	 * @return the audio chunks in arrival order
 	 */
 	public Flux<byte[]> speechStream(SpeechRequest request) {
-		return this.speechExchange.stream(request);
+		return this.mediaExchange.stream(SPEECH, streamingPost(SPEECH, request, AUDIO_OR_ERROR));
 	}
 
 	/**
@@ -271,7 +287,7 @@ public class OpenRouterApi {
 	 * @return the answer
 	 */
 	public SpeechResponse speechResponse(SpeechRequest request) {
-		return this.speechExchange.response(request);
+		return this.mediaExchange.speechResponse(request);
 	}
 
 	/**
@@ -285,17 +301,232 @@ public class OpenRouterApi {
 		return stream(SPEECH, request, SpeechStreamEvent.class, Map.of());
 	}
 
-	private <T> T blockingPost(String uri, Object request, Class<T> responseType, Map<String, String> headers) {
-		RestClient.RequestBodySpec outgoing = this.restClient.post().uri(uri).headers(requestHeaders(headers));
-		OpenRouterHttpExceptionFactory errors = this.httpExceptionFactory.redacting(headers.values());
-		if (this.customObjectMapper) {
-			outgoing.body(output -> this.objectMapper.writeValue(output, request));
-		}
-		else {
-			outgoing.body(request);
-		}
+	/**
+	 * Rank documents by how well they answer a query.
+	 * @param request the rerank request
+	 * @return the documents, best first
+	 */
+	public RerankResponse rerank(RerankRequest request) {
+		return blockingPost("/rerank", request, RerankResponse.class, Map.of());
+	}
+
+	/**
+	 * List the models on OpenRouter.
+	 * @param query the filters by wire name, such as {@code output_modalities} or
+	 * {@code supported_parameters}, or an empty map
+	 * @return the matching models
+	 */
+	public ModelsResponse models(Map<String, ?> query) {
+		return get("/models", query, ModelsResponse.class);
+	}
+
+	/**
+	 * List the models that the account's provider and privacy settings allow.
+	 * @param query the filters by wire name, or an empty map
+	 * @return the matching models
+	 */
+	public ModelsResponse userModels(Map<String, ?> query) {
+		return get("/models/user", query, ModelsResponse.class);
+	}
+
+	/**
+	 * List the models of one endpoint, with what that endpoint supports for each, such as
+	 * the resolutions of a video model.
+	 * @param endpoint {@code /images}, {@code /videos}, {@code /audio/speech},
+	 * {@code /audio/transcriptions}, {@code /embeddings} or {@code /rerank}
+	 * @return the models of the endpoint
+	 */
+	public ModelsResponse endpointModels(String endpoint) {
+		return get(endpoint + "/models", Map.of(), ModelsResponse.class);
+	}
+
+	/**
+	 * Read one model.
+	 * @param modelId the model id, such as {@code openai/gpt-5.4-mini}
+	 * @return the model
+	 */
+	public ModelResponse model(String modelId) {
+		return exchange(HttpMethod.GET, "/model/{author}/{slug}", ModelResponse.class, authorAndSlug(modelId));
+	}
+
+	/**
+	 * List the providers that serve a model, with their prices and limits.
+	 * @param modelId the model id, such as {@code openai/gpt-5.4-mini}
+	 * @return the provider endpoints
+	 */
+	public ModelEndpointsResponse modelEndpoints(String modelId) {
+		return exchange(HttpMethod.GET, "/models/{author}/{slug}/endpoints", ModelEndpointsResponse.class,
+				authorAndSlug(modelId));
+	}
+
+	/**
+	 * Read what an earlier request used and cost.
+	 * @param generationId the generation id, such as the id of a chat response
+	 * @return the generation
+	 */
+	public GenerationResponse generation(String generationId) {
+		return get("/generation", Map.of("id", generationId), GenerationResponse.class);
+	}
+
+	/**
+	 * Read how many credits the account has bought and used. An organization account
+	 * needs a management key for this.
+	 * @return the credits
+	 */
+	public CreditsResponse credits() {
+		return get("/credits", Map.of(), CreditsResponse.class);
+	}
+
+	/**
+	 * Read the limits and the usage of the client's own API key.
+	 * @return the key
+	 */
+	public KeyResponse key() {
+		return get("/key", Map.of(), KeyResponse.class);
+	}
+
+	/**
+	 * Start a video job. Poll it with {@link #videoJob(String)}.
+	 * @param request the video request
+	 * @param headers the headers to add, such as {@code Idempotency-Key}, or an empty map
+	 * @return the accepted job
+	 */
+	public JobResponse createVideoJob(VideosRequest request, Map<String, String> headers) {
+		return blockingPost("/videos", request, JobResponse.class, headers);
+	}
+
+	public JobResponse videoJob(String jobId) {
+		return exchange(HttpMethod.GET, "/videos/{jobId}", JobResponse.class, jobId);
+	}
+
+	/**
+	 * Download a finished video without buffering the whole file.
+	 * @param jobId the job id
+	 * @param index which output to download, starting at zero
+	 * @return the bytes of the video in order
+	 */
+	public Flux<byte[]> videoContent(String jobId, int index) {
+		String uri = "/videos/{jobId}/content";
+		return this.mediaExchange.stream(uri,
+				this.webClient.get()
+					.uri(uri + "?index={index}", jobId, index)
+					.accept(new MediaType("video", "*"), MediaType.APPLICATION_JSON));
+	}
+
+	/**
+	 * Start an image job. Poll it with {@link #imageJob(String)}. The images come back as
+	 * download URLs.
+	 * @param request the image request, not a streaming one
+	 * @param headers the headers to add, such as {@code Idempotency-Key}, or an empty map
+	 * @return the accepted job
+	 */
+	public JobResponse createImageJob(ImagesRequest request, Map<String, String> headers) {
+		return blockingPost("/images/jobs", request, JobResponse.class, headers);
+	}
+
+	public JobResponse imageJob(String jobId) {
+		return exchange(HttpMethod.GET, "/images/jobs/{jobId}", JobResponse.class, jobId);
+	}
+
+	/**
+	 * Start a speech job. Poll it with {@link #speechJob(String)}. The audio comes back
+	 * as a download URL.
+	 * @param request the speech request
+	 * @param headers the headers to add, such as {@code Idempotency-Key}, or an empty map
+	 * @return the accepted job
+	 */
+	public JobResponse createSpeechJob(SpeechRequest request, Map<String, String> headers) {
+		return blockingPost("/audio/speech/jobs", request, JobResponse.class, headers);
+	}
+
+	public JobResponse speechJob(String jobId) {
+		return exchange(HttpMethod.GET, "/audio/speech/jobs/{jobId}", JobResponse.class, jobId);
+	}
+
+	/**
+	 * Start a batch of requests that run within 24 hours. Poll it with
+	 * {@link #batch(String)}.
+	 * @param request the batch request
+	 * @return the accepted batch
+	 */
+	public BatchResponse createBatch(BatchRequest request) {
+		return blockingPost("/batches", request, BatchResponse.class, Map.of());
+	}
+
+	/**
+	 * List batches, newest first.
+	 * @param query the filters by wire name, such as {@code status}, {@code limit} or
+	 * {@code after}, or an empty map
+	 * @return one page of batches
+	 */
+	public BatchesResponse batches(Map<String, ?> query) {
+		return get("/batches", query, BatchesResponse.class);
+	}
+
+	public BatchResponse batch(String batchId) {
+		return exchange(HttpMethod.GET, "/batches/{id}", BatchResponse.class, batchId);
+	}
+
+	/**
+	 * Read one page of the results of a finished batch.
+	 * @param batchId the batch id
+	 * @param cursor the {@code nextCursor} of the page before, or {@code null} for the
+	 * first page
+	 * @return one page of results
+	 */
+	public BatchResultsResponse batchResults(String batchId, @Nullable String cursor) {
+		return cursor == null ? exchange(HttpMethod.GET, "/batches/{id}/results", BatchResultsResponse.class, batchId)
+				: exchange(HttpMethod.GET, "/batches/{id}/results?cursor={cursor}", BatchResultsResponse.class, batchId,
+						cursor);
+	}
+
+	public BatchResponse cancelBatch(String batchId) {
+		return exchange(HttpMethod.POST, "/batches/{id}/cancel", BatchResponse.class, batchId);
+	}
+
+	/**
+	 * Delete a finished batch and its results.
+	 * @param batchId the batch id
+	 * @return where its data was deleted
+	 */
+	public BatchDeletion deleteBatch(String batchId) {
+		return exchange(HttpMethod.DELETE, "/batches/{id}", BatchDeletion.class, batchId);
+	}
+
+	// A missing slug fails URI expansion before a request is sent.
+	private static Object[] authorAndSlug(String modelId) {
+		return modelId.split("/", 2);
+	}
+
+	private <T> T get(String path, Map<String, ?> query, Class<T> responseType) {
+		return exchange(path, this.restClient.get().uri(builder -> {
+			builder.path(path);
+			query.keySet().forEach(name -> builder.queryParam(name, "{" + name + "}"));
+			return builder.build(query);
+		}), responseType, this.httpExceptionFactory);
+	}
+
+	// Errors name the template, so no job or model id ends up in them.
+	private <T> T exchange(HttpMethod method, String uri, Class<T> responseType, Object... uriVariables) {
+		return exchange(uri, this.restClient.method(method).uri(uri, uriVariables), responseType,
+				this.httpExceptionFactory);
+	}
+
+	private <T> T exchange(String uri, RestClient.RequestHeadersSpec<?> outgoing, Class<T> responseType,
+			OpenRouterHttpExceptionFactory errors) {
 		return TransportFailures.blocking(uri,
 				() -> outgoing.exchange((httpRequest, response) -> readResponse(uri, response, responseType, errors)));
+	}
+
+	private RestClient.RequestBodySpec post(String uri, Object request) {
+		RestClient.RequestBodySpec outgoing = this.restClient.post().uri(uri);
+		return this.customObjectMapper ? outgoing.body(output -> this.objectMapper.writeValue(output, request))
+				: outgoing.body(request);
+	}
+
+	private <T> T blockingPost(String uri, Object request, Class<T> responseType, Map<String, String> headers) {
+		return exchange(uri, post(uri, request).headers(requestHeaders(headers)), responseType,
+				this.httpExceptionFactory.redacting(headers.values()));
 	}
 
 	private <T> T readResponse(String uri, ClientHttpResponse response, Class<T> responseType,
@@ -617,21 +848,21 @@ public class OpenRouterApi {
 	}
 
 	/**
-	 * The speech endpoint answers with raw audio, not JSON or SSE, so it has its own
+	 * Speech and video answer with raw media, not JSON or SSE, so they have their own
 	 * exchange on the shared clients, limits and error classification.
 	 */
-	private final class SpeechExchange {
+	private final class MediaExchange {
 
-		byte[] call(SpeechRequest request) {
-			return exchange(request, response -> {
+		byte[] speech(SpeechRequest request) {
+			return exchange(request, (httpRequest, response) -> {
 				BoundedBody body = checkedBody(SPEECH, response, OpenRouterApi.this.httpExceptionFactory);
-				requireAudio(response.getHeaders().getContentType());
+				requireMedia(SPEECH, response.getHeaders().getContentType());
 				return body.bytes();
 			});
 		}
 
-		SpeechResponse response(SpeechRequest request) {
-			return exchange(request, response -> {
+		SpeechResponse speechResponse(SpeechRequest request) {
+			return exchange(request, (httpRequest, response) -> {
 				MediaType contentType = response.getHeaders().getContentType();
 				if (response.getStatusCode().isError() || isJson(contentType)) {
 					return readResponse(SPEECH, response, SpeechResponse.class,
@@ -643,44 +874,35 @@ public class OpenRouterApi {
 			});
 		}
 
-		private <T> T exchange(SpeechRequest request, SpeechReader<T> reader) {
-			var outgoing = OpenRouterApi.this.restClient.post()
-				.uri(SPEECH)
-				.accept(AUDIO_OR_ERROR.toArray(MediaType[]::new));
-			if (OpenRouterApi.this.customObjectMapper) {
-				outgoing.body(output -> OpenRouterApi.this.objectMapper.writeValue(output, request));
-			}
-			else {
-				outgoing.body(request);
-			}
-			return TransportFailures.blocking(SPEECH,
-					() -> outgoing.exchange((httpRequest, response) -> reader.read(response)));
+		private <T> T exchange(SpeechRequest request,
+				RestClient.RequestHeadersSpec.RequiredValueExchangeFunction<T> reader) {
+			var outgoing = post(SPEECH, request).accept(AUDIO_OR_ERROR.toArray(MediaType[]::new));
+			return TransportFailures.blocking(SPEECH, () -> outgoing.exchangeForRequiredValue(reader));
 		}
 
-		Flux<byte[]> stream(SpeechRequest request) {
+		Flux<byte[]> stream(String uri, WebClient.RequestHeadersSpec<?> outgoing) {
 			// A server compressing the body may hold chunks back to fill its compression
-			// window, which defeats streaming; encoded audio gains little from gzip
+			// window, which defeats streaming; encoded media gains little from gzip
 			// anyway.
-			return streamingPost(SPEECH, request, AUDIO_OR_ERROR).header(HttpHeaders.ACCEPT_ENCODING, "identity")
-				.exchangeToFlux(response -> {
-					if (response.statusCode().isError()) {
-						return streamingError(SPEECH, response, OpenRouterApi.this.httpExceptionFactory)
-							.flatMapMany(Flux::error);
-					}
-					try {
-						requireAudio(response.headers().contentType().orElse(null));
-					}
-					catch (OpenRouterProtocolException ex) {
-						return response.releaseBody().then(Mono.<byte[]>error(ex)).flux();
-					}
-					return response.bodyToFlux(DataBuffer.class).map(SpeechExchange::bytes);
-				})
+			return outgoing.header(HttpHeaders.ACCEPT_ENCODING, "identity").exchangeToFlux(response -> {
+				if (response.statusCode().isError()) {
+					return streamingError(uri, response, OpenRouterApi.this.httpExceptionFactory)
+						.flatMapMany(Flux::error);
+				}
+				try {
+					requireMedia(uri, response.headers().contentType().orElse(null));
+				}
+				catch (OpenRouterProtocolException ex) {
+					return response.releaseBody().then(Mono.<byte[]>error(ex)).flux();
+				}
+				return response.bodyToFlux(DataBuffer.class).map(MediaExchange::bytes);
+			})
 				.transform(OpenRouterApi.this::applyTimeout)
 				.filter(bytes -> bytes.length > 0)
 				.switchIfEmpty(
 						Flux.error(() -> new OpenRouterProtocolException(OpenRouterProtocolException.Kind.EMPTY_BODY,
-								SPEECH, "Empty OpenRouter " + SPEECH + " response")))
-				.onErrorMap(error -> TransportFailures.stream(SPEECH, OpenRouterApi.this.maxResponseBodyBytes, error));
+								uri, "Empty OpenRouter " + uri + " response")))
+				.onErrorMap(error -> TransportFailures.stream(uri, OpenRouterApi.this.maxResponseBodyBytes, error));
 		}
 
 		private static byte[] bytes(DataBuffer buffer) {
@@ -699,20 +921,14 @@ public class OpenRouterApi {
 					|| contentType.getSubtype().endsWith("+json"));
 		}
 
-		// JSON or events on a 2xx speech response are not audio; handing them to a player
+		// JSON or events on a 2xx media response are not media; handing them to a player
 		// as mp3 would hide the problem.
-		private static void requireAudio(@Nullable MediaType contentType) {
+		private static void requireMedia(String uri, @Nullable MediaType contentType) {
 			if (isJson(contentType) || MediaType.TEXT_EVENT_STREAM.equalsTypeAndSubtype(contentType)) {
-				throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.CONTRACT, SPEECH,
-						"OpenRouter " + SPEECH + " returned " + contentType + " instead of audio");
+				throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.CONTRACT, uri,
+						"OpenRouter " + uri + " returned " + contentType + " instead of media");
 			}
 		}
-
-	}
-
-	private interface SpeechReader<T> {
-
-		T read(ClientHttpResponse response) throws IOException;
 
 	}
 
