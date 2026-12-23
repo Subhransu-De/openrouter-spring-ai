@@ -553,7 +553,7 @@ String answer =
         .content();
 ```
 
-`providerExtraBody` does the same inside the `provider` object, for fields such as `only`, `zdr`, `tee` and `options`. A field that has a typed option, such as `model`, `tools` or `stop`, is rejected, so nothing is replaced silently. The values are sent as they are, and OpenRouter validates them.
+`providerExtraBody` does the same inside the `provider` object, for fields such as `only`, `zdr`, `tee` and `options`. A field that has a typed option, such as `model`, `tools` or `stop`, is rejected, so nothing is replaced silently. For compatibility, `logprobs`, `top_logprobs`, `logit_bias`, `verbosity`, `prompt_cache_key` and the provider's `sort` are accepted as long as the typed option is not set too. The values are sent as they are, and OpenRouter validates them.
 
 Both maps are also Boot properties, `spring.ai.openrouter.chat.extra-body` and `provider-extra-body`. As with Spring AI's OpenAI `extra-body`, Boot binds a list inside such a map as a map keyed by index, so set a field that contains a list, such as `plugins`, in Java. `provider-extra-body.only` is the one list that works as a property. YAML keeps numbers and booleans, and a properties file gives strings.
 
@@ -606,26 +606,26 @@ Every option of `OpenRouterChatOptions`. Set it per request with the builder, or
 
 **Output**
 
-| Option                    | What it sets                                                                                                          |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `responseFormat`          | Text, JSON object, [JSON schema](#structured-output), grammar or Python. The last two are Chat Completions only       |
-| `outputSchema`            | JSON schema as text, which `ChatClient.entity(...)` sets. It wins over `responseFormat`                               |
-| `reasoning`               | [Reasoning](#reasoning) settings                                                                                      |
-| `modalities`              | Kinds of output: `text`, `image` and `audio`                                                                          |
-| `imageConfig`             | Settings for [images from a chat model](#images-from-a-chat-model) by wire name, such as `aspect_ratio`               |
-| `audio`                   | Voice and format of [audio output](#audio-output)                                                                     |
-| `logprobs`, `topLogprobs` | [Log probabilities](#log-probabilities) and up to 20 alternatives for each token. `logprobs` is Chat Completions only |
-| `prediction`              | [Predicted output](#predicted-output). Chat Completions only                                                          |
+| Option                    | What it sets                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `responseFormat`          | Text, JSON object, [JSON schema](#structured-output), grammar or Python. The last two are Chat Completions only                        |
+| `outputSchema`            | JSON schema as text. It wins over `responseFormat`. `entity(Answer.class, spec -> spec.useProviderStructuredOutput())` sets it for you |
+| `reasoning`               | [Reasoning](#reasoning) settings                                                                                                       |
+| `modalities`              | Kinds of output: `text`, `image` and `audio`                                                                                           |
+| `imageConfig`             | Settings for [images from a chat model](#images-from-a-chat-model) by wire name, such as `aspect_ratio`                                |
+| `audio`                   | Voice and format of [audio output](#audio-output)                                                                                      |
+| `logprobs`, `topLogprobs` | [Log probabilities](#log-probabilities) and up to 20 alternatives for each token. `logprobs` is Chat Completions only                  |
+| `prediction`              | [Predicted output](#predicted-output). Chat Completions only                                                                           |
 
 **Tools**
 
-| Option                         | What it sets                                                 |
-| ------------------------------ | ------------------------------------------------------------ |
-| `toolCallbacks`, `toolContext` | Your [tools](#tool-calling) and the values that they receive |
-| `serverTools`                  | [Server tools](#server-tools) that OpenRouter runs           |
-| `toolChoice`                   | `auto`, `none`, `required` or one named tool                 |
-| `toolStrict`                   | [Strict schemas](#strict-tools) for all function tools       |
-| `parallelToolCalls`            | Whether the model may ask for several tool calls at once     |
+| Option                         | What it sets                                                             |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `toolCallbacks`, `toolContext` | Your [tools](#tool-calling) and the values that they receive             |
+| `serverTools`                  | [Server tools](#server-tools) that OpenRouter runs                       |
+| `toolChoice`                   | `auto`, `none` or `required`, or one named tool, which only Java can set |
+| `toolStrict`                   | [Strict schemas](#strict-tools) for all function tools                   |
+| `parallelToolCalls`            | Whether the model may ask for several tool calls at once                 |
 
 **Caching, tracking and extras**
 
