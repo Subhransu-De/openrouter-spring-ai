@@ -65,7 +65,7 @@ Use Java 17 or later. See [release compatibility](docs/getting-started.md#releas
 
 ## Examples
 
-One example for each model. Each page under Documentation has the rest. The examples need release 0.2.0; 0.1.0 lacks some of these types and names, as the [changelog](CHANGELOG.md) shows. Each call is a billable OpenRouter request.
+One example for each model. Each page under Documentation has the rest. Each call is a billable OpenRouter request.
 
 <table>
 <tr>

@@ -15,7 +15,7 @@ import org.springframework.util.CollectionUtils;
 /**
  * Options for OpenRouter's text-to-speech endpoint ({@code POST /audio/speech}). The
  * portable {@code format} is sent as {@code response_format}. OpenRouter documents
- * {@code mp3}, {@code pcm} (16-bit little-endian) and {@code wav} (Gemini TTS only), and
+ * {@code mp3}, {@code pcm} (16-bit little-endian) and {@code wav} (some models only), and
  * the endpoint defaults to {@code pcm}. The OpenRouter-specific fields are
  * {@code instructions}, the {@code provider} routing preferences, {@code user},
  * {@code session_id} and {@code trace}.

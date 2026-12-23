@@ -96,9 +96,21 @@ DecisionResponse response =
             .build());
 ```
 
+### All decision options
+
+Set them per request with `OpenRouterDecisionOptions.builder()`, or as defaults under `spring.ai.openrouter.decision`, in kebab case: `sessionId` is `session-id`.
+
+| Option      | What it sets                                                         |
+| ----------- | -------------------------------------------------------------------- |
+| `model`     | Decision model id, such as `typesafe/jev-1.14`                       |
+| `provider`  | [Provider routing](chat.md#provider-routing) preferences             |
+| `user`      | End-user identifier for OpenRouter's analytics and rate limits       |
+| `sessionId` | Groups related requests in OpenRouter's logs, at most 256 characters |
+| `trace`     | [Trace fields](chat.md#sessions-and-traces) for observability        |
+
 ## Other question types
 
-Spring AI has yes or no, choice and score questions. Ask OpenRouter's other types with an injected `OpenRouterApi`.
+Spring AI has yes or no, choice and score questions. Ask OpenRouter's other types, such as `box`, `multi_choice`, `extract_*` and `multi_extract_*`, with an injected `OpenRouterApi`.
 
 ```java
 DecisionsRequest request =
@@ -108,7 +120,7 @@ DecisionsRequest request =
         Map.of(
             "due_date",
             new DecisionsRequest.Question("extract_date", "When is the invoice due?", null)),
-        null, null, null, null,
+        null, null, null, null, // provider, user, session_id, trace
         null, // assets, images that the state refers to by key
         "2026-10-28"); // reference_date, the year for dates written without one
 DecisionsResponse.Answer answer = openRouterApi.decisions(request).answers().get("due_date");
@@ -125,7 +137,6 @@ Double cost = usage.getCost();
 ## Good to know
 
 - **Question types:** a `YesNoQuestion` is sent as a `noul`, with `whenYes` and `whenNo` as its `true` and `false` criteria. A `ChoiceQuestion` is sent as a `choice`, with each option's description, or `null` when it has none. A `ScoreQuestion` is sent as a `score` with its levels from the lowest, each as its label, or as a `label` and `description` object.
-- **Other question types:** OpenRouter's `box`, `multi_choice`, `extract_*` and `multi_extract_*` questions have no Spring AI question type, so `DecisionModel` cannot ask them. Ask them with [`OpenRouterApi`](#other-question-types).
 - **Answers that do not fit:** a missing or extra answer, an answer of another type than its question, a value outside the options, levels or probability range, or a null probability fails with `OpenRouterProtocolException`. It is never read as a verdict.
 - **Yes or no confidence:** some providers send a `confidence` with a `noul` answer. Spring AI's `YesNoAnswer` holds only the probability, so the confidence is not kept.
 - **Inputs:** media goes only in a content input, at the top level of the state, with the same formats as chat: images as `image_url`, `audio/wav` and `audio/mpeg` as `input_audio`, video as `video_url` and PDFs as `file`. Which media a model reads depends on its provider; see OpenRouter's [compatibility table](https://openrouter.ai/docs/guides/community/multimodal-decisions#what-each-endpoint-accepts). Images nested in the state, which only some providers read, and the `assets` map are sent only by `OpenRouterApi`. Fields and conversations must be text. Reasoning parts of a conversation are left out.

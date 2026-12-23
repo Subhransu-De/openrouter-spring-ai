@@ -93,7 +93,7 @@ if ("completed".equals(current.status())) {
 
 Which fields a model takes, such as `duration`, `resolution`, `input_references` or `callback_url`, is in `endpointModels("/videos")`. The status ends as `completed`, `failed`, `cancelled` or `expired`.
 
-A job is read from the client's base URL, so your key never goes to a URL out of a response. With [regional routing](https://openrouter.ai/docs/guides/features/in-region-routing), set `spring.ai.openrouter.base-url` to the regional address, such as `https://eu.openrouter.ai/api/v1`, for the job and its polls alike.
+Jobs are polled through the client's base URL, never through a URL from the response, so the key goes only to OpenRouter. With [regional routing](https://openrouter.ai/docs/guides/features/in-region-routing), set `spring.ai.openrouter.base-url` to the regional address, such as `https://eu.openrouter.ai/api/v1`, for the job and its polls alike.
 
 ## Image and speech jobs
 

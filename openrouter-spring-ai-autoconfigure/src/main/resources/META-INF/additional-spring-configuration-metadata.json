@@ -370,7 +370,7 @@
         },
         {
           "value": "wav",
-          "description": "WAV audio. Only Gemini TTS supports it."
+          "description": "WAV audio. Only some models support it."
         }
       ]
     },
