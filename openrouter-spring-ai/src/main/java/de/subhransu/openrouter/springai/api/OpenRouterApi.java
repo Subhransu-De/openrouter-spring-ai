@@ -78,8 +78,6 @@ public class OpenRouterApi {
 
 	private static final String SPEECH = "/audio/speech";
 
-	static final String DECISIONS = "/alpha/decisions";
-
 	// Errors arrive as JSON, so the speech request accepts both.
 	private static final List<MediaType> SSE = List.of(MediaType.TEXT_EVENT_STREAM);
 
@@ -232,17 +230,12 @@ public class OpenRouterApi {
 	}
 
 	/**
-	 * Ask a Decisions model typed questions about a state. OpenRouter's Decisions API is
-	 * in alpha and sits beside the versioned API: for a base URL whose path ends in
-	 * {@code /v1} the request goes to the sibling {@code alpha/decisions}, which is
-	 * {@code https://openrouter.ai/api/alpha/decisions} for the default base URL; any
-	 * other base URL gets {@code /alpha/decisions} appended, like the other endpoints.
+	 * Ask a Decisions model typed questions about a state.
 	 * @param request the decisions request
 	 * @return one answer per question
 	 */
 	public DecisionsResponse decisions(DecisionsRequest request) {
-		return blockingPost(DECISIONS, this.restClient.post().uri(DecisionsUri::resolve), request,
-				DecisionsResponse.class, this.httpExceptionFactory);
+		return blockingPost("/decisions", request, DecisionsResponse.class, Map.of());
 	}
 
 	/**
@@ -293,13 +286,8 @@ public class OpenRouterApi {
 	}
 
 	private <T> T blockingPost(String uri, Object request, Class<T> responseType, Map<String, String> headers) {
-		return blockingPost(uri, this.restClient.post().uri(uri).headers(requestHeaders(headers)), request,
-				responseType, this.httpExceptionFactory.redacting(headers.values()));
-	}
-
-	// The uri labels errors with the logical endpoint, apart from the transport URI.
-	private <T> T blockingPost(String uri, RestClient.RequestBodySpec outgoing, Object request, Class<T> responseType,
-			OpenRouterHttpExceptionFactory errors) {
+		RestClient.RequestBodySpec outgoing = this.restClient.post().uri(uri).headers(requestHeaders(headers));
+		OpenRouterHttpExceptionFactory errors = this.httpExceptionFactory.redacting(headers.values());
 		if (this.customObjectMapper) {
 			outgoing.body(output -> this.objectMapper.writeValue(output, request));
 		}

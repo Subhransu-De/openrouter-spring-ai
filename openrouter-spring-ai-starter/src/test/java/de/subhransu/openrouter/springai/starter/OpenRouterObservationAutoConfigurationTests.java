@@ -106,7 +106,7 @@ class OpenRouterObservationAutoConfigurationTests {
 				assertThat(context).hasSingleBean(DecisionModelMeterObservationHandler.class);
 				OpenRouterApi api = context.getBean(OpenRouterApi.class);
 				when(api.decisions(any())).thenReturn(new DecisionsResponse("gen-dec-1", DECISION_MODEL, "TypeSafe",
-						Map.of("urgent", new DecisionsResponse.Answer("noul", 0.9, null, null, null, null)),
+						Map.of("urgent", new DecisionsResponse.Answer("noul", 0.9, null, null, null, null, null)),
 						new Usage(6, 0, null, null, null, 0.0000003, null, null, null)));
 
 				context.getBean(DecisionModel.class)

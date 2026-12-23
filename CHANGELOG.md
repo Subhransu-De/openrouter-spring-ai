@@ -8,6 +8,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 
 - A streamed chunk's message metadata, and the refusal in its generation metadata, now hold only that chunk's logprobs, refusal, annotations, extensions and deprecated reasoning keys, not everything received so far. The chunk that finishes a choice holds them all, so the aggregated message is unchanged. A choice that never gets a finish reason aggregates only its last chunk's values.
 - `extraBody` no longer checks `transforms`, which is gone from OpenRouter's API. Turn context compression off with the `context-compression` plugin instead. See [Extra request fields](docs/chat.md#extra-request-fields).
+- Decisions requests go to `/decisions` under the base URL, `https://openrouter.ai/api/v1/decisions` by default, instead of `/api/alpha/decisions`. A gateway or an allowlist that names the alpha path needs the new one. Errors report `/decisions` as the endpoint.
 - The `OpenRouterReasoningOptions` constructor has three more parameters. Use `OpenRouterReasoningOptions.builder()`, which stays the same when OpenRouter adds a field.
 
 ### Added
@@ -20,6 +21,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - Speech and transcription requests take the provider preferences `order`, `ignore` and `allowFallbacks`, which were rejected before, and `providerExtraBody` for `only`, `zdr` and `options`.
 - `inputReferences` on `OpenRouterAudioSpeechOptions` for voice cloning, and `prompt` on `OpenRouterAudioTranscriptionOptions`.
 - `OpenRouterApi.speechResponse(...)` for speech with timings, a download URL or separated tracks, and `speechEvents(...)` for speech as events. See [Timings, download links and tracks](docs/audio.md#timings-download-links-and-tracks).
+- `assets` and `reference_date` on the low-level `DecisionsRequest`, and every answer field of the question types that Spring AI does not have. See [Other question types](docs/decisions.md#other-question-types).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed

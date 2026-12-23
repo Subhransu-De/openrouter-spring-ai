@@ -150,10 +150,12 @@ class WireContractKeyTests {
 
 		DecisionsRequest decisions = new DecisionsRequest("openrouter/decision", "state",
 				Map.of("ok", new DecisionsRequest.Question("noul", "check", Map.of("true", "yes"))),
-				providerPreferences(), "user-1", "sess-1", Map.of("trace_id", "t-1"));
+				providerPreferences(), "user-1", "sess-1", Map.of("trace_id", "t-1"),
+				Map.of("photo", new DecisionsRequest.ImageAsset("png", "AQID")), "2026-10-28");
 		assertThat(keyPaths(this.json.valueToTree(decisions)))
-			.containsExactlyElementsOf(withProvider("model", "questions.ok.criteria.true", "questions.ok.instructions",
-					"questions.ok.type", "session_id", "state", "trace.trace_id", "user"));
+			.containsExactlyElementsOf(withProvider("assets.photo.data_base64", "assets.photo.format", "model",
+					"questions.ok.criteria.true", "questions.ok.instructions", "questions.ok.type", "reference_date",
+					"session_id", "state", "trace.trace_id", "user"));
 
 		SpeechRequest speech = new SpeechRequest("openai/tts-1", "hello", "alloy", "mp3", 1.0, "calm",
 				providerPreferences(), "user-1", "sess-1", Map.of("trace_id", "t-1"), List.of(ContentPart.text("ref")),
@@ -169,6 +171,17 @@ class WireContractKeyTests {
 		assertThat(keyPaths(this.json.valueToTree(transcription))).containsExactlyElementsOf(withProvider("diarize",
 				"input_audio.data", "input_audio.format", "keyterms[]", "language", "model", "prompt",
 				"response_format", "session_id", "temperature", "timestamp_granularities[]", "trace.trace_id", "user"));
+	}
+
+	@Test
+	void aDecisionAnswerKeepsTheFieldsOfOtherQuestionTypes() {
+		DecisionsResponse response = this.json.readValue("""
+				{"answers":{"due":{"type":"extract_date","value":"2026-10-02","confidence":0.9,"p_null":0.01}}}
+				""", DecisionsResponse.class);
+
+		DecisionsResponse.Answer due = response.answers().get("due");
+		assertThat(due.confidence()).isEqualTo(0.9);
+		assertThat(due.extensions()).isEqualTo(Map.of("value", "2026-10-02", "p_null", 0.01));
 	}
 
 	private static List<String> withProvider(String... keys) {

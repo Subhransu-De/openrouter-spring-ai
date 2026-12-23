@@ -92,4 +92,4 @@ try {
 - **Rate limit:** `getRateLimit()` is empty, because OpenRouter sends no rate-limit headers on a successful response.
 - **Stored conversations:** a history that was stored with another provider's metadata continues without its reasoning state. This library replays only the reasoning that OpenRouter returned.
 - **Moderation:** `ModerationModel` is not available because OpenRouter has no moderation endpoint.
-- **Decisions:** `DecisionModel` is opt-in with `spring.ai.model.decision=openrouter` and experimental, because OpenRouter's Decisions API is in alpha. OpenRouter has no `box` counterpart in Spring AI's question types, and images go only in a content input. See [Decisions](decisions.md).
+- **Decisions:** `DecisionModel` is opt-in with `spring.ai.model.decision=openrouter` because a decision needs a model of its own. Spring AI has no counterpart of OpenRouter's `box` and `extract_*` questions, and images go only in a content input. See [Decisions](decisions.md).

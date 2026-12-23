@@ -19,8 +19,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.retry.RetryTemplate;
 
 // Opt-in, like the audio models: Spring AI's own decision providers also match an unset
-// selector and back off only for their own type, and OpenRouter's Decisions API is in
-// alpha with no default model.
+// selector and back off only for their own type, and OpenRouter's Decisions API has no
+// default model.
 @AutoConfiguration(after = { OpenRouterApiAutoConfiguration.class, SpringAiRetryAutoConfiguration.class })
 @ConditionalOnClass({ OpenRouterDecisionModel.class, DecisionModel.class })
 @ConditionalOnBean(OpenRouterApi.class)

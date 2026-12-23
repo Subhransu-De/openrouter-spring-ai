@@ -39,7 +39,7 @@ A native [Spring AI](https://spring.io/projects/spring-ai) integration for [Open
 - Image, PDF, audio and video inputs and streamed chat audio output. See [Chat](docs/chat.md#inputs).
 - Image generation behind Spring AI's `ImageModel`. See [Images](docs/images.md).
 - Text-to-speech behind Spring AI's `TextToSpeechModel`, with streamed audio, and transcription behind `TranscriptionModel`. See [Text-to-speech](docs/audio.md#text-to-speech) and [Transcription](docs/audio.md#transcription).
-- Typed yes or no, choice and score decisions behind Spring AI's `DecisionModel`, through OpenRouter's alpha Decisions API (experimental). See [Decisions](docs/decisions.md).
+- Typed yes or no, choice and score decisions behind Spring AI's `DecisionModel`, through OpenRouter's Decisions API. See [Decisions](docs/decisions.md).
 - Spring Boot auto-configuration under `spring.ai.openrouter.*`.
 
 Not supported yet: the models catalogue endpoint, multi-speaker speech, and multipart transcription uploads.
