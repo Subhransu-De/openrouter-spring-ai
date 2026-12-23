@@ -181,7 +181,7 @@ class OpenRouterAudioSpeechModelTests {
 	}
 
 	@Test
-	void requestReferencesReplaceTheDefaultVoice() {
+	void aRequestVoiceOrReferenceReplacesBothDefaults() {
 		OpenRouterAudioSpeechOptions defaults = OpenRouterAudioSpeechOptions.builder().voice("default-voice").build();
 		List<MessagePart> references = List.of(TextPart.of("A calm voice."));
 
@@ -193,6 +193,13 @@ class OpenRouterAudioSpeechModelTests {
 			.getVoice()).isEqualTo("own-voice");
 		assertThat(defaults.merge(OpenRouterAudioSpeechOptions.builder().inputReferences(List.of()).build()).getVoice())
 			.isEqualTo("default-voice");
+		OpenRouterAudioSpeechOptions cloned = OpenRouterAudioSpeechOptions.builder()
+			.inputReferences(references)
+			.build();
+		assertThat(cloned.merge(OpenRouterAudioSpeechOptions.builder().voice("own-voice").build()).getInputReferences())
+			.isNull();
+		assertThat(cloned.merge(OpenRouterAudioSpeechOptions.builder().speed(1.5).build()).getInputReferences())
+			.isEqualTo(references);
 	}
 
 	@Test

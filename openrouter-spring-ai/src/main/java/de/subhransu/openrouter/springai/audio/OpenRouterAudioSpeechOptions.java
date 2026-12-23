@@ -85,9 +85,9 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 
 	/**
 	 * Return these options with each value that the request options set replaced. A
-	 * request {@code provider} or {@code trace} replaces the default as a whole. Request
-	 * {@code inputReferences} also replace the default voice, because some models reject
-	 * a request that has both.
+	 * request {@code provider} or {@code trace} replaces the default as a whole. A
+	 * request {@code voice} or {@code inputReferences} replaces both defaults, because
+	 * some models reject a request that has both.
 	 * @param runtimeOptions the request options, or {@code null}
 	 * @return the merged options
 	 */
@@ -95,13 +95,14 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 		if (runtimeOptions == null) {
 			return mutate().build();
 		}
-		boolean ownReferences = !CollectionUtils.isEmpty(runtimeOptions.inputReferences);
+		boolean ownVoice = runtimeOptions.voice != null || !CollectionUtils.isEmpty(runtimeOptions.inputReferences);
 		return mutate().model(value(runtimeOptions.model, this.model))
-			.voice(ownReferences ? runtimeOptions.voice : value(runtimeOptions.voice, this.voice))
+			.voice(ownVoice ? runtimeOptions.voice : this.voice)
 			.format(value(runtimeOptions.format, this.format))
 			.speed(value(runtimeOptions.speed, this.speed))
 			.instructions(value(runtimeOptions.instructions, this.instructions))
-			.inputReferences(value(runtimeOptions.inputReferences, this.inputReferences))
+			.inputReferences(ownVoice ? runtimeOptions.inputReferences
+					: value(runtimeOptions.inputReferences, this.inputReferences))
 			.provider(value(runtimeOptions.provider, this.provider))
 			.providerExtraBody(value(runtimeOptions.providerExtraBody, this.providerExtraBody))
 			.user(value(runtimeOptions.user, this.user))

@@ -326,6 +326,9 @@ public class OpenRouterApi {
 	 * @return the models of the endpoint
 	 */
 	public ModelsResponse endpointModels(String endpoint) {
+		// An absolute URL here would receive the API key.
+		Assert.isTrue(endpoint.startsWith("/") && !endpoint.startsWith("//"),
+				"endpoint must be a path, such as /images");
 		return get(endpoint + "/models", Map.of(), ModelsResponse.class);
 	}
 
@@ -488,8 +491,7 @@ public class OpenRouterApi {
 	}
 
 	private <T> T get(String path, Map<String, ?> query, Class<T> responseType) {
-		return exchange(path, this.restClient.get().uri(builder -> {
-			builder.path(path);
+		return exchange(path, this.restClient.get().uri(path, builder -> {
 			query.forEach((name, value) -> builder.queryParam(name,
 					value instanceof Collection<?> values ? values : List.of("{" + name + "}")));
 			return builder.build(query);

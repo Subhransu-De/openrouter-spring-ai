@@ -54,7 +54,7 @@ byte[] audio =
         .getOutput();
 ```
 
-The clip can also be an HTTP(S) URL. References on a request replace the default voice, because some models reject a request that has both.
+The clip can also be an HTTP(S) URL. A voice or references on a request replace both defaults, because some models reject a request that has both.
 
 ## Timings, download links and tracks
 
@@ -62,19 +62,19 @@ Spring AI's `Speech` holds only the audio, so use an injected `OpenRouterApi` wh
 
 ```java
 SpeechRequest request =
-    new SpeechRequest(
-        "elevenlabs/eleven-v4", "Your car is ready for pickup.", "george", "mp3",
-        null, null, null, null, null, null, null,
-        "url", // output_delivery
-        null, // separate_tracks
-        null, // stream_format
-        List.of("word")); // timestamp_granularities
+    SpeechRequest.builder()
+        .model("elevenlabs/eleven-v4")
+        .input("Your car is ready for pickup.")
+        .voice("george")
+        .outputDelivery("url")
+        .timestampGranularities(List.of("word"))
+        .build();
 SpeechResponse response = openRouterApi.speechResponse(request);
 String url = response.url(); // null when OpenRouter sent response.audio() as base64
 List<SpeechResponse.Timing> words = response.words();
 ```
 
-`separate_tracks` splits the clip in `input_references` into `response.tracks()`. With `stream_format` set to `sse`, `openRouterApi.speechEvents(request)` streams the audio and the timings as events.
+`separateTracks(true)` splits the one clip in `inputReferences` into `response.tracks()`; leave out `voice` and the timings. `streamFormat("sse")` with `openRouterApi.speechEvents(request)` streams the audio and the timings as events; leave out `outputDelivery`. Timed audio and tracks are MP3 unless you set `responseFormat`.
 
 ## Transcription
 

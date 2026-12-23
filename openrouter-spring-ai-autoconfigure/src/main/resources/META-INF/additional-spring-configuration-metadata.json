@@ -575,6 +575,56 @@
       ]
     },
     {
+      "name": "spring.ai.openrouter.chat.reasoning.summary",
+      "values": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "concise"
+        },
+        {
+          "value": "detailed"
+        }
+      ]
+    },
+    {
+      "name": "spring.ai.openrouter.chat.reasoning.mode",
+      "values": [
+        {
+          "value": "standard"
+        },
+        {
+          "value": "pro"
+        }
+      ]
+    },
+    {
+      "name": "spring.ai.openrouter.chat.reasoning.context",
+      "values": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "all_turns"
+        },
+        {
+          "value": "current_turn"
+        }
+      ]
+    },
+    {
+      "name": "spring.ai.openrouter.image.response-format",
+      "values": [
+        {
+          "value": "b64_json"
+        },
+        {
+          "value": "url"
+        }
+      ]
+    },
+    {
       "name": "spring.ai.openrouter.chat.modalities",
       "values": [
         {

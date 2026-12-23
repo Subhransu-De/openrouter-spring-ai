@@ -37,7 +37,7 @@ public final class OpenRouterAudioSpeechRequestMapper {
 	// Unlike chat, speech takes a clip as a URL.
 	private static ContentPart media(Media media) {
 		if ("audio".equals(media.getMimeType().getType()) && media.getData() instanceof String url
-				&& url.startsWith("http")) {
+				&& !url.startsWith("data:")) {
 			return new ContentPart("input_audio", null, null, null, null, new ContentPart.AudioInput(null, null, url),
 					null);
 		}

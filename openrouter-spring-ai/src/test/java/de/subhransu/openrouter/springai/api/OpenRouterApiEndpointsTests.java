@@ -24,6 +24,8 @@ import de.subhransu.openrouter.springai.api.dto.SpeechRequest;
 import de.subhransu.openrouter.springai.api.dto.VideosRequest;
 import de.subhransu.openrouter.springai.errors.OpenRouterHttpFailure;
 import de.subhransu.openrouter.springai.errors.OpenRouterProtocolException;
+import io.micrometer.observation.tck.TestObservationRegistry;
+import io.micrometer.observation.tck.TestObservationRegistryAssert;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -189,8 +191,7 @@ class OpenRouterApiEndpointsTests {
 				headers);
 		this.api.createImageJob(new ImagesRequest("synthetic/image", "a lighthouse", null, null, null, null, null, null,
 				null, null, null, null, null, null), headers);
-		this.api.createSpeechJob(new SpeechRequest("synthetic/speech", "Hello", null, null, null, null, null, null,
-				null, null, null, null, null, null, null), headers);
+		this.api.createSpeechJob(SpeechRequest.builder().model("synthetic/speech").input("Hello").build(), headers);
 
 		assertThat(video.id()).isEqualTo("gen-1");
 		assertThat(video.status()).isEqualTo("pending");
@@ -269,6 +270,35 @@ class OpenRouterApiEndpointsTests {
 						ClientResponse.create(status).header(HttpHeaders.CONTENT_TYPE, contentType).body(body).build());
 			}))
 			.build();
+	}
+
+	@Test
+	void observationsNameTheEndpointWithoutTheQuery() {
+		TestObservationRegistry registry = TestObservationRegistry.create();
+		RestClient.Builder observed = RestClient.builder().observationRegistry(registry);
+		MockRestServiceServer.bindTo(observed)
+			.build()
+			.expect(requestTo(BASE_URL + "/models?q=a%2Bb"))
+			.andRespond(withSuccess("{\"data\":[]}", MediaType.APPLICATION_JSON));
+
+		OpenRouterApi.builder()
+			.apiKey("test-key")
+			.baseUrl(BASE_URL)
+			.restClientBuilder(observed)
+			.build()
+			.models(Map.of("q", "a+b"));
+
+		TestObservationRegistryAssert.assertThat(registry)
+			.hasObservationWithNameEqualTo("http.client.requests")
+			.that()
+			.hasLowCardinalityKeyValue("uri", "/api/v1/models");
+	}
+
+	@Test
+	void endpointModelsNeverLeavesTheBaseUrl() {
+		for (String endpoint : List.of("https://example.test", "//example.test", "images")) {
+			assertThatThrownBy(() -> this.api.endpointModels(endpoint)).isInstanceOf(IllegalArgumentException.class);
+		}
 	}
 
 	@Test

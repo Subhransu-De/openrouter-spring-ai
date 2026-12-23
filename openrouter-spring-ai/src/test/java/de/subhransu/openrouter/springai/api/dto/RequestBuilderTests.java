@@ -134,4 +134,31 @@ class RequestBuilderTests {
 			.withMessage("input must be set");
 	}
 
+	@Test
+	void speechBuilderSetsEveryComponent() {
+		List<ContentPart> references = List.of(ContentPart.text("reference"));
+		SpeechRequest expected = new SpeechRequest("model", "input", "voice", "mp3", 1.5, "calm", PROVIDER, "user",
+				"session", Map.of("trace_id", "id"), references, "url", true, "sse", List.of("word"));
+
+		SpeechRequest built = SpeechRequest.builder()
+			.model("model")
+			.input("input")
+			.voice("voice")
+			.responseFormat("mp3")
+			.speed(1.5)
+			.instructions("calm")
+			.provider(PROVIDER)
+			.user("user")
+			.sessionId("session")
+			.trace(Map.of("trace_id", "id"))
+			.inputReferences(references)
+			.outputDelivery("url")
+			.separateTracks(true)
+			.streamFormat("sse")
+			.timestampGranularities(List.of("word"))
+			.build();
+
+		assertThat(built).isEqualTo(expected);
+	}
+
 }

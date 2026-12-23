@@ -46,20 +46,31 @@ class OpenRouterApiSpeechContractTests {
 		.build();
 
 	@Test
-	void timingsAndTracksComeBackAsJson() {
+	void timingsComeBackWithADownloadUrl() {
 		this.server.expect(requestTo(URI))
+			.andExpect(jsonPath("$.output_delivery").value("url"))
 			.andExpect(jsonPath("$.timestamp_granularities[0]").value("word"))
 			.andRespond(withSuccess("""
 					{"url":"https://example.test/a.mp3","expires_at":1748458800,"media_type":"audio/mpeg",
-					 "words":[{"text":"Hello","start":0,"end":0.42}],
-					 "tracks":[{"type":"bgm","description":"music","audio":"AQID","media_type":"audio/mpeg"}]}
+					 "words":[{"text":"Hello","start":0,"end":0.42}]}
 					""", MediaType.APPLICATION_JSON));
 
-		SpeechResponse response = this.api.speechResponse(request("url", null));
+		assertThat(this.api
+			.speechResponse(request().outputDelivery("url").timestampGranularities(List.of("word")).build()))
+			.isEqualTo(new SpeechResponse(null, "audio/mpeg", "https://example.test/a.mp3", 1748458800L,
+					List.of(new SpeechResponse.Timing("Hello", 0.0, 0.42)), null, null));
+	}
 
-		assertThat(response).isEqualTo(new SpeechResponse(null, "audio/mpeg", "https://example.test/a.mp3", 1748458800L,
-				List.of(new SpeechResponse.Timing("Hello", 0.0, 0.42)), null,
-				List.of(new SpeechResponse.Track("bgm", "music", "AQID", "audio/mpeg", null, null))));
+	@Test
+	void separatedTracksComeBackOneByOne() {
+		this.server.expect(requestTo(URI))
+			.andExpect(jsonPath("$.separate_tracks").value(true))
+			.andRespond(withSuccess("""
+					{"tracks":[{"type":"bgm","description":"music","audio":"AQID","media_type":"audio/mpeg"}]}
+					""", MediaType.APPLICATION_JSON));
+
+		assertThat(this.api.speechResponse(request().voice(null).separateTracks(true).build()).tracks())
+			.containsExactly(new SpeechResponse.Track("bgm", "music", "AQID", "audio/mpeg", null, null));
 	}
 
 	@Test
@@ -67,7 +78,7 @@ class OpenRouterApiSpeechContractTests {
 		this.server.expect(requestTo(URI))
 			.andRespond(withSuccess(new byte[] { 1, 2, 3 }, MediaType.parseMediaType("audio/mpeg")));
 
-		assertThat(this.api.speechResponse(request("url", null)))
+		assertThat(this.api.speechResponse(request().outputDelivery("url").build()))
 			.isEqualTo(new SpeechResponse("AQID", "audio/mpeg", null, null, null, null, null));
 	}
 
@@ -77,7 +88,7 @@ class OpenRouterApiSpeechContractTests {
 			.andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
 				.body("{\"error\":{\"code\":400,\"message\":\"unknown voice\"}}"));
 
-		assertThatThrownBy(() -> this.api.speechResponse(request("url", null)))
+		assertThatThrownBy(() -> this.api.speechResponse(request().outputDelivery("url").build()))
 			.isInstanceOf(OpenRouterHttpFailure.class)
 			.hasMessageContaining("400 BAD_REQUEST");
 	}
@@ -89,7 +100,7 @@ class OpenRouterApiSpeechContractTests {
 		String done = "data: {\"type\":\"speech.audio.done\",\"media_type\":\"audio/mpeg\",\"usage\":{\"input_characters\":2}}\n\n";
 		String error = "data: {\"type\":\"error\",\"error\":{\"message\":\"provider failed\"}}\n\n";
 
-		StepVerifier.create(events(delta + timings + done).speechEvents(request(null, "sse")))
+		StepVerifier.create(events(delta + timings + done).speechEvents(request().streamFormat("sse").build()))
 			.assertNext(event -> assertThat(event.audio()).isEqualTo("AQID"))
 			.assertNext(event -> assertThat(event.words()).containsExactly(new SpeechResponse.Timing("Hi", 0.0, 0.2)))
 			.assertNext(event -> {
@@ -98,13 +109,13 @@ class OpenRouterApiSpeechContractTests {
 			})
 			.expectComplete()
 			.verify(Duration.ofSeconds(5));
-		StepVerifier.create(events(delta + error).speechEvents(request(null, "sse")))
+		StepVerifier.create(events(delta + error).speechEvents(request().streamFormat("sse").build()))
 			.expectNextCount(1)
 			.assertNext(event -> assertThat(event.error().message()).isEqualTo("provider failed"))
 			.expectComplete()
 			.verify(Duration.ofSeconds(5));
 		for (String truncated : List.of(delta, delta + "data: [DONE]\n\n")) {
-			StepVerifier.create(events(truncated).speechEvents(request(null, "sse")))
+			StepVerifier.create(events(truncated).speechEvents(request().streamFormat("sse").build()))
 				.expectNextCount(1)
 				.expectError(OpenRouterTruncatedResponseException.class)
 				.verify(Duration.ofSeconds(5));
@@ -113,7 +124,7 @@ class OpenRouterApiSpeechContractTests {
 
 	@Test
 	void eventsAreNotMistakenForAudioBytes() {
-		StepVerifier.create(events("data: {}\n\n").speechStream(request(null, "sse")))
+		StepVerifier.create(events("data: {}\n\n").speechStream(request().streamFormat("sse").build()))
 			.expectError(OpenRouterProtocolException.class)
 			.verify(Duration.ofSeconds(5));
 	}
@@ -123,7 +134,7 @@ class OpenRouterApiSpeechContractTests {
 		this.server.expect(requestTo(URI))
 			.andRespond(withSuccess("{\"error\":{\"message\":\"Failed\"}}", MediaType.APPLICATION_JSON));
 
-		assertThatThrownBy(() -> this.api.speechResponse(request("url", null)))
+		assertThatThrownBy(() -> this.api.speechResponse(request().outputDelivery("url").build()))
 			.isInstanceOf(OpenRouterProtocolException.class)
 			.hasMessageContaining("requires audio, url or tracks");
 	}
@@ -132,7 +143,7 @@ class OpenRouterApiSpeechContractTests {
 	void eventsAreNotReturnedAsBase64Audio() {
 		this.server.expect(requestTo(URI)).andRespond(withSuccess("data: {}\n\n", MediaType.TEXT_EVENT_STREAM));
 
-		assertThatThrownBy(() -> this.api.speechResponse(request(null, "sse")))
+		assertThatThrownBy(() -> this.api.speechResponse(request().streamFormat("sse").build()))
 			.isInstanceOf(OpenRouterProtocolException.class);
 	}
 
@@ -148,9 +159,8 @@ class OpenRouterApiSpeechContractTests {
 			.build();
 	}
 
-	private static SpeechRequest request(String outputDelivery, String streamFormat) {
-		return new SpeechRequest("synthetic/speech", "Hello", "alloy", "mp3", null, null, null, null, null, null, null,
-				outputDelivery, null, streamFormat, List.of("word"));
+	private static SpeechRequest.Builder request() {
+		return SpeechRequest.builder().model("synthetic/speech").input("Hello").voice("alloy");
 	}
 
 }

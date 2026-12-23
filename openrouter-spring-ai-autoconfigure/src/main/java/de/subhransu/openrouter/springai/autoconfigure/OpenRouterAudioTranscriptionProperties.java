@@ -98,6 +98,7 @@ public class OpenRouterAudioTranscriptionProperties {
 	/**
 	 * Provider preferences that OpenRouter applies to audio requests.
 	 */
+	@NestedConfigurationProperty
 	private final OpenRouterAudioProviderProperties provider = new OpenRouterAudioProviderProperties();
 
 	/**

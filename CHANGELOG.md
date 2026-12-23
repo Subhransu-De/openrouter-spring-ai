@@ -20,13 +20,14 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - Image options `responseFormat("url")`, `user`, `markup`, `imageEditDetails`, `frameCount` and `frameDurationMs`, all but the edit details also as properties. `OpenRouterImageGenerationMetadata.imageEditDetails()` returns the state to continue an edit with. See [Images](docs/images.md#image-url).
 - Speech and transcription requests take the provider preferences `order`, `ignore` and `allowFallbacks`, which were rejected before, and `providerExtraBody` for `only`, `zdr` and `options`.
 - `inputReferences` on `OpenRouterAudioSpeechOptions` for voice cloning, and `prompt` on `OpenRouterAudioTranscriptionOptions`.
-- `OpenRouterApi.speechResponse(...)` for speech with timings, a download URL or separated tracks, and `speechEvents(...)` for speech as events. See [Timings, download links and tracks](docs/audio.md#timings-download-links-and-tracks).
+- `SpeechRequest.builder()`, with `OpenRouterApi.speechResponse(...)` for speech with timings, a download URL or separated tracks, and `speechEvents(...)` for speech as events. See [Timings, download links and tracks](docs/audio.md#timings-download-links-and-tracks).
 - `assets` and `reference_date` on the low-level `DecisionsRequest`, and every answer field of the question types that Spring AI does not have. See [Other question types](docs/decisions.md#other-question-types).
 - `OpenRouterApi` methods for rerank, the model catalogue, `/generation`, `/credits`, `/key`, videos, asynchronous image and speech jobs, and batches. See [Other endpoints](docs/endpoints.md).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed
 
+- The `provider` properties of speech and transcription, such as `spring.ai.openrouter.audio.speech.provider.data-collection`, are in the configuration metadata, so IDEs complete them, and they bind in a native image.
 - Streams with logprobs, reasoning, reasoning details, refusals or annotations no longer cost more for each chunk received. A 4,000-token logprobs stream took 4.7 s and allocated 10 GiB in the mapper; it now takes 35 ms.
 
 ## [0.4.0](https://github.com/Subhransu-De/openrouter-spring-ai/releases/tag/v0.4.0) - 2026-11-29

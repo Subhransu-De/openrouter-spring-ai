@@ -160,6 +160,9 @@ class OpenRouterImageModelTests {
 		assertThat(response.getResult().getOutput().getUrl()).isEqualTo("https://example.test/out.png");
 		assertThat(OpenRouterImageGenerationMetadata.from(response.getResult()).imageEditDetails())
 			.containsExactly(state);
+		assertThatThrownBy(
+				() -> OpenRouterImageGenerationMetadata.from(response.getResult()).imageEditDetails().clear())
+			.isInstanceOf(UnsupportedOperationException.class);
 		assertThat(response.getMetadata().<Long>get("openrouter.image.expires_at")).isEqualTo(1750086400L);
 		fixture.server().verify();
 	}

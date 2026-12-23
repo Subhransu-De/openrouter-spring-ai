@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.image;
 
+import de.subhransu.openrouter.springai.support.OptionSnapshots;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +22,11 @@ import org.springframework.ai.image.ImageGenerationMetadata;
  */
 public record OpenRouterImageGenerationMetadata(@Nullable String mediaType, @Nullable Integer partialImageIndex,
 		@Nullable List<Map<String, @Nullable Object>> imageEditDetails) implements ImageGenerationMetadata {
+
+	public OpenRouterImageGenerationMetadata {
+		imageEditDetails = imageEditDetails == null ? null
+				: imageEditDetails.stream().map(OptionSnapshots::map).toList();
+	}
 
 	/**
 	 * Creates metadata without edit state.
