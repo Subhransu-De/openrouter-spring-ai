@@ -7,11 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Response of {@code POST /rerank}, with the best document first.
- *
- * @author Subhransu De
- */
+// Response of POST /rerank, with the best document first.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record RerankResponse(@Nullable String id, @Nullable String model, @Nullable String provider,

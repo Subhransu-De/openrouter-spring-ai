@@ -26,17 +26,13 @@ public record SpeechResponse(@Nullable String audio, @JsonProperty("media_type")
 		@Nullable String url, @JsonProperty("expires_at") @Nullable Long expiresAt, @Nullable List<Timing> words,
 		@Nullable List<Timing> characters, @Nullable List<Track> tracks) {
 
-	/**
-	 * When a word or character is spoken, in seconds from the start of the audio.
-	 */
+	// When a word or character is spoken, in seconds from the start of the audio.
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	@JsonInclude(Include.NON_NULL)
 	public record Timing(@Nullable String text, @Nullable Double start, @Nullable Double end) {
 	}
 
-	/**
-	 * One separated track. The type is speaker, sfx, bgm or composite.
-	 */
+	// One separated track. The type is speaker, sfx, bgm or composite.
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	@JsonInclude(Include.NON_NULL)
 	public record Track(@Nullable String type, @Nullable String description, @Nullable String audio,

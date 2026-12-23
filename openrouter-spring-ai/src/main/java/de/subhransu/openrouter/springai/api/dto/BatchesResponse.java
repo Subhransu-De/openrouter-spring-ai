@@ -7,12 +7,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/**
- * One page of batches, with the newest first. Pass {@code lastId} as {@code after} to
- * read the next page.
- *
- * @author Subhransu De
- */
+// One page of batches, with the newest first. Pass lastId as after to read the next
+// page.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record BatchesResponse(@Nullable List<BatchResponse> data, @JsonProperty("last_id") @Nullable String lastId,

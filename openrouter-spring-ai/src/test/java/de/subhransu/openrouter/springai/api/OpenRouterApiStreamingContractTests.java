@@ -561,7 +561,7 @@ class OpenRouterApiStreamingContractTests {
 		// single SSE data payload (multiple "data:" lines in one event). The parser's
 		// newline re-split turns each line back into its own chunk instead of failing
 		// on the concatenated payload. This pins the deliberate defensive behavior in
-		// OpenRouterApi#decodeStream.
+		// EventStreamDecoder#decode.
 		String sse = """
 				data: {"id":"gen-1","object":"chat.completion.chunk","model":"openai/gpt-5.4-mini","choices":[{"index":0,"delta":{"content":"first"}}]}
 				data: {"id":"gen-1","object":"chat.completion.chunk","model":"openai/gpt-5.4-mini","choices":[{"index":0,"delta":{"content":"second"}}]}

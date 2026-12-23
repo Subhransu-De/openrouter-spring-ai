@@ -1,6 +1,7 @@
 package de.subhransu.openrouter.springai.api.dto;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import java.util.Map;
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * {@code resolution} or {@code input_references}
  * @author Subhransu De
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record VideosRequest(String model, @Nullable String prompt,
 		@JsonAnyGetter @Nullable Map<String, @Nullable Object> parameters) {

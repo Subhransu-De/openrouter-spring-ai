@@ -10,12 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Response of {@code GET /models/{author}/{slug}/endpoints}: the providers that serve a
- * model.
- *
- * @author Subhransu De
- */
+// Response of GET /models/{author}/{slug/endpoints}: the providers that serve a model.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record ModelEndpointsResponse(@Nullable Data data) {

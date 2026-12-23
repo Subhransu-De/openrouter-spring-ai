@@ -191,7 +191,7 @@ class OpenRouterChatOptionsRobustnessTests {
 			.parallelToolCalls(true)
 			.toolStrict(true)
 			.toolChoice("auto")
-			.serverTools(OpenRouterServerTool.of("openrouter:web_search"))
+			.serverTools(List.of(OpenRouterServerTool.of("openrouter:web_search")))
 			.provider(new OpenRouterProviderPreferences(true, false, "deny", List.of("openai"), List.of("azure"),
 					List.of("fp16"), "throughput"))
 			.reasoning(new OpenRouterReasoningOptions("high", null, false, true, null, null, null))

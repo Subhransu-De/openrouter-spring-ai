@@ -7,12 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/**
- * One page of batch results. Pass {@code nextCursor} as {@code cursor} to read the next
- * page.
- *
- * @author Subhransu De
- */
+// One page of batch results. Pass nextCursor as cursor to read the next page.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record BatchResultsResponse(@Nullable List<BatchResponse.Result> data,

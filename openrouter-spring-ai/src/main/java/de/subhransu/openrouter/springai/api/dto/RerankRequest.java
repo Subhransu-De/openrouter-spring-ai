@@ -31,9 +31,7 @@ public record RerankRequest(String model, String query, List<?> documents,
 		this(model, query, documents, topN, null, null, null, null);
 	}
 
-	/**
-	 * A document with an image, as a URL or a data URL, for the models that read images.
-	 */
+	// A document with an image, as a URL or a data URL, for the models that read images.
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	@JsonInclude(Include.NON_NULL)
 	public record Document(@Nullable String text, @Nullable String image) {

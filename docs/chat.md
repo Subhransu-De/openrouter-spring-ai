@@ -147,8 +147,9 @@ String answer =
         .options(
             OpenRouterChatOptions.builder()
                 .serverTools(
-                    new OpenRouterServerTool("openrouter:web_search", Map.of("max_results", 3)),
-                    OpenRouterServerTool.of("openrouter:datetime")))
+                    List.of(
+                        new OpenRouterServerTool("openrouter:web_search", Map.of("max_results", 3)),
+                        OpenRouterServerTool.of("openrouter:datetime"))))
         .call()
         .content();
 ```

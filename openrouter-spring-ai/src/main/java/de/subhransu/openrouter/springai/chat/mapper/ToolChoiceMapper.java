@@ -36,8 +36,7 @@ final class ToolChoiceMapper {
 		if (node.isString() && Set.of("auto", "none", "required").contains(node.stringValue())) {
 			return mode(node.stringValue(), !tools.isEmpty() || !serverTools.isEmpty());
 		}
-		if (!responses && node.isString()
-				&& serverTools.stream().map(OpenRouterServerTool::type).anyMatch(node.stringValue()::equals)) {
+		if (!responses && namesServerTool(node, serverTools)) {
 			return Map.of("type", node.stringValue());
 		}
 		String name = functionName(node);
@@ -52,6 +51,11 @@ final class ToolChoiceMapper {
 				"toolChoice " + OptionChecks.describe(original.isString() ? original.stringValue() : original)
 						+ " is not supported; use auto, none, required or a named function "
 						+ "({type:function,name:...} or {type:function,function:{name:...}})");
+	}
+
+	private static boolean namesServerTool(JsonNode node, List<OpenRouterServerTool> serverTools) {
+		return node.isString()
+				&& serverTools.stream().map(OpenRouterServerTool::type).anyMatch(node.stringValue()::equals);
 	}
 
 	private static @Nullable String mode(String mode, boolean hasTools) {

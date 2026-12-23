@@ -8,12 +8,8 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * One event of a speech stream with {@code stream_format=sse}: a base64 audio chunk,
- * timings, the end of the audio, or an error.
- *
- * @author Subhransu De
- */
+// One event of a speech stream with stream_format=sse: a base64 audio chunk, timings,
+// the end of the audio, or an error.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record SpeechStreamEvent(@Nullable String type, @Nullable String audio,

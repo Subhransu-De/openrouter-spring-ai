@@ -467,7 +467,7 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 	private static @Nullable Map<String, String> mergeHeaders(@Nullable Map<String, String> defaults,
 			@Nullable Map<String, String> runtime) {
 		if (defaults == null || runtime == null) {
-			return runtime != null ? runtime : defaults;
+			return value(runtime, defaults);
 		}
 		Map<String, String> merged = new LinkedCaseInsensitiveMap<>(defaults.size() + runtime.size(), Locale.ROOT);
 		merged.putAll(defaults);
@@ -782,10 +782,6 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 		public Builder serverTools(@Nullable List<OpenRouterServerTool> serverTools) {
 			this.options.serverTools = copyList(OptionChecks.noNullElements("serverTools", serverTools));
 			return this;
-		}
-
-		public Builder serverTools(OpenRouterServerTool... serverTools) {
-			return serverTools(List.of(serverTools));
 		}
 
 		/**

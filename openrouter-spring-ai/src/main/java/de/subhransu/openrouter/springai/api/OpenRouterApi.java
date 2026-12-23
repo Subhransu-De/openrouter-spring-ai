@@ -36,26 +36,18 @@ import de.subhransu.openrouter.springai.api.dto.TranscriptionResponse;
 import de.subhransu.openrouter.springai.errors.OpenRouterDiagnosticSanitizer;
 import de.subhransu.openrouter.springai.errors.OpenRouterHttpExceptionFactory;
 import de.subhransu.openrouter.springai.errors.OpenRouterLimitExceededException;
-import de.subhransu.openrouter.springai.errors.OpenRouterTruncatedResponseException;
 import de.subhransu.openrouter.springai.errors.OpenRouterProtocolException;
 import de.subhransu.openrouter.springai.internal.StreamRetries;
 import de.subhransu.openrouter.springai.support.OptionChecks;
 import java.io.ByteArrayOutputStream;
-import java.io.ByteArrayInputStream;
-import java.io.SequenceInputStream;
-import java.util.Collections;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.ParameterizedTypeReference;
@@ -66,7 +58,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.http.codec.AbstractJacksonDecoder;
 import org.springframework.http.codec.DecoderHttpMessageReader;
@@ -77,10 +68,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Flux;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.DeserializationFeature;
 
 public class OpenRouterApi {
 
@@ -111,9 +99,9 @@ public class OpenRouterApi {
 
 	private final boolean customObjectMapper;
 
-	private final StreamEventBinder eventBinder;
+	private final EventStreamDecoder eventStreamDecoder;
 
-	private final @Nullable BlockingResponseDecoder responseDecoder;
+	private final BlockingResponseReader responseReader;
 
 	private final OpenRouterHttpExceptionFactory httpExceptionFactory;
 
@@ -134,7 +122,7 @@ public class OpenRouterApi {
 		String baseUrl = StringUtils.hasText(builder.baseUrl) ? builder.baseUrl : DEFAULT_BASE_URL;
 		this.objectMapper = builder.objectMapper;
 		this.customObjectMapper = builder.customObjectMapper;
-		this.eventBinder = new StreamEventBinder(this.objectMapper, !this.customObjectMapper);
+		this.eventStreamDecoder = new EventStreamDecoder(this.objectMapper, !this.customObjectMapper);
 		this.httpExceptionFactory = new OpenRouterHttpExceptionFactory(this.objectMapper, builder.apiKey,
 				Clock.systemUTC());
 		this.diagnosticSanitizer = OpenRouterDiagnosticSanitizer.forApiKey(builder.apiKey);
@@ -147,8 +135,8 @@ public class OpenRouterApi {
 				"Maximum error body size must be less than Integer.MAX_VALUE");
 		this.maxResponseBodyBytes = builder.maxResponseBodyBytes;
 		this.maxErrorBodyBytes = builder.maxErrorBodyBytes;
-		this.responseDecoder = this.customObjectMapper ? null
-				: new BlockingResponseDecoder(this.objectMapper, this.maxResponseBodyBytes);
+		this.responseReader = new BlockingResponseReader(this.objectMapper, !this.customObjectMapper,
+				this.maxResponseBodyBytes, this.maxErrorBodyBytes);
 
 		// Blocking timeouts belong to the request factory. Auto-configuration installs
 		// a timeout-configured factory on its own builder clone; programmatic callers
@@ -514,8 +502,8 @@ public class OpenRouterApi {
 
 	private <T> T exchange(String uri, RestClient.RequestHeadersSpec<?> outgoing, Class<T> responseType,
 			OpenRouterHttpExceptionFactory errors) {
-		return TransportFailures.blocking(uri,
-				() -> outgoing.exchange((httpRequest, response) -> readResponse(uri, response, responseType, errors)));
+		return TransportFailures.blocking(uri, () -> outgoing
+			.exchange((httpRequest, response) -> this.responseReader.read(uri, response, responseType, errors)));
 	}
 
 	private RestClient.RequestBodySpec post(String uri, Object request) {
@@ -527,61 +515,6 @@ public class OpenRouterApi {
 	private <T> T blockingPost(String uri, Object request, Class<T> responseType, Map<String, String> headers) {
 		return exchange(uri, post(uri, request).headers(requestHeaders(headers)), responseType,
 				this.httpExceptionFactory.redacting(headers.values()));
-	}
-
-	private <T> T readResponse(String uri, ClientHttpResponse response, Class<T> responseType,
-			OpenRouterHttpExceptionFactory errors) throws IOException {
-		HttpStatusCode statusCode = response.getStatusCode();
-		if (this.responseDecoder != null && !statusCode.isError()) {
-			return this.responseDecoder.decode(uri, statusCode, response.getBody(), responseType);
-		}
-		return readBlockingResponse(uri, response, responseType, errors);
-	}
-
-	private <T> T readBlockingResponse(String uri, ClientHttpResponse response, Class<T> responseType,
-			OpenRouterHttpExceptionFactory errors) throws IOException {
-		BoundedBody body = checkedBody(uri, response, errors);
-		try {
-			T decoded = body.decode(this.objectMapper, responseType);
-			if (decoded == null) {
-				throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.EMPTY_BODY, uri,
-						"Null OpenRouter " + uri + " response");
-			}
-			return decoded;
-		}
-		catch (JacksonException ex) {
-			throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.DECODE, uri,
-					"Failed to decode OpenRouter " + uri + " response", ex);
-		}
-	}
-
-	/**
-	 * Read a non-empty success body within the response limit, or throw the classified
-	 * error for an error status.
-	 */
-	private BoundedBody checkedBody(String uri, ClientHttpResponse response, OpenRouterHttpExceptionFactory errors)
-			throws IOException {
-		HttpStatusCode statusCode = response.getStatusCode();
-		int limit = statusCode.isError() ? this.maxErrorBodyBytes : this.maxResponseBodyBytes;
-		BoundedBody body = BoundedBody.read(response.getBody(), limit);
-		if (body.exceeded()) {
-			if (statusCode.isError()) {
-				String excerpt = new String(body.bytes(), StandardCharsets.UTF_8);
-				throw errors.createErrorBodyLimit(uri, statusCode, excerpt, limit, limit + 1L);
-			}
-			throw new OpenRouterLimitExceededException(
-					OpenRouterLimitExceededException.Limit.BLOCKING_RESPONSE_BODY_BYTES, limit, limit + 1L, uri,
-					statusCode, null, null);
-		}
-		if (statusCode.isError()) {
-			String errorBody = new String(body.bytes(), StandardCharsets.UTF_8);
-			throw errors.create(uri, statusCode, response.getHeaders(), errorBody);
-		}
-		if (body.size() == 0) {
-			throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.EMPTY_BODY, uri,
-					"Empty OpenRouter " + uri + " response");
-		}
-		return body;
 	}
 
 	public Flux<ChatCompletionChunk> chatCompletionStream(ChatCompletionRequest request) {
@@ -629,8 +562,8 @@ public class OpenRouterApi {
 				if (first != null && first.images() != null) {
 					return body.concatMapIterable(item -> completedEvents(Objects.requireNonNull(item.images())));
 				}
-				return decodeStream(body.map(item -> Objects.requireNonNull(item.event())), ImagesStreamEvent.class,
-						IMAGES);
+				return this.eventStreamDecoder.decode(body.map(item -> Objects.requireNonNull(item.event())),
+						ImagesStreamEvent.class, IMAGES);
 			})
 			.onErrorMap(error -> TransportFailures.stream(IMAGES, this.maxResponseBodyBytes, error));
 	}
@@ -697,7 +630,7 @@ public class OpenRouterApi {
 			.onStatus(HttpStatusCode::isError, response -> streamingError(uri, response, errors))
 			.bodyToFlux(STRING_SSE_TYPE)
 			.transform(this::applyTimeout)
-			.transform(events -> decodeStream(events, eventType, uri))
+			.transform(events -> this.eventStreamDecoder.decode(events, eventType, uri))
 			.onErrorMap(error -> TransportFailures.stream(uri, this.maxResponseBodyBytes, error));
 	}
 
@@ -739,111 +672,6 @@ public class OpenRouterApi {
 		return this.timeout != null ? flux.timeout(this.timeout) : flux;
 	}
 
-	private Flux<String> eventData(Flux<ServerSentEvent<String>> events) {
-		return events.<String>handle((event, sink) -> {
-			String data = event.data();
-			if (StringUtils.hasText(data)) {
-				sink.next(data);
-			}
-		});
-	}
-
-	// Spring owns SSE framing. Only split the legacy coalesced-line format when
-	// its first line is already a complete JSON object (or a raw data: line).
-	private List<String> streamPayloads(String payload) {
-		String data = payload.trim();
-		int newline = data.indexOf('\n');
-		if (newline < 0) {
-			return List.of(data);
-		}
-		String firstLine = data.substring(0, newline).trim();
-		if (!this.customObjectMapper && "{".equals(firstLine)) {
-			return List.of(data);
-		}
-		if (!firstLine.startsWith("data:") && !"[DONE]".equals(firstLine)) {
-			try {
-				if (!this.objectMapper.reader()
-					.with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-					.readTree(firstLine)
-					.isObject()) {
-					return List.of(data);
-				}
-			}
-			catch (JacksonException ex) {
-				return List.of(data);
-			}
-		}
-		return Arrays.asList(data.split("\n"));
-	}
-
-	private <T> Flux<T> decodeStream(Flux<ServerSentEvent<String>> events, Class<T> eventType, String uri) {
-		return Flux.defer(() -> {
-			AtomicBoolean protocolTerminated = new AtomicBoolean();
-			ObjectReader reader = this.eventBinder.reader(eventType);
-			return eventData(events).concatMapIterable(this::streamPayloads)
-				.map(String::trim)
-				.map(line -> line.startsWith("data:") ? line.substring(5).trim() : line)
-				.filter(StringUtils::hasText)
-				// Termination belongs to the whole subscription, not an individual
-				// payload.
-				.takeWhile(line -> {
-					if ("[DONE]".equals(line)) {
-						// Responses requires its own terminal event before transport EOF.
-						if (eventType != ResponsesStreamEvent.class) {
-							protocolTerminated.set(true);
-						}
-						return false;
-					}
-					return true;
-				})
-				.map(line -> readEvent(line, reader, eventType, uri))
-				.doOnNext(event -> {
-					if (isTerminalEvent(event) || event instanceof ChatCompletionChunk chunk && chunk.error() != null) {
-						protocolTerminated.set(true);
-					}
-				})
-				// Preserve final metadata and errors for the model-layer mappers.
-				.takeUntil(this::isTerminalEvent)
-				.concatWith(Flux.defer(() -> !protocolTerminated.get()
-						? Flux.error(new OpenRouterTruncatedResponseException(
-								eventType.getSimpleName() + " stream ended before protocol termination"))
-						: Flux.empty()));
-		});
-	}
-
-	private boolean isTerminalEvent(Object event) {
-		if (event instanceof ResponsesStreamEvent response) {
-			var type = response.type();
-			return "response.completed".equals(type) || "response.failed".equals(type)
-					|| "response.incomplete".equals(type) || "error".equals(type)
-					|| type != null && type.endsWith(".error");
-		}
-		if (event instanceof SpeechStreamEvent speech) {
-			return SpeechStreamEvent.DONE.equals(speech.type()) || SpeechStreamEvent.ERROR.equals(speech.type());
-		}
-		// A completed image is not the end of the request; image SSE ends at [DONE].
-		return event instanceof ImagesStreamEvent image && ImagesStreamEvent.ERROR.equals(image.type());
-	}
-
-	private <T> T readEvent(String line, @Nullable ObjectReader reader, Class<T> eventType, String uri) {
-		try {
-			T event = this.eventBinder.bind(line, reader, eventType, uri);
-			if (event instanceof ResponsesStreamEvent response && "response.done".equals(response.type())) {
-				throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.CONTRACT, uri,
-						"Legacy response.done is unsupported; expected response.completed, "
-								+ "response.incomplete, or response.failed");
-			}
-			if (event instanceof ChatCompletionChunk chunk) {
-				StreamEventBinder.validateChunk(chunk, uri);
-			}
-			return event;
-		}
-		catch (JacksonException ex) {
-			throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.DECODE, uri,
-					"Failed to decode OpenRouter stream chunk", ex);
-		}
-	}
-
 	private record ImageStreamBody(@Nullable ServerSentEvent<String> event, @Nullable ImagesResponse images) {
 	}
 
@@ -855,9 +683,10 @@ public class OpenRouterApi {
 
 		byte[] speech(SpeechRequest request) {
 			return exchange(request, (httpRequest, response) -> {
-				BoundedBody body = checkedBody(SPEECH, response, OpenRouterApi.this.httpExceptionFactory);
+				byte[] audio = OpenRouterApi.this.responseReader.bytes(SPEECH, response,
+						OpenRouterApi.this.httpExceptionFactory);
 				requireMedia(SPEECH, response.getHeaders().getContentType());
-				return body.bytes();
+				return audio;
 			});
 		}
 
@@ -865,10 +694,12 @@ public class OpenRouterApi {
 			return exchange(request, (httpRequest, response) -> {
 				MediaType contentType = response.getHeaders().getContentType();
 				if (response.getStatusCode().isError() || isJson(contentType)) {
-					return readResponse(SPEECH, response, SpeechResponse.class,
+					return OpenRouterApi.this.responseReader.read(SPEECH, response, SpeechResponse.class,
 							OpenRouterApi.this.httpExceptionFactory);
 				}
-				byte[] audio = checkedBody(SPEECH, response, OpenRouterApi.this.httpExceptionFactory).bytes();
+				requireMedia(SPEECH, contentType);
+				byte[] audio = OpenRouterApi.this.responseReader.bytes(SPEECH, response,
+						OpenRouterApi.this.httpExceptionFactory);
 				return new SpeechResponse(Base64.getEncoder().encodeToString(audio),
 						contentType != null ? contentType.toString() : null, null, null, null, null, null);
 			});
@@ -930,36 +761,6 @@ public class OpenRouterApi {
 			}
 		}
 
-	}
-
-	private record BoundedBody(List<byte[]> chunks, int size, boolean exceeded) {
-
-		private static BoundedBody read(InputStream input, int limit) throws IOException {
-			List<byte[]> chunks = new ArrayList<>();
-			int size = 0;
-			while (size <= limit) {
-				int requested = Math.min(chunks.isEmpty() ? 1024 : 8192, limit + 1 - size);
-				byte[] chunk = input.readNBytes(requested);
-				if (chunk.length > 0) {
-					chunks.add(chunk);
-					size += chunk.length;
-				}
-				if (chunk.length < requested) {
-					break;
-				}
-			}
-			return new BoundedBody(chunks, size, size > limit);
-		}
-
-		private <T> T decode(ObjectMapper objectMapper, Class<T> responseType) throws IOException {
-			return objectMapper.readValue(chunks.size() == 1 ? chunks.get(0) : bytes(), responseType);
-		}
-
-		private byte[] bytes() throws IOException {
-			return new SequenceInputStream(
-					Collections.enumeration(chunks.stream().map(ByteArrayInputStream::new).toList()))
-				.readNBytes(exceeded ? size - 1 : size);
-		}
 	}
 
 	public static final class Builder {

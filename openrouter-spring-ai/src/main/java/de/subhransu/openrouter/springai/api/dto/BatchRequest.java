@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -19,6 +20,7 @@ import org.jspecify.annotations.Nullable;
  * @param requests the requests
  * @author Subhransu De
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 @JsonPropertyOrder({ "endpoint", "model", "provider", "callback_url", "requests" })
 public record BatchRequest(String endpoint, String model, @Nullable ProviderPreferences provider,
@@ -30,6 +32,7 @@ public record BatchRequest(String endpoint, String model, @Nullable ProviderPref
 	 * @param customId your id for the request, which its result repeats
 	 * @param body the request, such as a {@link ChatCompletionRequest}
 	 */
+	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Item(@JsonProperty("custom_id") String customId, Object body) {
 	}
 }

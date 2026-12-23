@@ -9,11 +9,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Response of {@code GET /key}: the limits and the usage of the API key that asks.
- *
- * @author Subhransu De
- */
+// Response of GET /key: the limits and the usage of the API key that asks.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record KeyResponse(@Nullable Key data) {

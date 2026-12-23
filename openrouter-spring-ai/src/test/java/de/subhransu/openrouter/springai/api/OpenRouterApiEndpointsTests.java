@@ -53,7 +53,7 @@ import reactor.test.StepVerifier;
 @Tag("api.request")
 class OpenRouterApiEndpointsTests {
 
-	private static final String BASE_URL = "https://openrouter.ai/api/v1";
+	private static final String BASE_URL = "https://openrouter.test/api/v1";
 
 	private static final String MODEL = "synthetic/model:free";
 
@@ -65,6 +65,7 @@ class OpenRouterApiEndpointsTests {
 
 	private final OpenRouterApi api = OpenRouterApi.builder()
 		.apiKey("test-key")
+		.baseUrl(BASE_URL)
 		.restClientBuilder(this.restClientBuilder)
 		.build();
 
@@ -248,6 +249,7 @@ class OpenRouterApiEndpointsTests {
 			String body) {
 		return OpenRouterApi.builder()
 			.apiKey("test-key")
+			.baseUrl(BASE_URL)
 			.webClientBuilder(WebClient.builder().exchangeFunction(request -> {
 				sent.set(request);
 				return Mono.just(

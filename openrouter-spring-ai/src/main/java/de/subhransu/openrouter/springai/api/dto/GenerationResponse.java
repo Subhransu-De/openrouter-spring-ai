@@ -9,11 +9,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Response of {@code GET /generation}: what one earlier request used and cost.
- *
- * @author Subhransu De
- */
+// Response of GET /generation: what one earlier request used and cost.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record GenerationResponse(@Nullable Generation data) {

@@ -9,18 +9,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Response of {@code GET /credits}.
- *
- * @author Subhransu De
- */
+// Response of GET /credits.
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record CreditsResponse(@Nullable Credits data) {
 
-	/**
-	 * The credits of the account in USD: everything bought and everything used.
-	 */
+	// The credits of the account in USD: everything bought and everything used.
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	@JsonInclude(Include.NON_NULL)
 	public record Credits(@JsonProperty("total_credits") @Nullable Double totalCredits,

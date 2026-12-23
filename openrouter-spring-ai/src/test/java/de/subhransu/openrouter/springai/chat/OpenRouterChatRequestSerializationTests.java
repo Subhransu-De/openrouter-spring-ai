@@ -865,7 +865,8 @@ class OpenRouterChatRequestSerializationTests {
 	void serverToolsFollowTheFunctionToolsInBothModes() {
 		OpenRouterServerTool search = new OpenRouterServerTool("openrouter:web_search",
 				Map.of("max_results", 3, "allowed_domains", List.of("example.com")));
-		OpenRouterChatOptions options = base().serverTools(search, OpenRouterServerTool.of("openrouter:datetime"))
+		OpenRouterChatOptions options = base()
+			.serverTools(List.of(search, OpenRouterServerTool.of("openrouter:datetime")))
 			.build();
 		JsonNode expected = this.objectMapper.readTree("""
 				[{"type":"openrouter:web_search",
@@ -883,7 +884,8 @@ class OpenRouterChatRequestSerializationTests {
 	@Test
 	void toolChoiceCountsServerToolsAndNamesOneOnlyInChatCompletions() {
 		List<Message> messages = List.of(new UserMessage("hi"));
-		OpenRouterChatOptions.Builder search = base().serverTools(OpenRouterServerTool.of("openrouter:web_search"));
+		OpenRouterChatOptions.Builder search = base()
+			.serverTools(List.of(OpenRouterServerTool.of("openrouter:web_search")));
 		OpenRouterChatOptions required = search.toolChoice("required").build();
 		assertThat(serializeChat(required, messages, List.of()).path("tool_choice").stringValue())
 			.isEqualTo("required");

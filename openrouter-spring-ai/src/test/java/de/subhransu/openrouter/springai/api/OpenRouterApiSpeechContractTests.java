@@ -31,7 +31,9 @@ import reactor.test.StepVerifier;
 @Tag("api.request")
 class OpenRouterApiSpeechContractTests {
 
-	private static final String URI = "https://openrouter.ai/api/v1/audio/speech";
+	private static final String BASE_URL = "https://openrouter.test/api/v1";
+
+	private static final String URI = BASE_URL + "/audio/speech";
 
 	private final RestClient.Builder restClientBuilder = RestClient.builder();
 
@@ -39,6 +41,7 @@ class OpenRouterApiSpeechContractTests {
 
 	private final OpenRouterApi api = OpenRouterApi.builder()
 		.apiKey("test-key")
+		.baseUrl(BASE_URL)
 		.restClientBuilder(this.restClientBuilder)
 		.build();
 
@@ -113,9 +116,18 @@ class OpenRouterApiSpeechContractTests {
 			.verify(Duration.ofSeconds(5));
 	}
 
+	@Test
+	void eventsAreNotReturnedAsBase64Audio() {
+		this.server.expect(requestTo(URI)).andRespond(withSuccess("data: {}\n\n", MediaType.TEXT_EVENT_STREAM));
+
+		assertThatThrownBy(() -> this.api.speechResponse(request(null, "sse")))
+			.isInstanceOf(OpenRouterProtocolException.class);
+	}
+
 	private static OpenRouterApi events(String body) {
 		return OpenRouterApi.builder()
 			.apiKey("test-key")
+			.baseUrl(BASE_URL)
 			.webClientBuilder(WebClient.builder()
 				.exchangeFunction(request -> Mono.just(ClientResponse.create(HttpStatus.OK)
 					.header(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_EVENT_STREAM_VALUE)
