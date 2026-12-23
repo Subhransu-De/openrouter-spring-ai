@@ -70,7 +70,10 @@ OpenRouterImageGenerationMetadata metadata = OpenRouterImageGenerationMetadata.f
 String reference =
     image.getUrl() != null
         ? image.getUrl()
-        : "data:" + metadata.mediaType() + ";base64," + image.getB64Json();
+        : "data:"
+            + Objects.requireNonNullElse(metadata.mediaType(), "image/png")
+            + ";base64,"
+            + image.getB64Json();
 ImageResponse edited =
     imageModel.call(
         new ImagePrompt(
@@ -81,7 +84,7 @@ ImageResponse edited =
                 .build()));
 ```
 
-`imageEditDetails()` is `null` when the provider sends no state. `markup` takes a transparent PNG overlay that marks where to edit.
+`imageEditDetails()` is `null` when the provider sends no state, and `mediaType()` when it sends no media type. `markup` takes a transparent PNG overlay that marks where to edit.
 
 ## Options
 
