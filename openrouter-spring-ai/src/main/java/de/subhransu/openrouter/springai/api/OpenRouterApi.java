@@ -45,6 +45,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -432,7 +433,7 @@ public class OpenRouterApi {
 	}
 
 	/**
-	 * Start a batch of requests that run within 24 hours. Poll it with
+	 * Start a batch of requests that run in the background. Poll it with
 	 * {@link #batch(String)}.
 	 * @param request the batch request
 	 * @return the accepted batch
@@ -443,8 +444,8 @@ public class OpenRouterApi {
 
 	/**
 	 * List batches, newest first.
-	 * @param query the filters by wire name, such as {@code status}, {@code limit} or
-	 * {@code after}, or an empty map
+	 * @param query the filters by wire name, such as {@code limit}, {@code after} or
+	 * {@code status}, which takes a list for more than one, or an empty map
 	 * @return one page of batches
 	 */
 	public BatchesResponse batches(Map<String, ?> query) {
@@ -489,7 +490,8 @@ public class OpenRouterApi {
 	private <T> T get(String path, Map<String, ?> query, Class<T> responseType) {
 		return exchange(path, this.restClient.get().uri(builder -> {
 			builder.path(path);
-			query.keySet().forEach(name -> builder.queryParam(name, "{" + name + "}"));
+			query.forEach((name, value) -> builder.queryParam(name,
+					value instanceof Collection<?> values ? values : List.of("{" + name + "}")));
 			return builder.build(query);
 		}), responseType, this.httpExceptionFactory);
 	}
@@ -694,8 +696,8 @@ public class OpenRouterApi {
 			return exchange(request, (httpRequest, response) -> {
 				MediaType contentType = response.getHeaders().getContentType();
 				if (response.getStatusCode().isError() || isJson(contentType)) {
-					return OpenRouterApi.this.responseReader.read(SPEECH, response, SpeechResponse.class,
-							OpenRouterApi.this.httpExceptionFactory);
+					return requireContent(OpenRouterApi.this.responseReader.read(SPEECH, response, SpeechResponse.class,
+							OpenRouterApi.this.httpExceptionFactory));
 				}
 				requireMedia(SPEECH, contentType);
 				byte[] audio = OpenRouterApi.this.responseReader.bytes(SPEECH, response,
@@ -726,7 +728,7 @@ public class OpenRouterApi {
 				catch (OpenRouterProtocolException ex) {
 					return response.releaseBody().then(Mono.<byte[]>error(ex)).flux();
 				}
-				return response.bodyToFlux(DataBuffer.class).map(MediaExchange::bytes);
+				return response.bodyToFlux(byte[].class);
 			})
 				.transform(OpenRouterApi.this::applyTimeout)
 				.filter(bytes -> bytes.length > 0)
@@ -736,15 +738,12 @@ public class OpenRouterApi {
 				.onErrorMap(error -> TransportFailures.stream(uri, OpenRouterApi.this.maxResponseBodyBytes, error));
 		}
 
-		private static byte[] bytes(DataBuffer buffer) {
-			try {
-				byte[] bytes = new byte[buffer.readableByteCount()];
-				buffer.read(bytes);
-				return bytes;
+		private static SpeechResponse requireContent(SpeechResponse response) {
+			if (response.audio() == null && response.url() == null && response.tracks() == null) {
+				throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.MISSING_FIELD, SPEECH,
+						"OpenRouter speech response requires audio, url or tracks");
 			}
-			finally {
-				DataBufferUtils.release(buffer);
-			}
+			return response;
 		}
 
 		private static boolean isJson(@Nullable MediaType contentType) {

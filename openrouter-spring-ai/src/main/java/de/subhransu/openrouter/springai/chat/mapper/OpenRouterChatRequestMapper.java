@@ -241,7 +241,13 @@ public final class OpenRouterChatRequestMapper {
 		return tools.isEmpty() ? null : tools;
 	}
 
-	private @Nullable ProviderPreferences mapProvider(@Nullable OpenRouterProviderPreferences provider,
+	/**
+	 * Maps the provider preferences together with the fields that have no typed one.
+	 * @param provider the typed preferences
+	 * @param extraBody the other fields by wire name
+	 * @return the wire object, or {@code null} when nothing is set
+	 */
+	public static @Nullable ProviderPreferences mapProvider(@Nullable OpenRouterProviderPreferences provider,
 			@Nullable Map<String, @Nullable Object> extraBody) {
 		if (provider == null) {
 			return extraBody == null || extraBody.isEmpty() ? null
@@ -252,7 +258,7 @@ public final class OpenRouterChatRequestMapper {
 				provider.sort(), extraBody);
 	}
 
-	private @Nullable ReasoningOptions mapReasoning(@Nullable OpenRouterReasoningOptions reasoning) {
+	static @Nullable ReasoningOptions mapReasoning(@Nullable OpenRouterReasoningOptions reasoning) {
 		if (reasoning == null) {
 			return null;
 		}

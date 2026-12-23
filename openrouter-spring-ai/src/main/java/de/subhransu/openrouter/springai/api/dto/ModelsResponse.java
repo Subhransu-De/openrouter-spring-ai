@@ -15,11 +15,14 @@ import org.jspecify.annotations.Nullable;
  *
  * @param data the models
  * @param totalCount how many models match, when the endpoint pages its answer
+ * @param extensions every other field by wire name, such as {@code links} to the next
+ * page
  * @author Subhransu De
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
-public record ModelsResponse(@Nullable List<Model> data, @JsonProperty("total_count") @Nullable Integer totalCount) {
+public record ModelsResponse(@Nullable List<Model> data, @JsonProperty("total_count") @Nullable Integer totalCount,
+		@JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
 
 	/**
 	 * One model.

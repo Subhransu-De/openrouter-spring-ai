@@ -2,6 +2,7 @@ package de.subhransu.openrouter.springai.audio.mapper;
 
 import de.subhransu.openrouter.springai.api.dto.ProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
+import de.subhransu.openrouter.springai.chat.mapper.OpenRouterChatRequestMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,20 +22,17 @@ final class AudioProviderMapper {
 
 	static @Nullable ProviderPreferences map(@Nullable OpenRouterProviderPreferences provider,
 			@Nullable Map<String, @Nullable Object> extraBody, String endpoint) {
-		if (provider == null) {
-			return extraBody == null || extraBody.isEmpty() ? null
-					: new ProviderPreferences(null, null, null, null, null, null, null, extraBody);
-		}
 		List<String> unsupported = new ArrayList<>();
-		add(unsupported, "requireParameters", provider.requireParameters());
-		add(unsupported, "quantizations", provider.quantizations());
-		add(unsupported, "sort", provider.sort());
+		if (provider != null) {
+			add(unsupported, "requireParameters", provider.requireParameters());
+			add(unsupported, "quantizations", provider.quantizations());
+			add(unsupported, "sort", provider.sort());
+		}
 		if (!unsupported.isEmpty()) {
 			throw new IllegalArgumentException("OpenRouter " + endpoint + " does not apply provider "
 					+ String.join(", ", unsupported) + "; unset it");
 		}
-		return new ProviderPreferences(provider.allowFallbacks(), null, provider.dataCollection(), provider.order(),
-				provider.ignore(), null, null, extraBody);
+		return OpenRouterChatRequestMapper.mapProvider(provider, extraBody);
 	}
 
 	private static void add(List<String> unsupported, String name, @Nullable Object value) {

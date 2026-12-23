@@ -6,10 +6,12 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-// Response of POST /decisions: one typed answer per question name.
+// Response of POST /decisions: one typed answer per question name. The extensions hold the
+// other fields, such as truncated and state_text, which the spans of an answer refer to.
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record DecisionsResponse(@Nullable String id, @Nullable String model, @Nullable String provider,
-		@Nullable Map<String, @Nullable Answer> answers, @Nullable Usage usage) {
+		@Nullable Map<String, @Nullable Answer> answers, @Nullable Usage usage,
+		@JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
 
 	/**
 	 * One answer. {@code type} names which value is set: {@code noul}, {@code choice} or

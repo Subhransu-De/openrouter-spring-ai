@@ -10,6 +10,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.audio.tts.TextToSpeechOptions;
 import org.springframework.ai.chat.messages.part.MessagePart;
+import org.springframework.util.CollectionUtils;
 
 /**
  * Options for OpenRouter's text-to-speech endpoint ({@code POST /audio/speech}). The
@@ -84,7 +85,9 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 
 	/**
 	 * Return these options with each value that the request options set replaced. A
-	 * request {@code provider} or {@code trace} replaces the default as a whole.
+	 * request {@code provider} or {@code trace} replaces the default as a whole. Request
+	 * {@code inputReferences} also replace the default voice, because some models reject
+	 * a request that has both.
 	 * @param runtimeOptions the request options, or {@code null}
 	 * @return the merged options
 	 */
@@ -92,8 +95,9 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 		if (runtimeOptions == null) {
 			return mutate().build();
 		}
+		boolean ownReferences = !CollectionUtils.isEmpty(runtimeOptions.inputReferences);
 		return mutate().model(value(runtimeOptions.model, this.model))
-			.voice(value(runtimeOptions.voice, this.voice))
+			.voice(ownReferences ? runtimeOptions.voice : value(runtimeOptions.voice, this.voice))
 			.format(value(runtimeOptions.format, this.format))
 			.speed(value(runtimeOptions.speed, this.speed))
 			.instructions(value(runtimeOptions.instructions, this.instructions))
@@ -246,8 +250,9 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 
 		/**
 		 * Set the reference content of a cloned or designed voice: WAV or MP3 clips as
-		 * bytes or data URLs, each optionally followed by a {@code TextPart} with its
-		 * transcript, or an image or video that the model supports.
+		 * bytes, data URLs or HTTP(S) URLs, each optionally followed by a
+		 * {@code TextPart} with its transcript, or an image or video that the model
+		 * supports.
 		 * @param inputReferences {@code MediaPart} and {@code TextPart} elements in
 		 * order, or {@code null}
 		 * @return this builder

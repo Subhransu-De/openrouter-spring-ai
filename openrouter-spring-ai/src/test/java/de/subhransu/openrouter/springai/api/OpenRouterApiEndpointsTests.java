@@ -97,6 +97,9 @@ class OpenRouterApiEndpointsTests {
 						"https://example.test/a.mp3"),
 				arguments(get, "/batches?status=completed", api -> api.batches(Map.of("status", "completed")).hasMore(),
 						"{\"data\":[{\"id\":\"b-1\",\"results\":null}],\"has_more\":true,\"last_id\":\"b-1\"}", true),
+				arguments(get, "/batches?status=validating&status=in_progress",
+						api -> api.batches(Map.of("status", List.of("validating", "in_progress"))).extensions(),
+						"{\"data\":[],\"first_id\":\"b-2\"}", Map.of("first_id", "b-2")),
 				arguments(get, "/batches/b-1", api -> api.batch("b-1").requestCounts(),
 						"{\"id\":\"b-1\",\"request_counts\":{\"total\":2,\"completed\":1,\"failed\":0}}",
 						new BatchResponse.Counts(2, 1, 0)),
@@ -193,6 +196,16 @@ class OpenRouterApiEndpointsTests {
 		assertThat(video.status()).isEqualTo("pending");
 		assertThat(video.pollingUrl()).isEqualTo("https://example.test/gen-1");
 		this.server.verify();
+	}
+
+	@Test
+	void videoParametersCannotReplaceTheModelOrPrompt() {
+		for (String name : List.of("model", "prompt")) {
+			Map<String, Object> parameters = Map.of(name, "other");
+			assertThatThrownBy(() -> new VideosRequest("synthetic/video", "a lighthouse", parameters))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("must not set model or prompt");
+		}
 	}
 
 	private void expectJob(String uri, String body, String response) {

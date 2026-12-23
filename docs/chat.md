@@ -154,7 +154,7 @@ String answer =
         .content();
 ```
 
-The parameters are the tool's own settings by wire name. OpenRouter charges for some server tools on top of the tokens. To force one in Chat Completions, set `toolChoice(Map.of("type", "openrouter:web_search"))`.
+The parameters are the tool's own settings by wire name. As properties they follow the same rules as [extra request fields](#extra-request-fields), so set a list in Java. OpenRouter charges for some server tools on top of the tokens. To force one in Chat Completions, set `toolChoice(Map.of("type", "openrouter:web_search"))`.
 
 ## Request mode and sampling
 

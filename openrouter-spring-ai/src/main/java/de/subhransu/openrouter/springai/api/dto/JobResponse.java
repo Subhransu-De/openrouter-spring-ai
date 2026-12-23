@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * use until they expire
  * @param url the signed download URL of the speech
  * @param expiresAt when the URLs expire, in Unix seconds
- * @param usage the usage and cost
+ * @param usage the usage by wire name, such as {@code cost}
  * @param error why the job failed
  * @param extensions every other field by wire name, such as {@code progress}
  * @author Subhransu De
@@ -33,6 +33,6 @@ import org.jspecify.annotations.Nullable;
 public record JobResponse(@Nullable String id, @Nullable String status,
 		@JsonProperty("polling_url") @Nullable String pollingUrl,
 		@JsonProperty("generation_id") @Nullable String generationId, @Nullable List<String> urls, @Nullable String url,
-		@JsonProperty("expires_at") @Nullable Long expiresAt, @Nullable Usage usage, @Nullable String error,
-		@JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
+		@JsonProperty("expires_at") @Nullable Long expiresAt, @Nullable Map<String, @Nullable Object> usage,
+		@Nullable String error, @JsonAnyGetter @JsonAnySetter @Nullable Map<String, @Nullable Object> extensions) {
 }

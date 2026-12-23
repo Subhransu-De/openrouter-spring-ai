@@ -1,6 +1,6 @@
 # Other endpoints
 
-OpenRouter endpoints that have no Spring AI interface: rerank, the model catalogue, generations, credits, the API key, videos, asynchronous jobs and batches. They are methods of `OpenRouterApi`, the low-level client that Boot creates. A response record has fields for the common values, and `extensions()` holds the rest by wire name.
+OpenRouter endpoints that have no Spring AI interface: rerank, the model catalogue, generations, credits, the API key, videos, asynchronous jobs and batches. They are methods of `OpenRouterApi`, the low-level client that Boot creates. A response record has fields for the common values, and `extensions()` holds the others by wire name.
 
 The examples use an injected `OpenRouterApi openRouterApi`. These methods do not retry.
 
@@ -93,6 +93,8 @@ if ("completed".equals(current.status())) {
 
 Which fields a model takes, such as `duration`, `resolution`, `input_references` or `callback_url`, is in `endpointModels("/videos")`. The status ends as `completed`, `failed`, `cancelled` or `expired`.
 
+A job is read from the client's base URL, so your key never goes to a URL out of a response. With [regional routing](https://openrouter.ai/docs/guides/features/in-region-routing), set `spring.ai.openrouter.base-url` to the regional address, such as `https://eu.openrouter.ai/api/v1`, for the job and its polls alike.
+
 ## Image and speech jobs
 
 The same for a request that is too slow to wait for. The result is a download link.
@@ -106,7 +108,7 @@ String url = openRouterApi.speechJob(job.id()).url(); // null until the job is c
 
 ## Batches
 
-Many requests to one endpoint and model, finished within 24 hours.
+Many requests to one endpoint and model that run in the background, usually within 24 hours.
 
 ```java
 BatchResponse batch =
@@ -114,10 +116,12 @@ BatchResponse batch =
         new BatchRequest(
             "/v1/chat/completions", "openai/gpt-5.4-mini", null, null,
             List.of(new BatchRequest.Item("ticket-1", chatCompletionRequest))));
-BatchResponse current = openRouterApi.batch(batch.id());
-for (BatchResponse.Result result : openRouterApi.batchResults(batch.id(), null).data()) {
-  Object body = result.response() != null ? result.response().get("body") : result.error();
+// Later, for example from a scheduled task:
+if ("completed".equals(openRouterApi.batch(batch.id()).status())) {
+  for (BatchResponse.Result result : openRouterApi.batchResults(batch.id(), null).data()) {
+    Object body = result.response() != null ? result.response().get("body") : result.error();
+  }
 }
 ```
 
-`batches(...)` lists batches, `cancelBatch(...)` stops one and `deleteBatch(...)` removes a finished one with its results. `batchResults(...)` reads one page; pass its `nextCursor()` to read the next.
+`batches(...)` lists batches, `cancelBatch(...)` stops one and `deleteBatch(...)` removes a finished one with its results. `batchResults(...)` reads one page; pass its `nextCursor()` to read the next. The requests are sent inline; a batch from a file in cloud storage (`input`) is not supported.

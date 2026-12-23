@@ -198,7 +198,8 @@ class OpenRouterExtensionTests {
 	@Tag("api.extensions")
 	@Test
 	void reservedAndChatOnlyKeysCannotBypassEitherEndpoint() {
-		for (String key : List.of("model", "messages", "input", "provider", "stream", "tools", "text", "stop")) {
+		for (String key : List.of("model", "messages", "input", "provider", "stream", "tools", "text", "stop",
+				"reasoning_effort")) {
 			assertThatThrownBy(() -> OpenRouterChatOptions.builder().extraBody(Map.of(key, false)))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessageContaining(key);

@@ -66,12 +66,14 @@ Send the image back with its edit state.
 
 ```java
 Image image = response.getResult().getOutput();
+String reference =
+    image.getUrl() != null ? image.getUrl() : "data:image/png;base64," + image.getB64Json();
 ImageResponse edited =
     imageModel.call(
         new ImagePrompt(
             "now at night",
             OpenRouterImageOptions.builder()
-                .inputReferences(List.of("data:image/png;base64," + image.getB64Json()))
+                .inputReferences(List.of(reference))
                 .imageEditDetails(
                     OpenRouterImageGenerationMetadata.from(response.getResult()).imageEditDetails())
                 .build()));

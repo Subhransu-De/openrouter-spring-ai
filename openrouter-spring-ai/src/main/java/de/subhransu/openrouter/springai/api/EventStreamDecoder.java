@@ -87,8 +87,9 @@ final class EventStreamDecoder {
 				// payload.
 				.takeWhile(line -> {
 					if ("[DONE]".equals(line)) {
-						// Responses requires its own terminal event before transport EOF.
-						if (eventType != ResponsesStreamEvent.class) {
+						// Responses and speech require their own terminal event before
+						// transport EOF.
+						if (eventType != ResponsesStreamEvent.class && eventType != SpeechStreamEvent.class) {
 							protocolTerminated.set(true);
 						}
 						return false;

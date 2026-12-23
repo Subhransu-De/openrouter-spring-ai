@@ -175,10 +175,13 @@ class WireContractKeyTests {
 
 	@Test
 	void aDecisionAnswerKeepsTheFieldsOfOtherQuestionTypes() {
-		DecisionsResponse response = this.json.readValue("""
-				{"answers":{"due":{"type":"extract_date","value":"2026-10-02","confidence":0.9,"p_null":0.01}}}
-				""", DecisionsResponse.class);
+		DecisionsResponse response = this.json.readValue(
+				"""
+						{"truncated":true,"answers":{"due":{"type":"extract_date","value":"2026-10-02","confidence":0.9,"p_null":0.01}}}
+						""",
+				DecisionsResponse.class);
 
+		assertThat(response.extensions()).isEqualTo(Map.of("truncated", true));
 		DecisionsResponse.Answer due = response.answers().get("due");
 		assertThat(due.confidence()).isEqualTo(0.9);
 		assertThat(due.extensions()).isEqualTo(Map.of("value", "2026-10-02", "p_null", 0.01));

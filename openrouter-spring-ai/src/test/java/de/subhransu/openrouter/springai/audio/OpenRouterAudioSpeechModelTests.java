@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.net.URI;
 import org.springframework.ai.chat.messages.part.MediaPart;
+import org.springframework.ai.chat.messages.part.MessagePart;
 import org.springframework.ai.chat.messages.part.TextPart;
 import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.content.Media;
@@ -163,6 +164,13 @@ class OpenRouterAudioSpeechModelTests {
 				[{"type":"input_audio","input_audio":{"data":"AQID","format":"wav"}},
 				 {"type":"text","text":"I used to rule the world."}]
 				"""));
+		model.call(new TextToSpeechPrompt("Hi.",
+				OpenRouterAudioSpeechOptions.builder()
+					.inputReferences(List.of(MediaPart.of(new Media(MimeTypeUtils.parseMimeType("audio/mpeg"),
+							URI.create("https://example.test/voice.mp3")))))
+					.build()));
+		assertThat(this.requests.get(1).path("input_references")).isEqualTo(this.json
+			.readTree("[{\"type\":\"input_audio\",\"input_audio\":{\"url\":\"https://example.test/voice.mp3\"}}]"));
 		assertThatThrownBy(() -> OpenRouterAudioSpeechOptions.builder().providerExtraBody(Map.of("order", List.of())))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("use the typed option instead");
@@ -170,6 +178,21 @@ class OpenRouterAudioSpeechModelTests {
 				OpenRouterAudioSpeechOptions.builder().inputReferences(List.of(ReasoningPart.of("thinking"))).build())))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("accept TextPart and MediaPart");
+	}
+
+	@Test
+	void requestReferencesReplaceTheDefaultVoice() {
+		OpenRouterAudioSpeechOptions defaults = OpenRouterAudioSpeechOptions.builder().voice("default-voice").build();
+		List<MessagePart> references = List.of(TextPart.of("A calm voice."));
+
+		assertThat(
+				defaults.merge(OpenRouterAudioSpeechOptions.builder().inputReferences(references).build()).getVoice())
+			.isNull();
+		assertThat(defaults
+			.merge(OpenRouterAudioSpeechOptions.builder().inputReferences(references).voice("own-voice").build())
+			.getVoice()).isEqualTo("own-voice");
+		assertThat(defaults.merge(OpenRouterAudioSpeechOptions.builder().inputReferences(List.of()).build()).getVoice())
+			.isEqualTo("default-voice");
 	}
 
 	@Test

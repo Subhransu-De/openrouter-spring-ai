@@ -103,10 +103,12 @@ class OpenRouterApiSpeechContractTests {
 			.assertNext(event -> assertThat(event.error().message()).isEqualTo("provider failed"))
 			.expectComplete()
 			.verify(Duration.ofSeconds(5));
-		StepVerifier.create(events(delta).speechEvents(request(null, "sse")))
-			.expectNextCount(1)
-			.expectError(OpenRouterTruncatedResponseException.class)
-			.verify(Duration.ofSeconds(5));
+		for (String truncated : List.of(delta, delta + "data: [DONE]\n\n")) {
+			StepVerifier.create(events(truncated).speechEvents(request(null, "sse")))
+				.expectNextCount(1)
+				.expectError(OpenRouterTruncatedResponseException.class)
+				.verify(Duration.ofSeconds(5));
+		}
 	}
 
 	@Test
@@ -114,6 +116,16 @@ class OpenRouterApiSpeechContractTests {
 		StepVerifier.create(events("data: {}\n\n").speechStream(request(null, "sse")))
 			.expectError(OpenRouterProtocolException.class)
 			.verify(Duration.ofSeconds(5));
+	}
+
+	@Test
+	void jsonWithoutAudioIsNotASuccess() {
+		this.server.expect(requestTo(URI))
+			.andRespond(withSuccess("{\"error\":{\"message\":\"Failed\"}}", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> this.api.speechResponse(request("url", null)))
+			.isInstanceOf(OpenRouterProtocolException.class)
+			.hasMessageContaining("requires audio, url or tracks");
 	}
 
 	@Test

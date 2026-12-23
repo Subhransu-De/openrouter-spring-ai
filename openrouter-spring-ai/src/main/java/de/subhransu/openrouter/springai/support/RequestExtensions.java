@@ -28,8 +28,8 @@ public final class RequestExtensions {
 			"temperature", "top_p", "top_k", "frequency_penalty", "presence_penalty", "repetition_penalty", "min_p",
 			"top_a", "max_tokens", "max_completion_tokens", "max_output_tokens", "stop", "seed", "user", "stream",
 			"response_format", "text", "tools", "tool_choice", "parallel_tool_calls", "provider", "reasoning",
-			"service_tier", "metadata", "route", "usage", "modalities", "image_config", "audio", "session_id", "trace",
-			"prompt_cache_options", "prediction");
+			"reasoning_effort", "service_tier", "metadata", "route", "usage", "modalities", "image_config", "audio",
+			"session_id", "trace", "prompt_cache_options", "prediction");
 
 	private static final Set<String> CHAT_ONLY = Set.of("logit_bias", "logprobs", "verbosity");
 

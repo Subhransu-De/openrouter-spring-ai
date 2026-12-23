@@ -6,8 +6,6 @@ import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import de.subhransu.openrouter.springai.api.dto.ProviderPreferences;
-import de.subhransu.openrouter.springai.api.dto.ReasoningOptions;
 import de.subhransu.openrouter.springai.api.dto.ResponsesContent;
 import de.subhransu.openrouter.springai.api.dto.ResponsesFunctionCallOutput;
 import de.subhransu.openrouter.springai.api.dto.ResponsesInputMessage;
@@ -15,8 +13,6 @@ import de.subhransu.openrouter.springai.api.dto.ResponsesRequest;
 import de.subhransu.openrouter.springai.api.dto.ResponsesTool;
 import de.subhransu.openrouter.springai.chat.OpenRouterChatOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterCacheBreakpoint;
-import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
-import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -83,8 +79,8 @@ public final class OpenRouterResponsesRequestMapper {
 			.presencePenalty(options.getPresencePenalty())
 			.stop(options.getStopSequences())
 			.metadata(options.getMetadata())
-			.provider(mapProvider(options.getProvider(), options.getProviderExtraBody()))
-			.reasoning(mapReasoning(options.getReasoning()))
+			.provider(OpenRouterChatRequestMapper.mapProvider(options.getProvider(), options.getProviderExtraBody()))
+			.reasoning(OpenRouterChatRequestMapper.mapReasoning(options.getReasoning()))
 			.route(options.getRoute())
 			.serviceTier(serviceTier != null ? serviceTier.value() : null)
 			.user(options.getUser())
@@ -226,25 +222,6 @@ public final class OpenRouterResponsesRequestMapper {
 			case USER, TOOL -> "user";
 			case SYSTEM -> throw new IllegalArgumentException("System messages map to instructions");
 		};
-	}
-
-	private @Nullable ProviderPreferences mapProvider(@Nullable OpenRouterProviderPreferences provider,
-			@Nullable Map<String, @Nullable Object> extraBody) {
-		if (provider == null) {
-			return extraBody == null || extraBody.isEmpty() ? null
-					: new ProviderPreferences(null, null, null, null, null, null, null, extraBody);
-		}
-		return new ProviderPreferences(provider.allowFallbacks(), provider.requireParameters(),
-				provider.dataCollection(), provider.order(), provider.ignore(), provider.quantizations(),
-				provider.sort(), extraBody);
-	}
-
-	private @Nullable ReasoningOptions mapReasoning(@Nullable OpenRouterReasoningOptions reasoning) {
-		if (reasoning == null) {
-			return null;
-		}
-		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(), reasoning.enabled(),
-				reasoning.summary(), reasoning.mode(), reasoning.context());
 	}
 
 }

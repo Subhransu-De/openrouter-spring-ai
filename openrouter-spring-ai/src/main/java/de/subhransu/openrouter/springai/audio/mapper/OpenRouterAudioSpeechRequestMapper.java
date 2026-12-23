@@ -11,6 +11,7 @@ import org.springframework.ai.audio.tts.TextToSpeechPrompt;
 import org.springframework.ai.chat.messages.part.MediaPart;
 import org.springframework.ai.chat.messages.part.MessagePart;
 import org.springframework.ai.chat.messages.part.TextPart;
+import org.springframework.ai.content.Media;
 import org.springframework.util.Assert;
 
 /**
@@ -33,13 +34,23 @@ public final class OpenRouterAudioSpeechRequestMapper {
 				inputReferences(options.getInputReferences()), null, null, null, null);
 	}
 
+	// Unlike chat, speech takes a clip as a URL.
+	private static ContentPart media(Media media) {
+		if ("audio".equals(media.getMimeType().getType()) && media.getData() instanceof String url
+				&& url.startsWith("http")) {
+			return new ContentPart("input_audio", null, null, null, null, new ContentPart.AudioInput(null, null, url),
+					null);
+		}
+		return MediaContentMapper.chat(media);
+	}
+
 	private static @Nullable List<ContentPart> inputReferences(@Nullable List<MessagePart> references) {
 		return references == null ? null : references.stream().map(reference -> {
 			if (reference instanceof TextPart text) {
 				return ContentPart.text(text.text());
 			}
 			if (reference instanceof MediaPart media) {
-				return MediaContentMapper.chat(media.media());
+				return media(media.media());
 			}
 			throw new IllegalArgumentException("Speech inputReferences accept TextPart and MediaPart, but found a "
 					+ reference.getClass().getSimpleName());

@@ -54,6 +54,8 @@ byte[] audio =
         .getOutput();
 ```
 
+The clip can also be an HTTP(S) URL. References on a request replace the default voice, because some models reject a request that has both.
+
 ## Timings, download links and tracks
 
 Spring AI's `Speech` holds only the audio, so use an injected `OpenRouterApi` when the answer is more than that.
