@@ -295,6 +295,41 @@ class OpenRouterApiEndpointsTests {
 	}
 
 	@Test
+	void idsKeepTheVariablesOfATemplatedBaseUrl() {
+		RestClient.Builder templated = RestClient.builder().defaultUriVariables(Map.of("host", "gateway.test"));
+		MockRestServiceServer templatedServer = MockRestServiceServer.bindTo(templated).build();
+		templatedServer.expect(requestTo("https://gateway.test/api/v1/model/synthetic/model%3Afree"))
+			.andRespond(withSuccess("{\"data\":{\"id\":\"synthetic/model\"}}", MediaType.APPLICATION_JSON));
+		templatedServer.expect(requestTo("https://gateway.test/api/v1/batches/b-1/results?cursor=n%2F1"))
+			.andRespond(withSuccess("{\"data\":[]}", MediaType.APPLICATION_JSON));
+		AtomicReference<ClientRequest> sent = new AtomicReference<>();
+		OpenRouterApi templatedApi = OpenRouterApi.builder()
+			.apiKey("test-key")
+			.baseUrl("https://{host}/api/v1")
+			.restClientBuilder(templated)
+			.webClientBuilder(WebClient.builder()
+				.defaultUriVariables(Map.of("host", "gateway.test"))
+				.exchangeFunction(request -> {
+					sent.set(request);
+					return Mono.just(ClientResponse.create(HttpStatus.OK)
+						.header(HttpHeaders.CONTENT_TYPE, "video/mp4")
+						.body("mp4")
+						.build());
+				}))
+			.build();
+
+		templatedApi.model(MODEL);
+		templatedApi.batchResults("b-1", "n/1");
+		StepVerifier.create(templatedApi.videoContent(JOB, 1))
+			.expectNextCount(1)
+			.expectComplete()
+			.verify(Duration.ofSeconds(5));
+
+		templatedServer.verify();
+		assertThat(sent.get().url()).hasToString("https://gateway.test/api/v1/videos/gen-vid-1/content?index=1");
+	}
+
+	@Test
 	void endpointModelsNeverLeavesTheBaseUrl() {
 		for (String endpoint : List.of("https://example.test", "//example.test", "images")) {
 			assertThatThrownBy(() -> this.api.endpointModels(endpoint)).isInstanceOf(IllegalArgumentException.class);

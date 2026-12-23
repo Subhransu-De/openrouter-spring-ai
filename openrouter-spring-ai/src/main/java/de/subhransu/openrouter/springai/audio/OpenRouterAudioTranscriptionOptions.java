@@ -92,7 +92,8 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 
 	/**
 	 * Return these options with each value that the request options set replaced. A
-	 * request list, {@code provider} or {@code trace} replaces the default as a whole.
+	 * request list, {@code provider} or {@code trace} replaces the default as a whole. A
+	 * request {@code providerExtraBody} is merged into the default by key.
 	 * @param runtimeOptions the request options, or {@code null}
 	 * @return the merged options
 	 */
@@ -111,7 +112,7 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 			.audioFormat(value(runtimeOptions.audioFormat, this.audioFormat))
 			.sendAudioUrl(value(runtimeOptions.sendAudioUrl, this.sendAudioUrl))
 			.provider(value(runtimeOptions.provider, this.provider))
-			.providerExtraBody(value(runtimeOptions.providerExtraBody, this.providerExtraBody))
+			.providerExtraBody(OptionSnapshots.merge(this.providerExtraBody, runtimeOptions.providerExtraBody))
 			.user(value(runtimeOptions.user, this.user))
 			.sessionId(value(runtimeOptions.sessionId, this.sessionId))
 			.trace(value(runtimeOptions.trace, this.trace))
@@ -352,7 +353,7 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 		/**
 		 * Set fields of the {@code provider} object that have no typed preference, by
 		 * wire name: {@code only}, {@code zdr} and {@code options}, which holds settings
-		 * keyed by provider slug. A request map replaces the default map.
+		 * keyed by provider slug. A request map is merged into the default map by key.
 		 * @param providerExtraBody the fields, or {@code null}
 		 * @return this builder
 		 */

@@ -203,6 +203,17 @@ class OpenRouterAudioSpeechModelTests {
 	}
 
 	@Test
+	void aRequestProviderExtraBodyKeepsTheOtherDefaultFields() {
+		OpenRouterAudioSpeechOptions defaults = OpenRouterAudioSpeechOptions.builder()
+			.providerExtraBody(Map.of("zdr", true, "only", List.of("provider-a")))
+			.build();
+
+		assertThat(defaults.merge(
+				OpenRouterAudioSpeechOptions.builder().providerExtraBody(Map.of("only", List.of("provider-b"))).build())
+			.getProviderExtraBody()).isEqualTo(Map.of("zdr", true, "only", List.of("provider-b")));
+	}
+
+	@Test
 	void unsetOptionalFieldsAreLeftOutOfTheRequest() {
 		model(exchange -> respond(exchange, 200, "audio/pcm", PCM)).call(new TextToSpeechPrompt("Hello."));
 

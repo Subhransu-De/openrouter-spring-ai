@@ -388,7 +388,7 @@ public class OpenRouterApi {
 	}
 
 	public JobResponse videoJob(String jobId) {
-		return exchange(HttpMethod.GET, "/videos/{jobId}", JobResponse.class, jobId);
+		return exchange(HttpMethod.GET, "/videos/{jobId}", JobResponse.class, Map.of("jobId", jobId));
 	}
 
 	/**
@@ -401,7 +401,7 @@ public class OpenRouterApi {
 		String uri = "/videos/{jobId}/content";
 		return this.mediaExchange.stream(uri,
 				this.webClient.get()
-					.uri(uri + "?index={index}", jobId, index)
+					.uri(uri + "?index={index}", Map.of("jobId", jobId, "index", index))
 					.accept(new MediaType("video", "*"), MediaType.APPLICATION_JSON));
 	}
 
@@ -417,7 +417,7 @@ public class OpenRouterApi {
 	}
 
 	public JobResponse imageJob(String jobId) {
-		return exchange(HttpMethod.GET, "/images/jobs/{jobId}", JobResponse.class, jobId);
+		return exchange(HttpMethod.GET, "/images/jobs/{jobId}", JobResponse.class, Map.of("jobId", jobId));
 	}
 
 	/**
@@ -432,7 +432,7 @@ public class OpenRouterApi {
 	}
 
 	public JobResponse speechJob(String jobId) {
-		return exchange(HttpMethod.GET, "/audio/speech/jobs/{jobId}", JobResponse.class, jobId);
+		return exchange(HttpMethod.GET, "/audio/speech/jobs/{jobId}", JobResponse.class, Map.of("jobId", jobId));
 	}
 
 	/**
@@ -455,8 +455,14 @@ public class OpenRouterApi {
 		return get("/batches", query, BatchesResponse.class);
 	}
 
+	/**
+	 * Read a batch. A finished batch holds all its results inline, which can pass the
+	 * maximum response body size, so poll {@link #batchResults(String, String)} for them.
+	 * @param batchId the batch id
+	 * @return the batch
+	 */
 	public BatchResponse batch(String batchId) {
-		return exchange(HttpMethod.GET, "/batches/{id}", BatchResponse.class, batchId);
+		return exchange(HttpMethod.GET, "/batches/{id}", BatchResponse.class, Map.of("id", batchId));
 	}
 
 	/**
@@ -467,13 +473,14 @@ public class OpenRouterApi {
 	 * @return one page of results
 	 */
 	public BatchResultsResponse batchResults(String batchId, @Nullable String cursor) {
-		return cursor == null ? exchange(HttpMethod.GET, "/batches/{id}/results", BatchResultsResponse.class, batchId)
-				: exchange(HttpMethod.GET, "/batches/{id}/results?cursor={cursor}", BatchResultsResponse.class, batchId,
-						cursor);
+		return cursor == null
+				? exchange(HttpMethod.GET, "/batches/{id}/results", BatchResultsResponse.class, Map.of("id", batchId))
+				: exchange(HttpMethod.GET, "/batches/{id}/results?cursor={cursor}", BatchResultsResponse.class,
+						Map.of("id", batchId, "cursor", cursor));
 	}
 
 	public BatchResponse cancelBatch(String batchId) {
-		return exchange(HttpMethod.POST, "/batches/{id}/cancel", BatchResponse.class, batchId);
+		return exchange(HttpMethod.POST, "/batches/{id}/cancel", BatchResponse.class, Map.of("id", batchId));
 	}
 
 	/**
@@ -482,12 +489,13 @@ public class OpenRouterApi {
 	 * @return where its data was deleted
 	 */
 	public BatchDeletion deleteBatch(String batchId) {
-		return exchange(HttpMethod.DELETE, "/batches/{id}", BatchDeletion.class, batchId);
+		return exchange(HttpMethod.DELETE, "/batches/{id}", BatchDeletion.class, Map.of("id", batchId));
 	}
 
 	// A missing slug fails URI expansion before a request is sent.
-	private static Object[] authorAndSlug(String modelId) {
-		return modelId.split("/", 2);
+	private static Map<String, String> authorAndSlug(String modelId) {
+		String[] parts = modelId.split("/", 2);
+		return parts.length < 2 ? Map.of("author", parts[0]) : Map.of("author", parts[0], "slug", parts[1]);
 	}
 
 	private <T> T get(String path, Map<String, ?> query, Class<T> responseType) {
@@ -498,8 +506,9 @@ public class OpenRouterApi {
 		}), responseType, this.httpExceptionFactory);
 	}
 
-	// Errors name the template, so no job or model id ends up in them.
-	private <T> T exchange(HttpMethod method, String uri, Class<T> responseType, Object... uriVariables) {
+	// Errors name the template, so no job or model id ends up in them. Named variables
+	// keep the default URI variables of a templated base URL.
+	private <T> T exchange(HttpMethod method, String uri, Class<T> responseType, Map<String, ?> uriVariables) {
 		return exchange(uri, this.restClient.method(method).uri(uri, uriVariables), responseType,
 				this.httpExceptionFactory);
 	}

@@ -161,6 +161,7 @@ class OpenRouterAudioTranscriptionModelTests {
 			.sessionId("default-session")
 			.trace(OpenRouterTrace.builder().traceName("garage").build())
 			.provider(OpenRouterProviderPreferences.builder().dataCollection("deny").build())
+			.providerExtraBody(Map.of("zdr", true))
 			.build());
 		fixture.expectSuccess(JSON_RESPONSE);
 
@@ -169,6 +170,7 @@ class OpenRouterAudioTranscriptionModelTests {
 					OpenRouterAudioTranscriptionOptions.builder()
 						.sessionId("request-session")
 						.trace(OpenRouterTrace.builder().traceId("run-7").metadata(Map.of("bay", "3")).build())
+						.providerExtraBody(Map.of("only", List.of("provider-a")))
 						.build()));
 
 		JsonNode request = this.requests.get(0);
@@ -177,7 +179,9 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThat(request.path("user").asString()).isEqualTo("synthetic-user");
 		assertThat(request.path("session_id").asString()).isEqualTo("request-session");
 		assertThat(request.path("trace")).isEqualTo(JSON.readTree("{\"trace_id\":\"run-7\",\"bay\":\"3\"}"));
-		assertThat(request.path("provider")).isEqualTo(JSON.readTree("{\"data_collection\":\"deny\"}"));
+		// A request providerExtraBody is merged into the default one by key.
+		assertThat(request.path("provider"))
+			.isEqualTo(JSON.readTree("{\"data_collection\":\"deny\",\"zdr\":true,\"only\":[\"provider-a\"]}"));
 	}
 
 	@Test

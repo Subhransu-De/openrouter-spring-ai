@@ -87,7 +87,8 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 	 * Return these options with each value that the request options set replaced. A
 	 * request {@code provider} or {@code trace} replaces the default as a whole. A
 	 * request {@code voice} or {@code inputReferences} replaces both defaults, because
-	 * some models reject a request that has both.
+	 * some models reject a request that has both. A request {@code providerExtraBody} is
+	 * merged into the default by key.
 	 * @param runtimeOptions the request options, or {@code null}
 	 * @return the merged options
 	 */
@@ -104,7 +105,7 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 			.inputReferences(ownVoice ? runtimeOptions.inputReferences
 					: value(runtimeOptions.inputReferences, this.inputReferences))
 			.provider(value(runtimeOptions.provider, this.provider))
-			.providerExtraBody(value(runtimeOptions.providerExtraBody, this.providerExtraBody))
+			.providerExtraBody(OptionSnapshots.merge(this.providerExtraBody, runtimeOptions.providerExtraBody))
 			.user(value(runtimeOptions.user, this.user))
 			.sessionId(value(runtimeOptions.sessionId, this.sessionId))
 			.trace(value(runtimeOptions.trace, this.trace))
@@ -279,7 +280,7 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 		/**
 		 * Set fields of the {@code provider} object that have no typed preference, by
 		 * wire name: {@code only}, {@code zdr} and {@code options}, which holds settings
-		 * keyed by provider slug. A request map replaces the default map.
+		 * keyed by provider slug. A request map is merged into the default map by key.
 		 * @param providerExtraBody the fields, or {@code null}
 		 * @return this builder
 		 */

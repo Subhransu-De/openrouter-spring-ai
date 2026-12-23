@@ -116,12 +116,15 @@ BatchResponse batch =
         new BatchRequest(
             "/v1/chat/completions", "openai/gpt-5.4-mini", null, null,
             List.of(new BatchRequest.Item("ticket-1", chatCompletionRequest))));
-// Later, for example from a scheduled task:
-if ("completed".equals(openRouterApi.batch(batch.id()).status())) {
-  for (BatchResponse.Result result : openRouterApi.batchResults(batch.id(), null).data()) {
+// Later, for example from a scheduled task. Until the batch ends, this fails with HTTP 409.
+String cursor = null;
+do {
+  BatchResultsResponse page = openRouterApi.batchResults(batch.id(), cursor);
+  for (BatchResponse.Result result : page.data()) {
     Object body = result.response() != null ? result.response().get("body") : result.error();
   }
-}
+  cursor = page.nextCursor();
+} while (cursor != null);
 ```
 
-`batches(...)` lists batches, `cancelBatch(...)` stops one and `deleteBatch(...)` removes a finished one with its results. `batchResults(...)` reads one page; pass its `nextCursor()` to read the next. The requests are sent inline; a batch from a file in cloud storage (`input`) is not supported.
+Poll `batchResults(...)`, not `batch(...)`: a finished batch holds all its results inline, which can pass the response size limit. `batches(...)` lists batches, `cancelBatch(...)` stops one and `deleteBatch(...)` removes a finished one with its results. The requests are sent inline; a batch from a file in cloud storage (`input`) is not supported.
