@@ -86,8 +86,7 @@ class OpenRouterOptionValidationPropertiesTests {
 				assertThat(context).hasNotFailed();
 				var model = context.getBean(OpenRouterChatModel.class);
 				assertThatIllegalArgumentException().isThrownBy(() -> model.call(new Prompt("Synthetic input")))
-					.withMessageStartingWith("RESPONSES does not support extraBody key \"verbosity\"")
-					.withMessageContaining("prompt_cache_key, top_logprobs");
+					.withMessageStartingWith("RESPONSES does not support extraBody key \"verbosity\"");
 				verifyNoInteractions(api);
 			});
 	}

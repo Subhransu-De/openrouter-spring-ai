@@ -1,5 +1,6 @@
 package de.subhransu.openrouter.springai.chat.mapper;
 
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import de.subhransu.openrouter.springai.support.OptionChecks;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -20,10 +21,10 @@ final class ToolChoiceMapper {
 	/**
 	 * Maps a tool choice to the endpoint's wire shape. Without tools, auto and none mean
 	 * nothing and are left out; required and a named function cannot be met and are
-	 * rejected.
+	 * rejected. Only Chat Completions can name a server tool, by its type.
 	 */
 	static @Nullable Object map(@Nullable Object choice, boolean responses, ObjectMapper mapper,
-			List<ToolDefinition> tools) {
+			List<ToolDefinition> tools, List<OpenRouterServerTool> serverTools) {
 		if (choice == null) {
 			return null;
 		}
@@ -33,7 +34,10 @@ final class ToolChoiceMapper {
 			node = node.path("type");
 		}
 		if (node.isString() && Set.of("auto", "none", "required").contains(node.stringValue())) {
-			return mode(node.stringValue(), tools);
+			return mode(node.stringValue(), !tools.isEmpty() || !serverTools.isEmpty());
+		}
+		if (!responses && namesServerTool(node, serverTools)) {
+			return Map.of("type", node.stringValue());
 		}
 		String name = functionName(node);
 		if (name != null) {
@@ -49,13 +53,18 @@ final class ToolChoiceMapper {
 						+ "({type:function,name:...} or {type:function,function:{name:...}})");
 	}
 
-	private static @Nullable String mode(String mode, List<ToolDefinition> tools) {
-		if (!tools.isEmpty()) {
+	private static boolean namesServerTool(JsonNode node, List<OpenRouterServerTool> serverTools) {
+		return node.isString()
+				&& serverTools.stream().map(OpenRouterServerTool::type).anyMatch(node.stringValue()::equals);
+	}
+
+	private static @Nullable String mode(String mode, boolean hasTools) {
+		if (hasTools) {
 			return mode;
 		}
 		if ("required".equals(mode)) {
 			throw new IllegalArgumentException("toolChoice \"required\" needs at least one tool, but the request "
-					+ "has none; add tool callbacks or unset toolChoice");
+					+ "has none; add tool callbacks or server tools, or unset toolChoice");
 		}
 		return null;
 	}

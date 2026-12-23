@@ -1,5 +1,5 @@
 /**
- * Experimental decision model and options for OpenRouter's alpha Decisions API.
+ * Decision model and options for OpenRouter's Decisions API.
  */
 @NullMarked
 package de.subhransu.openrouter.springai.decision;

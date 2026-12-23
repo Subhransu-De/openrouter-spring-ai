@@ -17,7 +17,7 @@ public record TranscriptionRequest(String model, @JsonProperty("input_audio") In
 		@JsonProperty("timestamp_granularities") @Nullable List<String> timestampGranularities,
 		@Nullable Boolean diarize, @Nullable List<String> keyterms, @Nullable ProviderPreferences provider,
 		@Nullable String user, @JsonProperty("session_id") @Nullable String sessionId,
-		@Nullable Map<String, @Nullable Object> trace) {
+		@Nullable Map<String, @Nullable Object> trace, @Nullable String prompt) {
 
 	/**
 	 * Audio to transcribe: base64 {@code data} with its {@code format}, or a {@code url}

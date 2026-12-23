@@ -44,6 +44,43 @@ ImageResponse response =
                 .build()));
 ```
 
+## Image URL
+
+A signed download link instead of base64.
+
+```java
+ImageResponse response =
+    imageModel.call(
+        new ImagePrompt(
+            "a red panda wearing sunglasses",
+            OpenRouterImageOptions.builder().responseFormat("url").build()));
+String url = response.getResult().getOutput().getUrl(); // null when OpenRouter sent base64
+Long expiresAt = response.getMetadata().get(OpenRouterMetadata.IMAGE_EXPIRES_AT);
+```
+
+Anyone who has the link can download the image until it expires, at most 24 hours later. OpenRouter falls back to base64 when it cannot issue a link, for example for a stream or a zero-data-retention request.
+
+## Continue an edit
+
+Send the image back with its edit state.
+
+```java
+Image image = response.getResult().getOutput();
+String reference =
+    image.getUrl() != null ? image.getUrl() : "data:image/png;base64," + image.getB64Json();
+ImageResponse edited =
+    imageModel.call(
+        new ImagePrompt(
+            "now at night",
+            OpenRouterImageOptions.builder()
+                .inputReferences(List.of(reference))
+                .imageEditDetails(
+                    OpenRouterImageGenerationMetadata.from(response.getResult()).imageEditDetails())
+                .build()));
+```
+
+`imageEditDetails()` is `null` when the provider sends no state. `markup` takes a transparent PNG overlay that marks where to edit.
+
 ## Good to know
 
 - `n` is an upper bound. A provider can return fewer images.

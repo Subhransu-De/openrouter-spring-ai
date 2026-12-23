@@ -4,9 +4,8 @@ import de.subhransu.openrouter.springai.support.OptionChecks;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import de.subhransu.openrouter.springai.api.dto.ProviderPreferences;
-import de.subhransu.openrouter.springai.api.dto.ReasoningOptions;
 import de.subhransu.openrouter.springai.api.dto.ResponsesContent;
 import de.subhransu.openrouter.springai.api.dto.ResponsesFunctionCallOutput;
 import de.subhransu.openrouter.springai.api.dto.ResponsesInputMessage;
@@ -14,12 +13,12 @@ import de.subhransu.openrouter.springai.api.dto.ResponsesRequest;
 import de.subhransu.openrouter.springai.api.dto.ResponsesTool;
 import de.subhransu.openrouter.springai.chat.OpenRouterChatOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterCacheBreakpoint;
-import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
-import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
@@ -56,7 +55,6 @@ public final class OpenRouterResponsesRequestMapper {
 						"RESPONSES does not support cache_control breakpoints; use CHAT_COMPLETIONS");
 			}
 		}
-		rejectUnsupported("stopSequences", options.getStopSequences());
 		rejectUnsupported("seed", options.getSeed());
 		rejectUnsupported("repetitionPenalty", options.getRepetitionPenalty());
 		rejectUnsupported("minP", options.getMinP());
@@ -65,6 +63,7 @@ public final class OpenRouterResponsesRequestMapper {
 		rejectUnsupported("logprobs", options.getLogprobs());
 		rejectUnsupported("logitBias", options.getLogitBias());
 		rejectUnsupported("prediction", options.getPrediction());
+		List<OpenRouterServerTool> serverTools = Objects.requireNonNullElse(options.getServerTools(), List.of());
 		var serviceTier = options.getServiceTier();
 		return ResponsesRequest.builder()
 			.model(options.getModel())
@@ -78,17 +77,19 @@ public final class OpenRouterResponsesRequestMapper {
 			.topK(options.getTopK())
 			.frequencyPenalty(options.getFrequencyPenalty())
 			.presencePenalty(options.getPresencePenalty())
+			.stop(options.getStopSequences())
 			.metadata(options.getMetadata())
-			.provider(mapProvider(options.getProvider(), options.getProviderExtraBody()))
-			.reasoning(mapReasoning(options.getReasoning()))
+			.provider(OpenRouterChatRequestMapper.mapProvider(options.getProvider(), options.getProviderExtraBody()))
+			.reasoning(OpenRouterChatRequestMapper.mapReasoning(options.getReasoning()))
 			.route(options.getRoute())
 			.serviceTier(serviceTier != null ? serviceTier.value() : null)
 			.user(options.getUser())
 			.sessionId(options.getSessionId())
 			.trace(TraceMapper.map(options.getTrace()))
 			.parallelToolCalls(options.getParallelToolCalls())
-			.toolChoice(ToolChoiceMapper.map(options.getToolChoice(), true, this.objectMapper, toolDefinitions))
-			.tools(mapTools(toolDefinitions, options.getToolStrict()))
+			.toolChoice(ToolChoiceMapper.map(options.getToolChoice(), true, this.objectMapper, toolDefinitions,
+					serverTools))
+			.tools(mapTools(toolDefinitions, options.getToolStrict(), serverTools))
 			.modalities(options.getModalities())
 			.imageConfig(options.getImageConfig())
 			.text(mapText(options))
@@ -131,6 +132,10 @@ public final class OpenRouterResponsesRequestMapper {
 			format = schema;
 		}
 		if (format != null) {
+			String type = format.path("type").stringValue();
+			if ("grammar".equals(type) || "python".equals(type)) {
+				rejectUnsupported("responseFormat " + type, format);
+			}
 			text.put("format", format);
 		}
 		if (options.getVerbosity() != null) {
@@ -139,14 +144,19 @@ public final class OpenRouterResponsesRequestMapper {
 		return text.isEmpty() ? null : text;
 	}
 
-	private @Nullable List<ResponsesTool> mapTools(List<ToolDefinition> toolDefinitions, @Nullable Boolean strict) {
-		if (CollectionUtils.isEmpty(toolDefinitions)) {
-			return null;
+	private @Nullable List<ResponsesTool> mapTools(List<ToolDefinition> toolDefinitions, @Nullable Boolean strict,
+			List<OpenRouterServerTool> serverTools) {
+		List<ResponsesTool> tools = new ArrayList<>();
+		for (ToolDefinition toolDefinition : toolDefinitions) {
+			tools.add(new ResponsesTool("function", toolDefinition.name(), toolDefinition.description(),
+					ToolSchemaValidator.read(this.objectMapper, toolDefinition, strict), strict));
 		}
-		return toolDefinitions.stream()
-			.map(toolDefinition -> new ResponsesTool("function", toolDefinition.name(), toolDefinition.description(),
-					ToolSchemaValidator.read(this.objectMapper, toolDefinition, strict), strict))
-			.toList();
+		for (OpenRouterServerTool serverTool : serverTools) {
+			JsonNode parameters = serverTool.parameters() != null
+					? this.objectMapper.valueToTree(serverTool.parameters()) : null;
+			tools.add(new ResponsesTool(serverTool.type(), null, null, parameters));
+		}
+		return tools.isEmpty() ? null : tools;
 	}
 
 	private @Nullable String mapInstructions(List<Message> messages) {
@@ -212,25 +222,6 @@ public final class OpenRouterResponsesRequestMapper {
 			case USER, TOOL -> "user";
 			case SYSTEM -> throw new IllegalArgumentException("System messages map to instructions");
 		};
-	}
-
-	private @Nullable ProviderPreferences mapProvider(@Nullable OpenRouterProviderPreferences provider,
-			@Nullable Map<String, @Nullable Object> extraBody) {
-		if (provider == null) {
-			return extraBody == null || extraBody.isEmpty() ? null
-					: new ProviderPreferences(null, null, null, null, null, null, null, extraBody);
-		}
-		return new ProviderPreferences(provider.allowFallbacks(), provider.requireParameters(),
-				provider.dataCollection(), provider.order(), provider.ignore(), provider.quantizations(),
-				provider.sort(), extraBody);
-	}
-
-	private @Nullable ReasoningOptions mapReasoning(@Nullable OpenRouterReasoningOptions reasoning) {
-		if (reasoning == null) {
-			return null;
-		}
-		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(),
-				reasoning.enabled());
 	}
 
 }

@@ -8,6 +8,7 @@ import de.subhransu.openrouter.springai.chat.OpenRouterPromptCacheOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterResponseFormat;
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import de.subhransu.openrouter.springai.chat.OpenRouterServiceTier;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
 import java.time.Duration;
@@ -158,14 +159,15 @@ public class OpenRouterChatProperties {
 	private @Nullable String outputSchema;
 
 	/**
-	 * Optional OpenRouter request fields without a typed option, added at the request
-	 * root. Unknown and standard keys are rejected.
+	 * OpenRouter request fields without a typed option, added at the request root. A
+	 * field that has a typed option is rejected. Boot binds a list here as a map keyed by
+	 * index, so set fields that contain lists, such as plugins, in Java.
 	 */
 	private @Nullable Map<String, @Nullable Object> extraBody;
 
 	/**
-	 * Optional provider routing fields without a typed option, added inside the provider
-	 * object.
+	 * Provider routing fields without a typed option, such as only, zdr or options, added
+	 * inside the provider object.
 	 */
 	private @Nullable Map<String, @Nullable Object> providerExtraBody;
 
@@ -191,6 +193,13 @@ public class OpenRouterChatProperties {
 	 * required is rejected.
 	 */
 	private @Nullable String toolChoice;
+
+	/**
+	 * Tools that OpenRouter runs itself, such as openrouter:web_search, each with a type
+	 * and optional parameters. Boot binds a list inside parameters as a map keyed by
+	 * index, so set such a parameter in Java.
+	 */
+	private @Nullable List<OpenRouterServerTool> serverTools;
 
 	/**
 	 * Penalty applied to repeated tokens.
@@ -306,6 +315,7 @@ public class OpenRouterChatProperties {
 			.toolStrict(this.toolStrict)
 			.parallelToolCalls(this.parallelToolCalls)
 			.toolChoice(this.toolChoice)
+			.serverTools(this.serverTools)
 			.repetitionPenalty(this.repetitionPenalty)
 			.minP(this.minP)
 			.topA(this.topA)
@@ -570,6 +580,14 @@ public class OpenRouterChatProperties {
 
 	public void setToolChoice(@Nullable String toolChoice) {
 		this.toolChoice = toolChoice;
+	}
+
+	public @Nullable List<OpenRouterServerTool> getServerTools() {
+		return this.serverTools;
+	}
+
+	public void setServerTools(@Nullable List<OpenRouterServerTool> serverTools) {
+		this.serverTools = serverTools;
 	}
 
 	public @Nullable Double getRepetitionPenalty() {

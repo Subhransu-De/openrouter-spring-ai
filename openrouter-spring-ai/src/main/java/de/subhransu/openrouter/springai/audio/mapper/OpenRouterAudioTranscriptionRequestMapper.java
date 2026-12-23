@@ -64,8 +64,9 @@ public final class OpenRouterAudioTranscriptionRequestMapper {
 				responseFormat != null ? responseFormat.value() : null,
 				granularities != null ? granularities.stream().map(OpenRouterTimestampGranularity::value).toList()
 						: null,
-				options.getDiarize(), options.getKeyterms(), AudioProviderMapper.map(options.getProvider(), ENDPOINT),
-				options.getUser(), options.getSessionId(), TraceMapper.map(options.getTrace()));
+				options.getDiarize(), options.getKeyterms(),
+				AudioProviderMapper.map(options.getProvider(), options.getProviderExtraBody(), ENDPOINT),
+				options.getUser(), options.getSessionId(), TraceMapper.map(options.getTrace()), options.getPrompt());
 	}
 
 	// The API reference rejects diarize with json (HTTP 400) and ignores timestamp

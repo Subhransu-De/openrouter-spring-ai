@@ -24,9 +24,11 @@ import de.subhransu.openrouter.springai.api.dto.UsageConfig;
 import de.subhransu.openrouter.springai.chat.OpenRouterChatOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
@@ -48,7 +50,8 @@ public final class OpenRouterChatRequestMapper {
 	public ChatCompletionRequest map(List<Message> messages, OpenRouterChatOptions options, boolean stream,
 			List<ToolDefinition> toolDefinitions) {
 		AudioOutputMapper.validateRequest(messages, options, stream, false);
-		List<Tool> tools = mapTools(toolDefinitions, options.getToolStrict());
+		List<OpenRouterServerTool> serverTools = Objects.requireNonNullElse(options.getServerTools(), List.of());
+		List<Tool> tools = mapTools(toolDefinitions, options.getToolStrict(), serverTools);
 		CacheBreakpointMapper.validate(messages);
 		var serviceTier = options.getServiceTier();
 		var audio = options.getAudio();
@@ -75,7 +78,8 @@ public final class OpenRouterChatRequestMapper {
 			.stream(stream)
 			.responseFormat(new OutputFormatMapper(this.objectMapper).map(options))
 			.tools(tools)
-			.toolChoice(ToolChoiceMapper.map(options.getToolChoice(), false, this.objectMapper, toolDefinitions))
+			.toolChoice(ToolChoiceMapper.map(options.getToolChoice(), false, this.objectMapper, toolDefinitions,
+					serverTools))
 			.parallelToolCalls(options.getParallelToolCalls())
 			.provider(mapProvider(options.getProvider(), options.getProviderExtraBody()))
 			.reasoning(mapReasoning(options.getReasoning()))
@@ -224,18 +228,26 @@ public final class OpenRouterChatRequestMapper {
 		};
 	}
 
-	private @Nullable List<Tool> mapTools(List<ToolDefinition> toolDefinitions, @Nullable Boolean strict) {
-		if (CollectionUtils.isEmpty(toolDefinitions)) {
-			return null;
+	private @Nullable List<Tool> mapTools(List<ToolDefinition> toolDefinitions, @Nullable Boolean strict,
+			List<OpenRouterServerTool> serverTools) {
+		List<Tool> tools = new ArrayList<>();
+		for (ToolDefinition toolDefinition : toolDefinitions) {
+			tools.add(new Tool("function", new FunctionDefinition(toolDefinition.name(), toolDefinition.description(),
+					ToolSchemaValidator.read(this.objectMapper, toolDefinition, strict), strict)));
 		}
-		return toolDefinitions.stream()
-			.map(toolDefinition -> new Tool("function",
-					new FunctionDefinition(toolDefinition.name(), toolDefinition.description(),
-							ToolSchemaValidator.read(this.objectMapper, toolDefinition, strict), strict)))
-			.toList();
+		for (OpenRouterServerTool serverTool : serverTools) {
+			tools.add(new Tool(serverTool.type(), null, serverTool.parameters()));
+		}
+		return tools.isEmpty() ? null : tools;
 	}
 
-	private @Nullable ProviderPreferences mapProvider(@Nullable OpenRouterProviderPreferences provider,
+	/**
+	 * Maps the provider preferences together with the fields that have no typed one.
+	 * @param provider the typed preferences
+	 * @param extraBody the other fields by wire name
+	 * @return the wire object, or {@code null} when nothing is set
+	 */
+	public static @Nullable ProviderPreferences mapProvider(@Nullable OpenRouterProviderPreferences provider,
 			@Nullable Map<String, @Nullable Object> extraBody) {
 		if (provider == null) {
 			return extraBody == null || extraBody.isEmpty() ? null
@@ -246,12 +258,12 @@ public final class OpenRouterChatRequestMapper {
 				provider.sort(), extraBody);
 	}
 
-	private @Nullable ReasoningOptions mapReasoning(@Nullable OpenRouterReasoningOptions reasoning) {
+	static @Nullable ReasoningOptions mapReasoning(@Nullable OpenRouterReasoningOptions reasoning) {
 		if (reasoning == null) {
 			return null;
 		}
-		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(),
-				reasoning.enabled());
+		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(), reasoning.enabled(),
+				reasoning.summary(), reasoning.mode(), reasoning.context());
 	}
 
 	private record Reasoning(@Nullable String text, @Nullable List<@Nullable JsonNode> details) {

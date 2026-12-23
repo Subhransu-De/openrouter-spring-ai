@@ -31,7 +31,7 @@ A native [Spring AI](https://spring.io/projects/spring-ai) integration for [Open
 ## What it does
 
 - Chat through OpenRouter's Chat Completions endpoint, with synchronous calls and SSE streaming. The Responses endpoint is an experimental opt-in.
-- Tool calling through Spring AI's `ToolCallingAdvisor`, including streamed argument fragments and [strict function tools](docs/chat.md#strict-tools).
+- Tool calling through Spring AI's `ToolCallingAdvisor`, including streamed argument fragments, [strict function tools](docs/chat.md#strict-tools), and [server tools](docs/chat.md#server-tools) such as web search.
 - [Reasoning options](docs/chat.md#reasoning), with reasoning text and opaque reasoning state replayed across tool rounds.
 - Model fallback lists, provider routing, service tiers and attribution headers, plus [optional OpenRouter fields](docs/chat.md#extra-request-fields).
 - Usage accounting with cost, cached and reasoning tokens, and Micrometer observations.
@@ -39,10 +39,11 @@ A native [Spring AI](https://spring.io/projects/spring-ai) integration for [Open
 - Image, PDF, audio and video inputs and streamed chat audio output. See [Chat](docs/chat.md#inputs).
 - Image generation behind Spring AI's `ImageModel`. See [Images](docs/images.md).
 - Text-to-speech behind Spring AI's `TextToSpeechModel`, with streamed audio, and transcription behind `TranscriptionModel`. See [Text-to-speech](docs/audio.md#text-to-speech) and [Transcription](docs/audio.md#transcription).
-- Typed yes or no, choice and score decisions behind Spring AI's `DecisionModel`, through OpenRouter's alpha Decisions API (experimental). See [Decisions](docs/decisions.md).
+- Typed yes or no, choice and score decisions behind Spring AI's `DecisionModel`, through OpenRouter's Decisions API. See [Decisions](docs/decisions.md).
+- Rerank, the model catalogue, generation costs, credits, videos, asynchronous jobs and batches through the low-level `OpenRouterApi`. See [Other endpoints](docs/endpoints.md).
 - Spring Boot auto-configuration under `spring.ai.openrouter.*`.
 
-Not supported yet: the models catalogue endpoint, OpenRouter server-side tools such as the web search plugin, voice cloning and multi-speaker speech, and multipart transcription uploads.
+Not supported yet: multi-speaker speech and multipart transcription uploads.
 
 ## Install
 
@@ -299,6 +300,7 @@ String text = transcriptionModel.transcribe(new FileSystemResource("inspection-n
 | [Embeddings](docs/embeddings.md)                               | `EmbeddingModel`, `DocumentEmbeddingModel` | Text, batches, text and image documents                                                                     |
 | [Speech and transcription](docs/audio.md)                      | `TextToSpeechModel`, `TranscriptionModel`  | Speech, streamed speech, transcription                                                                      |
 | [Decisions](docs/decisions.md)                                 | `DecisionModel`                            | Yes or no, choice and score questions, refusals, fields, conversations and media                            |
+| [Other endpoints](docs/endpoints.md)                           |                                            | Rerank, models, generations, credits, videos, jobs and batches                                              |
 | [Production](docs/production.md)                               |                                            | Retries, timeouts, limits, cost                                                                             |
 | [Supported API](docs/api.md)                                   |                                            | Types that applications can depend on                                                                       |
 | [Switching from another Spring AI provider](docs/switching.md) |                                            | What to change and what differs                                                                             |

@@ -3,7 +3,6 @@ package de.subhransu.openrouter.springai.decision;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.ExpectedCount.once;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -26,7 +25,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,7 +47,6 @@ import org.springframework.ai.decision.question.ChoiceQuestion;
 import org.springframework.ai.decision.question.DecisionQuestion;
 import org.springframework.ai.decision.question.ScoreQuestion;
 import org.springframework.ai.decision.question.YesNoQuestion;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -58,7 +55,6 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.util.DefaultUriBuilderFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -66,7 +62,7 @@ import tools.jackson.databind.ObjectMapper;
 @Tag("decision.model")
 class OpenRouterDecisionModelTests {
 
-	private static final String URL = "https://openrouter.test/api/alpha/decisions";
+	private static final String URL = "https://openrouter.test/api/v1/decisions";
 
 	private static final String MODEL = "typesafe/jev-1.14";
 
@@ -357,7 +353,7 @@ class OpenRouterDecisionModelTests {
 
 		assertThatThrownBy(() -> fixture.model().call("text", Map.of("q", YesNoQuestion.of("Is it?"))))
 			.isInstanceOfSatisfying(OpenRouterProtocolException.class,
-					failure -> assertThat(failure.getEndpoint()).isEqualTo("/alpha/decisions"));
+					failure -> assertThat(failure.getEndpoint()).isEqualTo("/decisions"));
 	}
 
 	@Test
@@ -385,8 +381,7 @@ class OpenRouterDecisionModelTests {
 		assertThatThrownBy(() -> fixture.model().call("text", Map.of("q", YesNoQuestion.of("Is it?"))))
 			.isInstanceOf(OpenRouterNonTransientApiException.class)
 			.satisfies(failure -> assertThat(((OpenRouterHttpFailure) failure).getStatusCode().value()).isEqualTo(404))
-			.satisfies(failure -> assertThat(((OpenRouterHttpFailure) failure).getEndpoint())
-				.isEqualTo("/alpha/decisions"))
+			.satisfies(failure -> assertThat(((OpenRouterHttpFailure) failure).getEndpoint()).isEqualTo("/decisions"))
 			.hasMessageNotContaining("openrouter.test");
 	}
 
@@ -414,53 +409,6 @@ class OpenRouterDecisionModelTests {
 			.hasLowCardinalityKeyValue("gen_ai.response.model", "typesafe/jev-1.14-20261014")
 			.hasBeenStarted()
 			.hasBeenStopped();
-	}
-
-	@Test
-	void decisionsGoBesideTheVersionedApiOfACustomBaseUrl() {
-		assertDecisionsGoTo(RestClient.builder(), "https://gateway.test/openrouter/v1/",
-				"https://gateway.test/openrouter/alpha/decisions");
-	}
-
-	@Test
-	void decisionsGoUnderAHostOnlyBaseUrl() {
-		assertDecisionsGoTo(RestClient.builder(), "http://gateway.test:8080",
-				"http://gateway.test:8080/alpha/decisions");
-	}
-
-	@Test
-	void decisionsFollowACustomUriBuilderFactory() {
-		RestClient.Builder restClient = RestClient.builder()
-			.uriBuilderFactory(new DefaultUriBuilderFactory("https://gateway.test/openrouter/v1"));
-		assertDecisionsGoTo(restClient, null, "https://gateway.test/openrouter/alpha/decisions");
-	}
-
-	@Test
-	void aTemplatedBaseUrlIsExpandedWhenDecisionsAreRequested() {
-		RestClient.Builder restClient = RestClient.builder().defaultUriVariables(Map.of("host", "gateway.test"));
-		assertDecisionsGoTo(restClient, "https://{host}/api/v1", "https://gateway.test/api/alpha/decisions");
-	}
-
-	private static void assertDecisionsGoTo(RestClient.Builder restClient, @Nullable String baseUrl,
-			String expectedUrl) {
-		MockRestServiceServer server = MockRestServiceServer.bindTo(restClient).build();
-		OpenRouterApi api = OpenRouterApi.builder()
-			.apiKey("test-key")
-			.baseUrl(baseUrl)
-			.restClientBuilder(restClient)
-			.build();
-		server.expect(once(), requestTo(expectedUrl))
-			.andExpect(method(HttpMethod.POST))
-			.andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer test-key"))
-			.andRespond(withSuccess(noulAnswer(), MediaType.APPLICATION_JSON));
-
-		OpenRouterDecisionModel.builder()
-			.openRouterApi(api)
-			.options(OpenRouterDecisionOptions.builder().model(MODEL).build())
-			.build()
-			.call("text", Map.of("urgent", YesNoQuestion.of("Is it?")));
-
-		server.verify();
 	}
 
 	private void assertProtocolError(String answers, DecisionQuestion question) {

@@ -342,6 +342,34 @@ class OpenRouterApiStreamingContractTests {
 
 	@Tag("streaming")
 	@Tag("streaming.sse")
+	@Test
+	void theDebugEventBeforeTheReplyIsKeptInBothModes() {
+		String debug = "\"debug\":{\"echo_upstream_body\":{\"model\":\"synthetic\"}}";
+		Capture chat = capturingApi(HttpStatus.OK, MediaType.TEXT_EVENT_STREAM_VALUE, "data: {\"choices\":[]," + debug
+				+ "}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":\"stop\"}]}\n\n"
+				+ "data: [DONE]\n\n");
+		Capture responses = capturingApi(HttpStatus.OK, MediaType.TEXT_EVENT_STREAM_VALUE,
+				"data: {\"type\":\"response.debug\"," + debug
+						+ "}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp-1\"}}\n\n");
+
+		StepVerifier
+			.create(OpenRouterChatModel.builder()
+				.openRouterApi(chat.api())
+				.options(OpenRouterChatOptions.builder().model("synthetic").build())
+				.build()
+				.stream(new Prompt("hi")))
+			.assertNext(response -> assertThat(response.getResults()).isEmpty())
+			.assertNext(response -> assertThat(response.getResult().getOutput().getText()).isEqualTo("Hi"))
+			.verifyComplete();
+		StepVerifier.create(responses.api().responsesStream(ResponsesRequest.builder().input("hi").build()))
+			.assertNext(event -> assertThat(event.debug().at("/echo_upstream_body/model").stringValue())
+				.isEqualTo("synthetic"))
+			.assertNext(event -> assertThat(event.type()).isEqualTo("response.completed"))
+			.verifyComplete();
+	}
+
+	@Tag("streaming")
+	@Tag("streaming.sse")
 	@ParameterizedTest
 	@ValueSource(strings = { "{}", "{\"choices\":null}", "{\"choices\":[]}",
 			"{\"choices\":[null],\"usage\":{\"total_tokens\":1}}" })
@@ -561,7 +589,7 @@ class OpenRouterApiStreamingContractTests {
 		// single SSE data payload (multiple "data:" lines in one event). The parser's
 		// newline re-split turns each line back into its own chunk instead of failing
 		// on the concatenated payload. This pins the deliberate defensive behavior in
-		// OpenRouterApi#decodeStream.
+		// EventStreamDecoder#decode.
 		String sse = """
 				data: {"id":"gen-1","object":"chat.completion.chunk","model":"openai/gpt-5.4-mini","choices":[{"index":0,"delta":{"content":"first"}}]}
 				data: {"id":"gen-1","object":"chat.completion.chunk","model":"openai/gpt-5.4-mini","choices":[{"index":0,"delta":{"content":"second"}}]}

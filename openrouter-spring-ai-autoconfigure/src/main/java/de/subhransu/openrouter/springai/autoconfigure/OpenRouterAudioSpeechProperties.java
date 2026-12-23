@@ -2,6 +2,7 @@ package de.subhransu.openrouter.springai.autoconfigure;
 
 import de.subhransu.openrouter.springai.audio.OpenRouterAudioSpeechOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
@@ -56,9 +57,16 @@ public class OpenRouterAudioSpeechProperties {
 	private @Nullable OpenRouterTrace trace;
 
 	/**
-	 * Provider preferences. OpenRouter applies only data-collection to audio requests.
+	 * Provider preferences that OpenRouter applies to audio requests.
 	 */
+	@NestedConfigurationProperty
 	private final OpenRouterAudioProviderProperties provider = new OpenRouterAudioProviderProperties();
+
+	/**
+	 * Fields of the provider object without a property of their own, by wire name: only,
+	 * zdr and options, which holds settings keyed by provider slug.
+	 */
+	private @Nullable Map<String, @Nullable Object> providerExtraBody;
 
 	public OpenRouterAudioSpeechOptions toOptions() {
 		return OpenRouterAudioSpeechOptions.builder()
@@ -71,6 +79,7 @@ public class OpenRouterAudioSpeechProperties {
 			.sessionId(this.sessionId)
 			.trace(this.trace)
 			.provider(this.provider.toPreferences())
+			.providerExtraBody(this.providerExtraBody)
 			.build();
 	}
 
@@ -140,6 +149,14 @@ public class OpenRouterAudioSpeechProperties {
 
 	public OpenRouterAudioProviderProperties getProvider() {
 		return this.provider;
+	}
+
+	public @Nullable Map<String, @Nullable Object> getProviderExtraBody() {
+		return this.providerExtraBody;
+	}
+
+	public void setProviderExtraBody(@Nullable Map<String, @Nullable Object> providerExtraBody) {
+		this.providerExtraBody = providerExtraBody;
 	}
 
 }

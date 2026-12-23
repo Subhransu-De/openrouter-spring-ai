@@ -1,5 +1,8 @@
 package de.subhransu.openrouter.springai.image;
 
+import de.subhransu.openrouter.springai.support.OptionSnapshots;
+import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.image.ImageGeneration;
 import org.springframework.ai.image.ImageGenerationMetadata;
@@ -12,15 +15,30 @@ import org.springframework.ai.image.ImageGenerationMetadata;
  * {@code image/svg+xml}); {@code null} when the provider did not send one
  * @param partialImageIndex the index of a streamed partial-image preview; {@code null}
  * for completed images
+ * @param imageEditDetails the provider's opaque state for editing this image further, or
+ * {@code null} when it sent none; pass it to
+ * {@link OpenRouterImageOptions.Builder#imageEditDetails(List)} together with the image
  * @author Subhransu De
  */
-public record OpenRouterImageGenerationMetadata(@Nullable String mediaType,
-		@Nullable Integer partialImageIndex) implements ImageGenerationMetadata {
+public record OpenRouterImageGenerationMetadata(@Nullable String mediaType, @Nullable Integer partialImageIndex,
+		@Nullable List<Map<String, @Nullable Object>> imageEditDetails) implements ImageGenerationMetadata {
+
+	public OpenRouterImageGenerationMetadata {
+		imageEditDetails = imageEditDetails == null ? null
+				: imageEditDetails.stream().map(OptionSnapshots::map).toList();
+	}
+
+	/**
+	 * Creates metadata without edit state.
+	 */
+	public OpenRouterImageGenerationMetadata(@Nullable String mediaType, @Nullable Integer partialImageIndex) {
+		this(mediaType, partialImageIndex, null);
+	}
 
 	/**
 	 * Read the metadata of an image generation without a cast.
 	 * @param generation an image generation
-	 * @return its metadata; both values are {@code null} when the generation carries no
+	 * @return its metadata; every value is {@code null} when the generation carries no
 	 * OpenRouter metadata
 	 */
 	public static OpenRouterImageGenerationMetadata from(ImageGeneration generation) {

@@ -321,7 +321,7 @@ class OpenRouterChatRequestSerializationTests {
 	@Test
 	void serializesReasoningEffortFields() {
 		JsonNode json = serializeChat(
-				base().reasoning(new OpenRouterReasoningOptions("high", null, false, true)).build())
+				base().reasoning(new OpenRouterReasoningOptions("high", null, false, true, null, null, null)).build())
 			.path("reasoning");
 
 		assertThat(json.path("effort").stringValue()).isEqualTo("high");
@@ -334,7 +334,8 @@ class OpenRouterChatRequestSerializationTests {
 	@Tag("api.reasoning")
 	@Test
 	void serializesReasoningTokenBudgetWithoutEffort() {
-		JsonNode json = serializeChat(base().reasoning(new OpenRouterReasoningOptions(null, 1024, false, true)).build())
+		JsonNode json = serializeChat(
+				base().reasoning(new OpenRouterReasoningOptions(null, 1024, false, true, null, null, null)).build())
 			.path("reasoning");
 
 		assertThat(json.path("max_tokens").asInt()).isEqualTo(1024);
@@ -475,7 +476,7 @@ class OpenRouterChatRequestSerializationTests {
 			.metadata(Map.of("trace", "abc"))
 			.provider(new OpenRouterProviderPreferences(true, false, "deny", List.of("openai"), List.of("azure"),
 					List.of("fp16"), "throughput"))
-			.reasoning(new OpenRouterReasoningOptions("high", null, false, true))
+			.reasoning(new OpenRouterReasoningOptions("high", null, false, true, null, null, null))
 			.route("fallback")
 			.serviceTier(OpenRouterServiceTier.PRIORITY)
 			.user("user-7")
@@ -516,7 +517,7 @@ class OpenRouterChatRequestSerializationTests {
 	@Test
 	void serializesResponsesReasoningTokenBudgetWithoutEffort() {
 		JsonNode json = serializeResponses(
-				base().reasoning(new OpenRouterReasoningOptions(null, 1024, false, true)).build(),
+				base().reasoning(new OpenRouterReasoningOptions(null, 1024, false, true, null, null, null)).build(),
 				List.of(new UserMessage("hi")), List.of());
 
 		assertThat(json.path("reasoning").path("max_tokens").asInt()).isEqualTo(1024);
@@ -554,10 +555,9 @@ class OpenRouterChatRequestSerializationTests {
 	@Tag("api")
 	@Tag("api.request")
 	@ParameterizedTest
-	@ValueSource(strings = { "stopSequences", "seed", "repetitionPenalty", "minP", "topA", "includeUsage" })
+	@ValueSource(strings = { "seed", "repetitionPenalty", "minP", "topA", "includeUsage" })
 	void rejectsUnsupportedResponsesOptions(String name) throws Exception {
 		Object value = switch (name) {
-			case "stopSequences" -> List.of();
 			case "seed" -> 0;
 			case "includeUsage" -> false;
 			default -> 0.0;
@@ -758,10 +758,12 @@ class OpenRouterChatRequestSerializationTests {
 						"/text/format/schema" },
 				{ "parallelToolCalls", false, "/parallel_tool_calls", "/parallel_tool_calls" },
 				{ "toolChoice", "required", "/tool_choice", "/tool_choice" },
+				{ "serverTools", List.of(OpenRouterServerTool.of("openrouter:datetime")), "/tools/0", "/tools/0" },
 				{ "toolStrict", false, "/tools/0/function/strict", "/tools/0/strict" },
 				{ "provider", new OpenRouterProviderPreferences(true, null, null, null, null, null, null), "/provider",
 						"/provider" },
-				{ "reasoning", new OpenRouterReasoningOptions("high", null, null, null), "/reasoning", "/reasoning" },
+				{ "reasoning", new OpenRouterReasoningOptions("high", null, null, null, null, null, null), "/reasoning",
+						"/reasoning" },
 				{ "serviceTier", OpenRouterServiceTier.FLEX, "/service_tier", "/service_tier" },
 				{ "metadata", Map.of("test", "value"), "/metadata", "/metadata" },
 				{ "route", "fallback", "/route", "/route" },
@@ -774,7 +776,7 @@ class OpenRouterChatRequestSerializationTests {
 				{ "toolContext", Map.of("test", "value"), null, null },
 				// Sent as HTTP headers, never in the request body.
 				{ "customHeaders", Map.of("X-Request-Tag", "value"), null, null },
-				{ "stopSequences", List.of("STOP"), "/stop", "rejected" }, { "seed", 0, "/seed", "rejected" },
+				{ "stopSequences", List.of("STOP"), "/stop", "/stop" }, { "seed", 0, "/seed", "rejected" },
 				{ "repetitionPenalty", 1.0, "/repetition_penalty", "rejected" }, { "minP", 0.0, "/min_p", "rejected" },
 				{ "topA", 0.0, "/top_a", "rejected" }, { "includeUsage", false, "/usage/include", "rejected" } };
 		assertThat(Arrays.stream(OpenRouterChatOptions.class.getDeclaredFields())
@@ -815,6 +817,88 @@ class OpenRouterChatRequestSerializationTests {
 		JsonNode json = serializeChat(base().build(), List.of(new UserMessage("こんにちは世界 🌍 Köln")), List.of());
 
 		assertThat(json.path("messages").get(0).path("content").stringValue()).isEqualTo("こんにちは世界 🌍 Köln");
+	}
+
+	@Tag("api")
+	@Tag("api.request")
+	@Test
+	void grammarAndPythonFormatsAreChatCompletionsOnly() {
+		OpenRouterChatOptions grammar = base()
+			.responseFormat(OpenRouterResponseFormat.grammar("root ::= \"yes\" | \"no\""))
+			.build();
+		OpenRouterChatOptions python = base().responseFormat(OpenRouterResponseFormat.python()).build();
+		assertThat(serializeChat(grammar).path("response_format")).isEqualTo(this.objectMapper.createObjectNode()
+			.put("type", "grammar")
+			.put("grammar", "root ::= \"yes\" | \"no\""));
+		assertThat(serializeChat(python).path("response_format"))
+			.isEqualTo(this.objectMapper.createObjectNode().put("type", "python"));
+		List<Message> messages = List.of(new UserMessage("hi"));
+		assertThatThrownBy(() -> serializeResponses(grammar, messages, List.of()))
+			.hasMessageContaining("RESPONSES does not support responseFormat grammar");
+		assertThatThrownBy(() -> serializeResponses(python, messages, List.of()))
+			.hasMessageContaining("RESPONSES does not support responseFormat python");
+		assertThatThrownBy(() -> OpenRouterResponseFormat.grammar(" ")).isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("GRAMMAR");
+	}
+
+	@Tag("api")
+	@Tag("api.reasoning")
+	@Test
+	void reasoningSummaryModeAndContextAreSentInBothModes() {
+		OpenRouterChatOptions options = base().reasoning(
+				OpenRouterReasoningOptions.builder().summary("detailed").mode("pro").context("current_turn").build())
+			.build();
+		JsonNode expected = this.objectMapper
+			.readTree("{\"summary\":\"detailed\",\"mode\":\"pro\",\"context\":\"current_turn\"}");
+		assertThat(serializeChat(options).path("reasoning")).isEqualTo(expected);
+		assertThat(serializeResponses(options, List.of(new UserMessage("hi")), List.of()).path("reasoning"))
+			.isEqualTo(expected);
+	}
+
+	// ---------------------------------------------------------------------
+	// Server tools
+	// ---------------------------------------------------------------------
+
+	@Tag("tools")
+	@Tag("tools.definition")
+	@Test
+	void serverToolsFollowTheFunctionToolsInBothModes() {
+		OpenRouterServerTool search = new OpenRouterServerTool("openrouter:web_search",
+				Map.of("max_results", 3, "allowed_domains", List.of("example.com")));
+		OpenRouterChatOptions options = base()
+			.serverTools(List.of(search, OpenRouterServerTool.of("openrouter:datetime")))
+			.build();
+		JsonNode expected = this.objectMapper.readTree("""
+				[{"type":"openrouter:web_search",
+				  "parameters":{"max_results":3,"allowed_domains":["example.com"]}},
+				 {"type":"openrouter:datetime"}]
+				""");
+		List<Message> messages = List.of(new UserMessage("hi"));
+		assertThat(serializeChat(options, messages, List.of()).path("tools")).isEqualTo(expected);
+		assertThat(serializeResponses(options, messages, List.of()).path("tools")).isEqualTo(expected);
+		assertThat(serializeChat(base().serverTools(List.of()).build(), messages, List.of()).has("tools")).isFalse();
+	}
+
+	@Tag("tools")
+	@Tag("tools.definition")
+	@Test
+	void toolChoiceCountsServerToolsAndNamesOneOnlyInChatCompletions() {
+		List<Message> messages = List.of(new UserMessage("hi"));
+		OpenRouterChatOptions.Builder search = base()
+			.serverTools(List.of(OpenRouterServerTool.of("openrouter:web_search")));
+		OpenRouterChatOptions required = search.toolChoice("required").build();
+		assertThat(serializeChat(required, messages, List.of()).path("tool_choice").stringValue())
+			.isEqualTo("required");
+		assertThat(serializeResponses(required, messages, List.of()).path("tool_choice").stringValue())
+			.isEqualTo("required");
+		OpenRouterChatOptions named = search.toolChoice(Map.of("type", "openrouter:web_search")).build();
+		assertThat(serializeChat(named, messages, List.of()).path("tool_choice"))
+			.isEqualTo(this.objectMapper.readTree("{\"type\":\"openrouter:web_search\"}"));
+		assertThatThrownBy(() -> serializeResponses(named, messages, List.of()))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("toolChoice");
+		assertThatThrownBy(() -> OpenRouterServerTool.of(" ")).isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("server tool type must not be empty");
 	}
 
 }

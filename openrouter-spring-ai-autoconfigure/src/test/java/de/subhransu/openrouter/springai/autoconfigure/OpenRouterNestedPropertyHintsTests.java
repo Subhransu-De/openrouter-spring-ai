@@ -7,6 +7,7 @@ import de.subhransu.openrouter.springai.chat.OpenRouterPromptCacheOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterResponseFormat;
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.boot.context.properties.bind.BindableRuntimeHintsRegistrar;
@@ -33,6 +35,7 @@ class OpenRouterNestedPropertyHintsTests {
 		return List.of(Arguments.of(OpenRouterChatProperties.class, OpenRouterProviderPreferences.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterReasoningOptions.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterAudioOptions.class),
+				Arguments.of(OpenRouterChatProperties.class, OpenRouterServerTool.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterResponseFormat.class),
 				Arguments.of(OpenRouterEmbeddingProperties.class, OpenRouterProviderPreferences.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterTrace.class),
@@ -57,6 +60,18 @@ class OpenRouterNestedPropertyHintsTests {
 			.accepts(hints);
 	}
 
+	@Tag("build-release")
+	@Tag("build-release.native")
+	@ParameterizedTest
+	@ValueSource(classes = { OpenRouterAudioSpeechProperties.class, OpenRouterAudioTranscriptionProperties.class })
+	void registersSetterBindingHintsForAudioRouting(Class<?> properties) throws Exception {
+		RuntimeHints hints = new RuntimeHints();
+		BindableRuntimeHintsRegistrar.forTypes(properties).registerHints(hints);
+		assertThat(RuntimeHintsPredicates.reflection()
+			.onMethodInvocation(OpenRouterAudioProviderProperties.class.getMethod("setOrder", List.class)))
+			.accepts(hints);
+	}
+
 	@Tag("configuration")
 	@Tag("configuration.metadata")
 	@Test
@@ -75,6 +90,11 @@ class OpenRouterNestedPropertyHintsTests {
 					EMBEDDING + "provider.allow-fallbacks", EMBEDDING + "provider.require-parameters",
 					EMBEDDING + "provider.data-collection", EMBEDDING + "provider.order", EMBEDDING + "provider.ignore",
 					EMBEDDING + "provider.quantizations", EMBEDDING + "provider.sort");
+			for (String audio : List.of("speech", "transcription")) {
+				String prefix = "spring.ai.openrouter.audio." + audio + ".provider.";
+				assertThat(names).contains(prefix + "allow-fallbacks", prefix + "data-collection", prefix + "order",
+						prefix + "ignore");
+			}
 		}
 	}
 

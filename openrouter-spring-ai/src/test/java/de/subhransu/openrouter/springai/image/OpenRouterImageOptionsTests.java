@@ -79,11 +79,13 @@ class OpenRouterImageOptionsTests {
 	}
 
 	@Test
-	void responseFormatIsAlwaysBase64AndStyleIsUnsupported() {
+	void responseFormatDefaultsToBase64AndStyleIsUnsupported() {
 		OpenRouterImageOptions options = OpenRouterImageOptions.builder().model(MODEL).build();
 
 		assertThat(options.getResponseFormat()).isEqualTo("b64_json");
 		assertThat(options.getStyle()).isNull();
+		ImageOptions portable = ImageOptionsBuilder.builder().responseFormat("url").build();
+		assertThat(options.merge(OpenRouterImageOptions.fromOptions(portable)).getResponseFormat()).isEqualTo("url");
 	}
 
 }

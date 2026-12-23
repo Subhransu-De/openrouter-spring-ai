@@ -65,6 +65,8 @@ Answer answer =
         .entity(Answer.class);
 ```
 
+Chat Completions also takes `OpenRouterResponseFormat.grammar(...)` and `python()`, for providers that support them.
+
 ### Reasoning
 
 Reasoning is a `ReasoningPart` of the assistant message, in order with the text and tool calls.
@@ -88,6 +90,8 @@ String thinking =
         .filter(Objects::nonNull)
         .collect(Collectors.joining());
 ```
+
+The builder also has `summary` for the detail of a summary, `mode` for models with a `pro` mode, and `context` for the turns whose reasoning the model sees again.
 
 Responses reasoning models often return only a summary, so the example falls back to `summary()` when a part has no text, as `OpenRouterMetadata.reasoning(...)` did.
 
@@ -130,6 +134,27 @@ String answer =
         .call()
         .content();
 ```
+
+### Server tools
+
+Tools that OpenRouter runs itself, such as [web search](https://openrouter.ai/docs/guides/features/server-tools/web-search). They work in both request modes and next to your own tools.
+
+```java
+String answer =
+    chatClient
+        .prompt()
+        .user("What did Norway announce today?")
+        .options(
+            OpenRouterChatOptions.builder()
+                .serverTools(
+                    List.of(
+                        new OpenRouterServerTool("openrouter:web_search", Map.of("max_results", 3)),
+                        OpenRouterServerTool.of("openrouter:datetime"))))
+        .call()
+        .content();
+```
+
+The parameters are the tool's own settings by wire name. As properties they follow the same rules as [extra request fields](#extra-request-fields), so set a list in Java. OpenRouter charges for some server tools on top of the tokens. To force one in Chat Completions, set `toolChoice(Map.of("type", "openrouter:web_search"))`.
 
 ## Request mode and sampling
 
@@ -497,17 +522,26 @@ Double cost = usage.getCost(); // null when not reported
 
 ### Extra request fields
 
-Fields without a typed option.
+Any OpenRouter field without a typed option, in both request modes. This turns off context compression, which OpenRouter applies by default to models with a context of 8,192 tokens or less.
 
 ```java
 String answer =
     chatClient
         .prompt()
         .user("Say hello.")
-        .options(OpenRouterChatOptions.builder().extraBody(Map.of("transforms", List.of())))
+        .options(
+            OpenRouterChatOptions.builder()
+                .extraBody(
+                    Map.of(
+                        "plugins",
+                        List.of(Map.of("id", "context-compression", "enabled", false)))))
         .call()
         .content();
 ```
+
+`providerExtraBody` does the same inside the `provider` object, for fields such as `only`, `zdr`, `tee` and `options`. A field that has a typed option, such as `model`, `tools` or `stop`, is rejected, so nothing is replaced silently. The values are sent as they are, and OpenRouter validates them.
+
+Both maps are also Boot properties, `spring.ai.openrouter.chat.extra-body` and `provider-extra-body`. As with Spring AI's OpenAI `extra-body`, Boot binds a list inside such a map as a map keyed by index, so set a field that contains a list, such as `plugins`, in Java. `provider-extra-body.only` is the one list that works as a property. YAML keeps numbers and booleans, and a properties file gives strings.
 
 ### Low-level request
 
