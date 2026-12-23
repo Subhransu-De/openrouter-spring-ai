@@ -758,6 +758,7 @@ class OpenRouterChatRequestSerializationTests {
 						"/text/format/schema" },
 				{ "parallelToolCalls", false, "/parallel_tool_calls", "/parallel_tool_calls" },
 				{ "toolChoice", "required", "/tool_choice", "/tool_choice" },
+				{ "serverTools", List.of(OpenRouterServerTool.of("openrouter:datetime")), "/tools/0", "/tools/0" },
 				{ "toolStrict", false, "/tools/0/function/strict", "/tools/0/strict" },
 				{ "provider", new OpenRouterProviderPreferences(true, null, null, null, null, null, null), "/provider",
 						"/provider" },
@@ -815,6 +816,50 @@ class OpenRouterChatRequestSerializationTests {
 		JsonNode json = serializeChat(base().build(), List.of(new UserMessage("こんにちは世界 🌍 Köln")), List.of());
 
 		assertThat(json.path("messages").get(0).path("content").stringValue()).isEqualTo("こんにちは世界 🌍 Köln");
+	}
+
+	// ---------------------------------------------------------------------
+	// Server tools
+	// ---------------------------------------------------------------------
+
+	@Tag("tools")
+	@Tag("tools.definition")
+	@Test
+	void serverToolsFollowTheFunctionToolsInBothModes() {
+		OpenRouterServerTool search = new OpenRouterServerTool("openrouter:web_search",
+				Map.of("max_results", 3, "allowed_domains", List.of("example.com")));
+		OpenRouterChatOptions options = base().serverTools(search, OpenRouterServerTool.of("openrouter:datetime"))
+			.build();
+		JsonNode expected = this.objectMapper.readTree("""
+				[{"type":"openrouter:web_search",
+				  "parameters":{"max_results":3,"allowed_domains":["example.com"]}},
+				 {"type":"openrouter:datetime"}]
+				""");
+		List<Message> messages = List.of(new UserMessage("hi"));
+		assertThat(serializeChat(options, messages, List.of()).path("tools")).isEqualTo(expected);
+		assertThat(serializeResponses(options, messages, List.of()).path("tools")).isEqualTo(expected);
+		assertThat(serializeChat(base().serverTools(List.of()).build(), messages, List.of()).has("tools")).isFalse();
+	}
+
+	@Tag("tools")
+	@Tag("tools.definition")
+	@Test
+	void toolChoiceCountsServerToolsAndNamesOneOnlyInChatCompletions() {
+		List<Message> messages = List.of(new UserMessage("hi"));
+		OpenRouterChatOptions.Builder search = base().serverTools(OpenRouterServerTool.of("openrouter:web_search"));
+		OpenRouterChatOptions required = search.toolChoice("required").build();
+		assertThat(serializeChat(required, messages, List.of()).path("tool_choice").stringValue())
+			.isEqualTo("required");
+		assertThat(serializeResponses(required, messages, List.of()).path("tool_choice").stringValue())
+			.isEqualTo("required");
+		OpenRouterChatOptions named = search.toolChoice(Map.of("type", "openrouter:web_search")).build();
+		assertThat(serializeChat(named, messages, List.of()).path("tool_choice"))
+			.isEqualTo(this.objectMapper.readTree("{\"type\":\"openrouter:web_search\"}"));
+		assertThatThrownBy(() -> serializeResponses(named, messages, List.of()))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("toolChoice");
+		assertThatThrownBy(() -> OpenRouterServerTool.of(" ")).isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("server tool type must not be empty");
 	}
 
 }

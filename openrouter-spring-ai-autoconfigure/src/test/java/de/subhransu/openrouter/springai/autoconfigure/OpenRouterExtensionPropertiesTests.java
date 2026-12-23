@@ -3,9 +3,11 @@ package de.subhransu.openrouter.springai.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterChatRequestMapper;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterResponsesRequestMapper;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -60,6 +62,18 @@ class OpenRouterExtensionPropertiesTests {
 				assertThat(wire.at("/cache_control/type").asString()).isEqualTo("ephemeral");
 				assertThat(wire.at("/provider/options/openai/region").asString()).isEqualTo("eu");
 			});
+	}
+
+	@Test
+	void serverToolsBindWithTheirParameters() {
+		this.runner
+			.withPropertyValues("spring.ai.openrouter.chat.server-tools[0].type=openrouter:web_search",
+					"spring.ai.openrouter.chat.server-tools[0].parameters.search_context_size=low",
+					"spring.ai.openrouter.chat.server-tools[1].type=openrouter:datetime")
+			.run(context -> assertThat(context.getBean(OpenRouterChatProperties.class).toOptions().getServerTools())
+				.containsExactly(
+						new OpenRouterServerTool("openrouter:web_search", Map.of("search_context_size", "low")),
+						OpenRouterServerTool.of("openrouter:datetime")));
 	}
 
 	@Test

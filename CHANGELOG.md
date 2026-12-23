@@ -12,6 +12,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 ### Added
 
 - `extraBody` accepts any request field without a typed option, such as `plugins`, `cache_control` or `stop_server_tools_when`, in both request modes, and `providerExtraBody` any provider field, such as `tee` or `options`. A field that the library or a typed option writes is still rejected. See [Extra request fields](docs/chat.md#extra-request-fields).
+- `serverTools` on `OpenRouterChatOptions` and `spring.ai.openrouter.chat.server-tools` for the tools that OpenRouter runs itself, such as `openrouter:web_search` and `openrouter:web_fetch`, in both request modes. See [Server tools](docs/chat.md#server-tools).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed

@@ -7,6 +7,7 @@ import de.subhransu.openrouter.springai.chat.OpenRouterPromptCacheOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterResponseFormat;
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
@@ -33,6 +34,7 @@ class OpenRouterNestedPropertyHintsTests {
 		return List.of(Arguments.of(OpenRouterChatProperties.class, OpenRouterProviderPreferences.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterReasoningOptions.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterAudioOptions.class),
+				Arguments.of(OpenRouterChatProperties.class, OpenRouterServerTool.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterResponseFormat.class),
 				Arguments.of(OpenRouterEmbeddingProperties.class, OpenRouterProviderPreferences.class),
 				Arguments.of(OpenRouterChatProperties.class, OpenRouterTrace.class),

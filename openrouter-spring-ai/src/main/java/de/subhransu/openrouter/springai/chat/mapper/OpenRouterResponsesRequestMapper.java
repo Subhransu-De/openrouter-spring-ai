@@ -4,6 +4,7 @@ import de.subhransu.openrouter.springai.support.OptionChecks;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import de.subhransu.openrouter.springai.api.dto.ProviderPreferences;
 import de.subhransu.openrouter.springai.api.dto.ReasoningOptions;
@@ -16,10 +17,12 @@ import de.subhransu.openrouter.springai.chat.OpenRouterChatOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterCacheBreakpoint;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
@@ -65,6 +68,7 @@ public final class OpenRouterResponsesRequestMapper {
 		rejectUnsupported("logprobs", options.getLogprobs());
 		rejectUnsupported("logitBias", options.getLogitBias());
 		rejectUnsupported("prediction", options.getPrediction());
+		List<OpenRouterServerTool> serverTools = Objects.requireNonNullElse(options.getServerTools(), List.of());
 		var serviceTier = options.getServiceTier();
 		return ResponsesRequest.builder()
 			.model(options.getModel())
@@ -87,8 +91,9 @@ public final class OpenRouterResponsesRequestMapper {
 			.sessionId(options.getSessionId())
 			.trace(TraceMapper.map(options.getTrace()))
 			.parallelToolCalls(options.getParallelToolCalls())
-			.toolChoice(ToolChoiceMapper.map(options.getToolChoice(), true, this.objectMapper, toolDefinitions))
-			.tools(mapTools(toolDefinitions, options.getToolStrict()))
+			.toolChoice(ToolChoiceMapper.map(options.getToolChoice(), true, this.objectMapper, toolDefinitions,
+					serverTools))
+			.tools(mapTools(toolDefinitions, options.getToolStrict(), serverTools))
 			.modalities(options.getModalities())
 			.imageConfig(options.getImageConfig())
 			.text(mapText(options))
@@ -139,14 +144,19 @@ public final class OpenRouterResponsesRequestMapper {
 		return text.isEmpty() ? null : text;
 	}
 
-	private @Nullable List<ResponsesTool> mapTools(List<ToolDefinition> toolDefinitions, @Nullable Boolean strict) {
-		if (CollectionUtils.isEmpty(toolDefinitions)) {
-			return null;
+	private @Nullable List<ResponsesTool> mapTools(List<ToolDefinition> toolDefinitions, @Nullable Boolean strict,
+			List<OpenRouterServerTool> serverTools) {
+		List<ResponsesTool> tools = new ArrayList<>();
+		for (ToolDefinition toolDefinition : toolDefinitions) {
+			tools.add(new ResponsesTool("function", toolDefinition.name(), toolDefinition.description(),
+					ToolSchemaValidator.read(this.objectMapper, toolDefinition, strict), strict));
 		}
-		return toolDefinitions.stream()
-			.map(toolDefinition -> new ResponsesTool("function", toolDefinition.name(), toolDefinition.description(),
-					ToolSchemaValidator.read(this.objectMapper, toolDefinition, strict), strict))
-			.toList();
+		for (OpenRouterServerTool serverTool : serverTools) {
+			JsonNode parameters = serverTool.parameters() != null
+					? this.objectMapper.valueToTree(serverTool.parameters()) : null;
+			tools.add(new ResponsesTool(serverTool.type(), null, null, parameters));
+		}
+		return tools.isEmpty() ? null : tools;
 	}
 
 	private @Nullable String mapInstructions(List<Message> messages) {

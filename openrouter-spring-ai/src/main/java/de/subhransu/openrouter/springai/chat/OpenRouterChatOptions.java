@@ -87,6 +87,8 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 
 	private @Nullable Object toolChoice;
 
+	private @Nullable List<OpenRouterServerTool> serverTools;
+
 	private @Nullable OpenRouterProviderPreferences provider;
 
 	private @Nullable OpenRouterReasoningOptions reasoning;
@@ -193,6 +195,7 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 		builder.parallelToolCalls(value(runtimeOptions.parallelToolCalls, this.parallelToolCalls));
 		builder.toolStrict(value(runtimeOptions.toolStrict, this.toolStrict));
 		builder.toolChoice(value(runtimeOptions.toolChoice, this.toolChoice));
+		builder.serverTools(value(runtimeOptions.serverTools, this.serverTools));
 		builder.provider(value(runtimeOptions.provider, this.provider));
 		builder.reasoning(value(runtimeOptions.reasoning, this.reasoning));
 		builder.serviceTier(value(runtimeOptions.serviceTier, this.serviceTier));
@@ -340,6 +343,10 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 
 	public @Nullable Object getToolChoice() {
 		return this.toolChoice;
+	}
+
+	public @Nullable List<OpenRouterServerTool> getServerTools() {
+		return readOnlyList(this.serverTools);
 	}
 
 	public @Nullable OpenRouterProviderPreferences getProvider() {
@@ -517,6 +524,7 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 			this.options.parallelToolCalls = source.parallelToolCalls;
 			this.options.toolStrict = source.toolStrict;
 			this.options.toolChoice = source.toolChoice;
+			this.options.serverTools = copyList(source.serverTools);
 			this.options.provider = source.provider;
 			this.options.reasoning = source.reasoning;
 			this.options.serviceTier = source.serviceTier;
@@ -768,10 +776,25 @@ public class OpenRouterChatOptions implements ToolCallingChatOptions, Structured
 		}
 
 		/**
+		 * Tools that OpenRouter runs itself, sent in {@code tools} next to the function
+		 * tools. A request list replaces the default list.
+		 */
+		public Builder serverTools(@Nullable List<OpenRouterServerTool> serverTools) {
+			this.options.serverTools = copyList(OptionChecks.noNullElements("serverTools", serverTools));
+			return this;
+		}
+
+		public Builder serverTools(OpenRouterServerTool... serverTools) {
+			return serverTools(List.of(serverTools));
+		}
+
+		/**
 		 * Accepts auto, none, required, or a named function in either endpoint's shape.
-		 * Legacy objects containing only a type of auto, none, or required are also
-		 * accepted. A string other than auto, none or required is rejected here; the
-		 * mapper converts named choices to the selected mode and rejects other shapes.
+		 * Chat Completions also accepts one of the {@link #serverTools server tools} as
+		 * {@code {type:openrouter:web_search}}. Legacy objects containing only a type of
+		 * auto, none, or required are also accepted. A string other than auto, none or
+		 * required is rejected here; the mapper converts named choices to the selected
+		 * mode and rejects other shapes.
 		 */
 		public Builder toolChoice(@Nullable Object toolChoice) {
 			if (toolChoice instanceof String mode && !TOOL_CHOICE_MODES.contains(mode)) {

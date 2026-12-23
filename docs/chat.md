@@ -131,6 +131,26 @@ String answer =
         .content();
 ```
 
+### Server tools
+
+Tools that OpenRouter runs itself, such as [web search](https://openrouter.ai/docs/guides/features/server-tools/web-search). They work in both request modes and next to your own tools.
+
+```java
+String answer =
+    chatClient
+        .prompt()
+        .user("What did Norway announce today?")
+        .options(
+            OpenRouterChatOptions.builder()
+                .serverTools(
+                    new OpenRouterServerTool("openrouter:web_search", Map.of("max_results", 3)),
+                    OpenRouterServerTool.of("openrouter:datetime")))
+        .call()
+        .content();
+```
+
+The parameters are the tool's own settings by wire name. OpenRouter charges for some server tools on top of the tokens. To force one in Chat Completions, set `toolChoice(Map.of("type", "openrouter:web_search"))`.
+
 ## Request mode and sampling
 
 ### Responses mode (experimental)

@@ -31,7 +31,7 @@ A native [Spring AI](https://spring.io/projects/spring-ai) integration for [Open
 ## What it does
 
 - Chat through OpenRouter's Chat Completions endpoint, with synchronous calls and SSE streaming. The Responses endpoint is an experimental opt-in.
-- Tool calling through Spring AI's `ToolCallingAdvisor`, including streamed argument fragments and [strict function tools](docs/chat.md#strict-tools).
+- Tool calling through Spring AI's `ToolCallingAdvisor`, including streamed argument fragments, [strict function tools](docs/chat.md#strict-tools), and [server tools](docs/chat.md#server-tools) such as web search.
 - [Reasoning options](docs/chat.md#reasoning), with reasoning text and opaque reasoning state replayed across tool rounds.
 - Model fallback lists, provider routing, service tiers and attribution headers, plus [optional OpenRouter fields](docs/chat.md#extra-request-fields).
 - Usage accounting with cost, cached and reasoning tokens, and Micrometer observations.
@@ -42,7 +42,7 @@ A native [Spring AI](https://spring.io/projects/spring-ai) integration for [Open
 - Typed yes or no, choice and score decisions behind Spring AI's `DecisionModel`, through OpenRouter's alpha Decisions API (experimental). See [Decisions](docs/decisions.md).
 - Spring Boot auto-configuration under `spring.ai.openrouter.*`.
 
-Not supported yet: the models catalogue endpoint, OpenRouter server-side tools such as the web search plugin, voice cloning and multi-speaker speech, and multipart transcription uploads.
+Not supported yet: the models catalogue endpoint, voice cloning and multi-speaker speech, and multipart transcription uploads.
 
 ## Install
 

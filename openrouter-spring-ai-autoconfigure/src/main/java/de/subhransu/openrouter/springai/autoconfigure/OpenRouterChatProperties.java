@@ -8,6 +8,7 @@ import de.subhransu.openrouter.springai.chat.OpenRouterPromptCacheOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterReasoningOptions;
 import de.subhransu.openrouter.springai.chat.OpenRouterResponseFormat;
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import de.subhransu.openrouter.springai.chat.OpenRouterServiceTier;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
 import java.time.Duration;
@@ -194,6 +195,13 @@ public class OpenRouterChatProperties {
 	private @Nullable String toolChoice;
 
 	/**
+	 * Tools that OpenRouter runs itself, such as openrouter:web_search, each with a type
+	 * and optional parameters. Boot binds a list inside parameters as a map keyed by
+	 * index, so set such a parameter in Java.
+	 */
+	private @Nullable List<OpenRouterServerTool> serverTools;
+
+	/**
 	 * Penalty applied to repeated tokens.
 	 */
 	private @Nullable Double repetitionPenalty;
@@ -307,6 +315,7 @@ public class OpenRouterChatProperties {
 			.toolStrict(this.toolStrict)
 			.parallelToolCalls(this.parallelToolCalls)
 			.toolChoice(this.toolChoice)
+			.serverTools(this.serverTools)
 			.repetitionPenalty(this.repetitionPenalty)
 			.minP(this.minP)
 			.topA(this.topA)
@@ -571,6 +580,14 @@ public class OpenRouterChatProperties {
 
 	public void setToolChoice(@Nullable String toolChoice) {
 		this.toolChoice = toolChoice;
+	}
+
+	public @Nullable List<OpenRouterServerTool> getServerTools() {
+		return this.serverTools;
+	}
+
+	public void setServerTools(@Nullable List<OpenRouterServerTool> serverTools) {
+		this.serverTools = serverTools;
 	}
 
 	public @Nullable Double getRepetitionPenalty() {
