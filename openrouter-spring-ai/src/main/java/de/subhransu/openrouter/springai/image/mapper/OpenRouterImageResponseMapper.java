@@ -35,9 +35,13 @@ public final class OpenRouterImageResponseMapper {
 				: images.stream()
 					.map(Objects::requireNonNull)
 					.map(data -> new ImageGeneration(new Image(data.url(), data.b64Json()),
-							new OpenRouterImageGenerationMetadata(data.mediaType(), null)))
+							new OpenRouterImageGenerationMetadata(data.mediaType(), null, data.imageEditDetails())))
 					.toList();
-		return new ImageResponse(generations, metadata(response.created(), response.usage()));
+		ImageResponseMetadata metadata = metadata(response.created(), response.usage());
+		if (response.expiresAt() != null) {
+			metadata.put(OpenRouterMetadata.IMAGE_EXPIRES_AT, response.expiresAt());
+		}
+		return new ImageResponse(generations, metadata);
 	}
 
 	/**
@@ -66,7 +70,8 @@ public final class OpenRouterImageResponseMapper {
 					"Completed OpenRouter image event requires image content");
 		}
 		ImageGeneration generation = new ImageGeneration(new Image(event.url(), event.b64Json()),
-				new OpenRouterImageGenerationMetadata(event.mediaType(), event.partialImageIndex()));
+				new OpenRouterImageGenerationMetadata(event.mediaType(), event.partialImageIndex(),
+						event.imageEditDetails()));
 		ImageResponseMetadata metadata = metadata(event.created(), event.usage());
 		if (event.type() != null) {
 			metadata.put(OpenRouterMetadata.IMAGE_EVENT_TYPE, event.type());

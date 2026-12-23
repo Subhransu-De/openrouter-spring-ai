@@ -16,6 +16,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - `serverTools` on `OpenRouterChatOptions` and `spring.ai.openrouter.chat.server-tools` for the tools that OpenRouter runs itself, such as `openrouter:web_search` and `openrouter:web_fetch`, in both request modes. See [Server tools](docs/chat.md#server-tools).
 - `summary`, `mode` and `context` on `OpenRouterReasoningOptions`, the `FAST`, `SCALE` and `ULTRAFAST` service tiers, and the `grammar` and `python` response formats of Chat Completions.
 - `stopSequences` in Responses mode, which rejected them before. OpenRouter now takes `stop` there.
+- Image options `responseFormat("url")`, `user`, `markup`, `imageEditDetails`, `frameCount` and `frameDurationMs`, all but the edit details also as properties. `OpenRouterImageGenerationMetadata.imageEditDetails()` returns the state to continue an edit with. See [Images](docs/images.md#image-url).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed

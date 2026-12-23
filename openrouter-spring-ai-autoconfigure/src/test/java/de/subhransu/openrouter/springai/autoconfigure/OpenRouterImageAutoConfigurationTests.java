@@ -48,6 +48,9 @@ class OpenRouterImageAutoConfigurationTests {
 					"spring.ai.openrouter.image.output-format=webp",
 					"spring.ai.openrouter.image.background=transparent",
 					"spring.ai.openrouter.image.output-compression=80", "spring.ai.openrouter.image.seed=42",
+					"spring.ai.openrouter.image.response-format=url", "spring.ai.openrouter.image.user=user-1",
+					"spring.ai.openrouter.image.markup=https://example.com/markup.png",
+					"spring.ai.openrouter.image.frame-count=8", "spring.ai.openrouter.image.frame-duration-ms=120",
 					"spring.ai.openrouter.image.width=1024", "spring.ai.openrouter.image.height=576",
 					"spring.ai.openrouter.image.input-references[0]=https://example.com/input.png",
 					"spring.ai.openrouter.image.provider-extra-body.options.openai.moderation=low")
@@ -64,6 +67,11 @@ class OpenRouterImageAutoConfigurationTests {
 				assertThat(options.getBackground()).isEqualTo("transparent");
 				assertThat(options.getOutputCompression()).isEqualTo(80);
 				assertThat(options.getSeed()).isEqualTo(42);
+				assertThat(options.getResponseFormat()).isEqualTo("url");
+				assertThat(options.getUser()).isEqualTo("user-1");
+				assertThat(options.getMarkup()).isEqualTo("https://example.com/markup.png");
+				assertThat(options.getFrameCount()).isEqualTo(8);
+				assertThat(options.getFrameDurationMs()).isEqualTo(120);
 				assertThat(options.getWidth()).isEqualTo(1024);
 				assertThat(options.getHeight()).isEqualTo(576);
 				assertThat(options.getInputReferences()).containsExactly("https://example.com/input.png");

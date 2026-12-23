@@ -140,11 +140,13 @@ class WireContractKeyTests {
 
 		ImagesRequest images = new ImagesRequest("openai/gpt-image-1", "a cat", 1, "1024x1024", "high", "1:1", "high",
 				"png", "transparent", 80, 42, true, List.of(ContentPart.text("ref")),
-				Map.of("order", List.of("openai")), "sess-1", Map.of("trace_id", "t-1"));
-		assertThat(keyPaths(this.json.valueToTree(images))).containsExactly("aspect_ratio", "background",
-				"input_references[].text", "input_references[].type", "model", "n", "output_compression",
-				"output_format", "prompt", "provider.order[]", "quality", "resolution", "seed", "session_id", "size",
-				"stream", "trace.trace_id");
+				Map.of("order", List.of("openai")), "sess-1", Map.of("trace_id", "t-1"), "url", "user-1",
+				ContentPart.text("markup"), List.of(Map.of("data", "state")), 8, 120);
+		assertThat(keyPaths(this.json.valueToTree(images))).containsExactly("aspect_ratio", "background", "frame_count",
+				"frame_duration_ms", "image_edit_details[].data", "input_references[].text", "input_references[].type",
+				"markup.text", "markup.type", "model", "n", "output_compression", "output_format", "prompt",
+				"provider.order[]", "quality", "resolution", "response_format", "seed", "session_id", "size", "stream",
+				"trace.trace_id", "user");
 
 		DecisionsRequest decisions = new DecisionsRequest("openrouter/decision", "state",
 				Map.of("ok", new DecisionsRequest.Question("noul", "check", Map.of("true", "yes"))),

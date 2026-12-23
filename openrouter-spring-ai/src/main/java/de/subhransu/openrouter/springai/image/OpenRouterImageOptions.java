@@ -13,14 +13,14 @@ import org.springframework.ai.image.ImageOptions;
  * normalized OpenRouter fields: {@code n}, {@code size} (via width/height),
  * {@code resolution}, {@code aspect_ratio}, {@code quality}, {@code output_format},
  * {@code background}, {@code output_compression}, {@code seed}, {@code input_references}
- * (reference images for image-to-image work), {@code session_id}, {@code trace} and the
- * {@code provider} object, set as {@link Builder#providerExtraBody(Map)
- * providerExtraBody}.
+ * (reference images for image-to-image work), {@code markup}, {@code image_edit_details},
+ * {@code response_format}, {@code frame_count}, {@code frame_duration_ms}, {@code user},
+ * {@code session_id}, {@code trace} and the {@code provider} object, set as
+ * {@link Builder#providerExtraBody(Map) providerExtraBody}.
  *
  * <p>
- * Images always come back base64-encoded, so the portable {@code responseFormat} is fixed
- * to {@code b64_json}; OpenRouter has no equivalent of the portable {@code style} knob,
- * so it is always {@code null}.
+ * OpenRouter has no equivalent of the portable {@code style} knob, so it is always
+ * {@code null}.
  *
  * @author Subhransu De
  */
@@ -56,6 +56,18 @@ public class OpenRouterImageOptions implements ImageOptions {
 
 	private @Nullable OpenRouterTrace trace;
 
+	private @Nullable String responseFormat;
+
+	private @Nullable String user;
+
+	private @Nullable String markup;
+
+	private @Nullable List<Map<String, @Nullable Object>> imageEditDetails;
+
+	private @Nullable Integer frameCount;
+
+	private @Nullable Integer frameDurationMs;
+
 	public static Builder builder() {
 		return new Builder();
 	}
@@ -71,10 +83,6 @@ public class OpenRouterImageOptions implements ImageOptions {
 		if (options instanceof OpenRouterImageOptions openRouterOptions) {
 			return openRouterOptions.mutate().build();
 		}
-		if (options.getResponseFormat() != null && !"b64_json".equals(options.getResponseFormat())) {
-			throw new IllegalArgumentException(
-					"OpenRouter image responseFormat must be null or 'b64_json'; URL output cannot be requested");
-		}
 		if (options.getStyle() != null) {
 			throw new IllegalArgumentException(
 					"OpenRouter does not support portable image style; leave style unset and put provider-specific settings in providerExtraBody under options.<provider-slug>");
@@ -84,6 +92,7 @@ public class OpenRouterImageOptions implements ImageOptions {
 			.n(options.getN())
 			.width(options.getWidth())
 			.height(options.getHeight())
+			.responseFormat(options.getResponseFormat())
 			.build();
 	}
 
@@ -107,6 +116,12 @@ public class OpenRouterImageOptions implements ImageOptions {
 			.providerExtraBody(value(runtimeOptions.providerExtraBody, this.providerExtraBody))
 			.sessionId(value(runtimeOptions.sessionId, this.sessionId))
 			.trace(value(runtimeOptions.trace, this.trace))
+			.responseFormat(value(runtimeOptions.responseFormat, this.responseFormat))
+			.user(value(runtimeOptions.user, this.user))
+			.markup(value(runtimeOptions.markup, this.markup))
+			.imageEditDetails(value(runtimeOptions.imageEditDetails, this.imageEditDetails))
+			.frameCount(value(runtimeOptions.frameCount, this.frameCount))
+			.frameDurationMs(value(runtimeOptions.frameDurationMs, this.frameDurationMs))
 			.build();
 	}
 
@@ -135,11 +150,12 @@ public class OpenRouterImageOptions implements ImageOptions {
 	}
 
 	/**
-	 * Always {@code b64_json}: OpenRouter's Image API returns base64-encoded bytes.
+	 * Return how the image comes back.
+	 * @return {@code url}, or {@code b64_json}, which is also the value when unset
 	 */
 	@Override
 	public String getResponseFormat() {
-		return "b64_json";
+		return this.responseFormat != null ? this.responseFormat : "b64_json";
 	}
 
 	/**
@@ -196,6 +212,26 @@ public class OpenRouterImageOptions implements ImageOptions {
 		return this.trace;
 	}
 
+	public @Nullable String getUser() {
+		return this.user;
+	}
+
+	public @Nullable String getMarkup() {
+		return this.markup;
+	}
+
+	public @Nullable List<Map<String, @Nullable Object>> getImageEditDetails() {
+		return this.imageEditDetails;
+	}
+
+	public @Nullable Integer getFrameCount() {
+		return this.frameCount;
+	}
+
+	public @Nullable Integer getFrameDurationMs() {
+		return this.frameDurationMs;
+	}
+
 	/**
 	 * Return the OpenRouter {@code provider} object.
 	 * @return the provider object, or {@code null}
@@ -231,6 +267,12 @@ public class OpenRouterImageOptions implements ImageOptions {
 			this.options.providerExtraBody = OptionSnapshots.map(source.providerExtraBody);
 			this.options.sessionId = source.sessionId;
 			this.options.trace = source.trace;
+			this.options.responseFormat = source.responseFormat;
+			this.options.user = source.user;
+			this.options.markup = source.markup;
+			this.options.imageEditDetails = source.imageEditDetails;
+			this.options.frameCount = source.frameCount;
+			this.options.frameDurationMs = source.frameDurationMs;
 		}
 
 		public Builder model(@Nullable String model) {
@@ -336,6 +378,64 @@ public class OpenRouterImageOptions implements ImageOptions {
 		 */
 		public Builder trace(@Nullable OpenRouterTrace trace) {
 			this.options.trace = trace;
+			return this;
+		}
+
+		/**
+		 * Set how the image comes back: {@code b64_json}, the default, or {@code url} for
+		 * a signed download URL, which anyone who has it can use for up to 24 hours.
+		 * OpenRouter still answers with base64 when it cannot issue a URL, such as for a
+		 * stream.
+		 */
+		public Builder responseFormat(@Nullable String responseFormat) {
+			this.options.responseFormat = responseFormat;
+			return this;
+		}
+
+		/**
+		 * End-user identifier that OpenRouter uses against abuse. Providers get at most a
+		 * hash of it.
+		 */
+		public Builder user(@Nullable String user) {
+			this.options.user = user;
+			return this;
+		}
+
+		/**
+		 * Set a transparent PNG overlay, as an HTTP(S) or base64 data URL, that marks
+		 * where to edit the first reference image. Models without markup-guided editing
+		 * ignore it.
+		 */
+		public Builder markup(@Nullable String markup) {
+			this.options.markup = markup;
+			return this;
+		}
+
+		/**
+		 * Continue editing an earlier image: pass the
+		 * {@link OpenRouterImageGenerationMetadata#imageEditDetails() edit details} from
+		 * its metadata unchanged, with the image itself in {@code inputReferences}.
+		 */
+		public Builder imageEditDetails(@Nullable List<Map<String, @Nullable Object>> imageEditDetails) {
+			this.options.imageEditDetails = imageEditDetails == null ? null
+					: imageEditDetails.stream().map(OptionSnapshots::map).toList();
+			return this;
+		}
+
+		/**
+		 * Set the number of animation frames when the output format is {@code gif}.
+		 */
+		public Builder frameCount(@Nullable Integer frameCount) {
+			this.options.frameCount = frameCount;
+			return this;
+		}
+
+		/**
+		 * Set the display time of each animation frame in milliseconds when the output
+		 * format is {@code gif}.
+		 */
+		public Builder frameDurationMs(@Nullable Integer frameDurationMs) {
+			this.options.frameDurationMs = frameDurationMs;
 			return this;
 		}
 

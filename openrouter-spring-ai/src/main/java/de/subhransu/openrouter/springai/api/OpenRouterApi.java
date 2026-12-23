@@ -424,7 +424,7 @@ public class OpenRouterApi {
 			ImagesResponse.ImageData data = Objects.requireNonNull(imageData.get(i));
 			boolean last = i == imageData.size() - 1;
 			events.add(new ImagesStreamEvent(ImagesStreamEvent.COMPLETED, null, data.b64Json(), data.mediaType(),
-					images.created(), last ? images.usage() : null, null, data.url()));
+					images.created(), last ? images.usage() : null, null, data.url(), data.imageEditDetails()));
 		}
 		return events;
 	}

@@ -176,8 +176,8 @@ class OpenRouterObservationAutoConfigurationTests {
 	}
 
 	private static ImagesResponse imageResponse() {
-		return new ImagesResponse(1750000000L, List.of(new ImagesResponse.ImageData("aW1hZ2Ux", "image/png", null)),
-				null);
+		return new ImagesResponse(1750000000L,
+				List.of(new ImagesResponse.ImageData("aW1hZ2Ux", "image/png", null, null)), null);
 	}
 
 	@Configuration(proxyBeanMethods = false)

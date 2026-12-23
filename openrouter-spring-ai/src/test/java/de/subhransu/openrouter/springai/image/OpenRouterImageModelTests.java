@@ -131,6 +131,40 @@ class OpenRouterImageModelTests {
 	}
 
 	@Test
+	void sendsEditStateAndReturnsItWithTheImageUrl() {
+		Map<String, Object> state = Map.of("type", "image_edit.encrypted", "format", "openai-images-v1", "data", "b3Bh",
+				"added_later", true);
+		Fixture fixture = fixture(OpenRouterImageOptions.builder().model(MODEL).responseFormat("url").build());
+		fixture.server()
+			.expect(once(), requestTo(BASE_URL + "/images"))
+			.andExpect(jsonPath("$.response_format").value("url"))
+			.andExpect(jsonPath("$.user").value("user-1"))
+			.andExpect(jsonPath("$.markup.type").value("image_url"))
+			.andExpect(jsonPath("$.markup.image_url.url").value("https://example.test/markup.png"))
+			.andExpect(jsonPath("$.image_edit_details[0].added_later").value(true))
+			.andExpect(jsonPath("$.frame_count").value(8))
+			.andExpect(jsonPath("$.frame_duration_ms").value(120))
+			.andRespond(withSuccess("""
+					{"created":1750000000,"expires_at":1750086400,"data":[{"url":"https://example.test/out.png",
+					 "media_type":"image/png","image_edit_details":[{"type":"image_edit.encrypted",
+					 "format":"openai-images-v1","data":"b3Bh","added_later":true}]}]}""", MediaType.APPLICATION_JSON));
+		ImageResponse response = fixture.model()
+			.call(new ImagePrompt("a red panda",
+					OpenRouterImageOptions.builder()
+						.user("user-1")
+						.markup("https://example.test/markup.png")
+						.imageEditDetails(java.util.List.of(state))
+						.frameCount(8)
+						.frameDurationMs(120)
+						.build()));
+		assertThat(response.getResult().getOutput().getUrl()).isEqualTo("https://example.test/out.png");
+		assertThat(OpenRouterImageGenerationMetadata.from(response.getResult()).imageEditDetails())
+			.containsExactly(state);
+		assertThat(response.getMetadata().<Long>get("openrouter.image.expires_at")).isEqualTo(1750086400L);
+		fixture.server().verify();
+	}
+
+	@Test
 	void rejectsHalfSpecifiedDimensions() {
 		Fixture fixture = fixture(OpenRouterImageOptions.builder().model(MODEL).width(1024).build());
 		OpenRouterImageModel model = fixture.model();
@@ -299,11 +333,8 @@ class OpenRouterImageModelTests {
 
 	static Stream<Arguments> unsupportedPortableOptions() {
 		return Stream.of(false, true)
-			.flatMap(stream -> Stream.of("url", "", "B64_JSON", "unknown")
-				.flatMap(value -> Stream.of(
-						Arguments.of(stream, ImageOptionsBuilder.builder().responseFormat(value).build(),
-								"responseFormat"),
-						Arguments.of(stream, ImageOptionsBuilder.builder().style(value).build(), "style"))));
+			.flatMap(stream -> Stream.of("vivid", "")
+				.map(value -> Arguments.of(stream, ImageOptionsBuilder.builder().style(value).build(), "style")));
 	}
 
 	@ParameterizedTest
