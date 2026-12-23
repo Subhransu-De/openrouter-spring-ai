@@ -360,7 +360,7 @@ class OpenRouterApiContractTests {
 			.parallelToolCalls(true)
 			.provider(new ProviderPreferences(true, false, "deny", List.of("openai"), List.of("anthropic"),
 					List.of("fp16"), "throughput"))
-			.reasoning(new ReasoningOptions("high", 1024, false, true))
+			.reasoning(new ReasoningOptions("high", 1024, false, true, null, null, null))
 			.serviceTier("flex")
 			.metadata(Map.of("trace", "abc"))
 			.route("fallback")
@@ -446,7 +446,7 @@ class OpenRouterApiContractTests {
 			.presencePenalty(0.2)
 			.metadata(Map.of("trace", "xyz"))
 			.provider(new ProviderPreferences(true, null, null, null, null, null, null))
-			.reasoning(new ReasoningOptions("medium", null, null, null))
+			.reasoning(new ReasoningOptions("medium", null, null, null, null, null, null))
 			.route("fallback")
 			.serviceTier("priority")
 			.user("user-1")

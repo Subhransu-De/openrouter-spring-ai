@@ -8,11 +8,14 @@ Notable changes in each release. The full notes for each release are on the [Rel
 
 - A streamed chunk's message metadata, and the refusal in its generation metadata, now hold only that chunk's logprobs, refusal, annotations, extensions and deprecated reasoning keys, not everything received so far. The chunk that finishes a choice holds them all, so the aggregated message is unchanged. A choice that never gets a finish reason aggregates only its last chunk's values.
 - `extraBody` no longer checks `transforms`, which is gone from OpenRouter's API. Turn context compression off with the `context-compression` plugin instead. See [Extra request fields](docs/chat.md#extra-request-fields).
+- The `OpenRouterReasoningOptions` constructor has three more parameters. Use `OpenRouterReasoningOptions.builder()`, which stays the same when OpenRouter adds a field.
 
 ### Added
 
 - `extraBody` accepts any request field without a typed option, such as `plugins`, `cache_control` or `stop_server_tools_when`, in both request modes, and `providerExtraBody` any provider field, such as `tee` or `options`. A field that the library or a typed option writes is still rejected. See [Extra request fields](docs/chat.md#extra-request-fields).
 - `serverTools` on `OpenRouterChatOptions` and `spring.ai.openrouter.chat.server-tools` for the tools that OpenRouter runs itself, such as `openrouter:web_search` and `openrouter:web_fetch`, in both request modes. See [Server tools](docs/chat.md#server-tools).
+- `summary`, `mode` and `context` on `OpenRouterReasoningOptions`, the `FAST`, `SCALE` and `ULTRAFAST` service tiers, and the `grammar` and `python` response formats of Chat Completions.
+- `stopSequences` in Responses mode, which rejected them before. OpenRouter now takes `stop` there.
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed

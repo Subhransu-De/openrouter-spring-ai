@@ -59,7 +59,6 @@ public final class OpenRouterResponsesRequestMapper {
 						"RESPONSES does not support cache_control breakpoints; use CHAT_COMPLETIONS");
 			}
 		}
-		rejectUnsupported("stopSequences", options.getStopSequences());
 		rejectUnsupported("seed", options.getSeed());
 		rejectUnsupported("repetitionPenalty", options.getRepetitionPenalty());
 		rejectUnsupported("minP", options.getMinP());
@@ -82,6 +81,7 @@ public final class OpenRouterResponsesRequestMapper {
 			.topK(options.getTopK())
 			.frequencyPenalty(options.getFrequencyPenalty())
 			.presencePenalty(options.getPresencePenalty())
+			.stop(options.getStopSequences())
 			.metadata(options.getMetadata())
 			.provider(mapProvider(options.getProvider(), options.getProviderExtraBody()))
 			.reasoning(mapReasoning(options.getReasoning()))
@@ -136,6 +136,10 @@ public final class OpenRouterResponsesRequestMapper {
 			format = schema;
 		}
 		if (format != null) {
+			String type = format.path("type").stringValue();
+			if ("grammar".equals(type) || "python".equals(type)) {
+				rejectUnsupported("responseFormat " + type, format);
+			}
 			text.put("format", format);
 		}
 		if (options.getVerbosity() != null) {
@@ -239,8 +243,8 @@ public final class OpenRouterResponsesRequestMapper {
 		if (reasoning == null) {
 			return null;
 		}
-		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(),
-				reasoning.enabled());
+		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(), reasoning.enabled(),
+				reasoning.summary(), reasoning.mode(), reasoning.context());
 	}
 
 }

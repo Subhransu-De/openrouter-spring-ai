@@ -65,6 +65,8 @@ Answer answer =
         .entity(Answer.class);
 ```
 
+Chat Completions also takes `OpenRouterResponseFormat.grammar(...)` and `python()`, for providers that support them.
+
 ### Reasoning
 
 Reasoning is a `ReasoningPart` of the assistant message, in order with the text and tool calls.
@@ -88,6 +90,8 @@ String thinking =
         .filter(Objects::nonNull)
         .collect(Collectors.joining());
 ```
+
+The builder also has `summary` for the detail of a summary, `mode` for models with a `pro` mode, and `context` for the turns whose reasoning the model sees again.
 
 Responses reasoning models often return only a summary, so the example falls back to `summary()` when a part has no text, as `OpenRouterMetadata.reasoning(...)` did.
 

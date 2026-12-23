@@ -88,7 +88,7 @@ class OpenRouterOptionValidationTests {
 	@Test
 	void unknownEffortIsSentUnchangedAndWarnedAboutOnce(CapturedOutput output) {
 		var options = base().reasoning(OpenRouterReasoningOptions.builder().effort("hgih-synthetic").build()).build();
-		new OpenRouterReasoningOptions("hgih-synthetic", null, null, null);
+		new OpenRouterReasoningOptions("hgih-synthetic", null, null, null, null, null, null);
 
 		assertThat(chat(options, List.of()).at(EFFORT).stringValue()).isEqualTo("hgih-synthetic");
 		assertThat(responses(options, List.of()).at(EFFORT).stringValue()).isEqualTo("hgih-synthetic");

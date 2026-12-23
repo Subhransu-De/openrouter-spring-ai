@@ -51,7 +51,7 @@ class WireContractKeyTests {
 			.toolChoice("auto")
 			.parallelToolCalls(true)
 			.provider(providerPreferences())
-			.reasoning(new ReasoningOptions("medium", 1024, false, true))
+			.reasoning(new ReasoningOptions("medium", 1024, false, true, "auto", "pro", "all_turns"))
 			.serviceTier("auto")
 			.metadata(Map.of("k", "v"))
 			.route("fallback")
@@ -78,12 +78,12 @@ class WireContractKeyTests {
 				"messages[].tool_calls[].function.name", "messages[].tool_calls[].id", "messages[].tool_calls[].type",
 				"metadata.k", "min_p", "modalities[]", "model", "models[]", "parallel_tool_calls", "plugins[].id",
 				"prediction.content", "prediction.type", "presence_penalty", "prompt_cache_key",
-				"prompt_cache_options.mode", "prompt_cache_options.ttl", "reasoning.effort", "reasoning.enabled",
-				"reasoning.exclude", "reasoning.max_tokens", "repetition_penalty", "response_format.type", "route",
-				"seed", "service_tier", "session_id", "stop[]", "stream", "temperature", "tool_choice",
-				"tools[].function.description", "tools[].function.name", "tools[].function.parameters.type",
-				"tools[].function.strict", "tools[].type", "top_a", "top_k", "top_logprobs", "top_p", "trace.trace_id",
-				"usage.include", "user", "verbosity"));
+				"prompt_cache_options.mode", "prompt_cache_options.ttl", "reasoning.context", "reasoning.effort",
+				"reasoning.enabled", "reasoning.exclude", "reasoning.max_tokens", "reasoning.mode", "reasoning.summary",
+				"repetition_penalty", "response_format.type", "route", "seed", "service_tier", "session_id", "stop[]",
+				"stream", "temperature", "tool_choice", "tools[].function.description", "tools[].function.name",
+				"tools[].function.parameters.type", "tools[].function.strict", "tools[].type", "top_a", "top_k",
+				"top_logprobs", "top_p", "trace.trace_id", "usage.include", "user", "verbosity"));
 	}
 
 	@Test
@@ -100,9 +100,10 @@ class WireContractKeyTests {
 			.topK(20)
 			.frequencyPenalty(0.1)
 			.presencePenalty(0.2)
+			.stop(List.of("END"))
 			.metadata(Map.of("k", "v"))
 			.provider(providerPreferences())
-			.reasoning(new ReasoningOptions("low", 512, true, true))
+			.reasoning(new ReasoningOptions("low", 512, true, true, "auto", "pro", "all_turns"))
 			.route("fallback")
 			.serviceTier("auto")
 			.user("user-1")
@@ -120,14 +121,14 @@ class WireContractKeyTests {
 			.promptCacheOptions(new PromptCacheOptions("explicit", "5m"))
 			.build();
 
-		assertThat(keyPaths(this.json.valueToTree(request)))
-			.containsExactlyElementsOf(withProvider("frequency_penalty", "image_config.aspect_ratio", "input",
-					"instructions", "max_output_tokens", "metadata.k", "modalities[]", "model", "models[]",
-					"parallel_tool_calls", "presence_penalty", "prompt_cache_key", "prompt_cache_options.mode",
-					"prompt_cache_options.ttl", "reasoning.effort", "reasoning.enabled", "reasoning.exclude",
-					"reasoning.max_tokens", "route", "service_tier", "session_id", "stream", "temperature",
-					"text.verbosity", "tool_choice", "tools[].description", "tools[].name", "tools[].parameters.type",
-					"tools[].strict", "tools[].type", "top_k", "top_logprobs", "top_p", "trace.trace_id", "user"));
+		assertThat(keyPaths(this.json.valueToTree(request))).containsExactlyElementsOf(withProvider("frequency_penalty",
+				"image_config.aspect_ratio", "input", "instructions", "max_output_tokens", "metadata.k", "modalities[]",
+				"model", "models[]", "parallel_tool_calls", "presence_penalty", "prompt_cache_key",
+				"prompt_cache_options.mode", "prompt_cache_options.ttl", "reasoning.context", "reasoning.effort",
+				"reasoning.enabled", "reasoning.exclude", "reasoning.max_tokens", "reasoning.mode", "reasoning.summary",
+				"route", "service_tier", "session_id", "stop[]", "stream", "temperature", "text.verbosity",
+				"tool_choice", "tools[].description", "tools[].name", "tools[].parameters.type", "tools[].strict",
+				"tools[].type", "top_k", "top_logprobs", "top_p", "trace.trace_id", "user"));
 	}
 
 	@Test

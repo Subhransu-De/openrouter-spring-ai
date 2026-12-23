@@ -256,8 +256,8 @@ public final class OpenRouterChatRequestMapper {
 		if (reasoning == null) {
 			return null;
 		}
-		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(),
-				reasoning.enabled());
+		return new ReasoningOptions(reasoning.effort(), reasoning.maxTokens(), reasoning.exclude(), reasoning.enabled(),
+				reasoning.summary(), reasoning.mode(), reasoning.context());
 	}
 
 	private record Reasoning(@Nullable String text, @Nullable List<@Nullable JsonNode> details) {

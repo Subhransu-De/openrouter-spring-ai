@@ -77,6 +77,18 @@
       "description": "Whether to enable reasoning with the model's default settings."
     },
     {
+      "name": "spring.ai.openrouter.chat.reasoning.summary",
+      "description": "Detail of the reasoning summary: auto, concise or detailed."
+    },
+    {
+      "name": "spring.ai.openrouter.chat.reasoning.mode",
+      "description": "Reasoning mode of models that have more than one: standard or pro."
+    },
+    {
+      "name": "spring.ai.openrouter.chat.reasoning.context",
+      "description": "Turns whose reasoning the model sees again: auto, all_turns or current_turn."
+    },
+    {
       "name": "spring.ai.openrouter.chat.audio.voice",
       "description": "Provider-specific voice name for audio output. Streaming Chat Completions only."
     },
@@ -86,7 +98,7 @@
     },
     {
       "name": "spring.ai.openrouter.chat.response-format.type",
-      "description": "Response format type: text, JSON object, or JSON schema for structured output."
+      "description": "Response format type: text, JSON object, JSON schema for structured output, grammar or Python. Responses mode has no grammar or Python format."
     },
     {
       "name": "spring.ai.openrouter.chat.response-format.name",
@@ -98,7 +110,7 @@
     },
     {
       "name": "spring.ai.openrouter.chat.response-format.schema",
-      "description": "JSON schema document for a JSON schema format."
+      "description": "JSON schema document for a JSON schema format, or the grammar for a grammar format."
     },
     {
       "name": "spring.ai.openrouter.chat.trace.trace-id",
