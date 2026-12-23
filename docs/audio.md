@@ -35,6 +35,45 @@ Chunks arrive in order; keep the audio only when the stream completes.
 Flux<byte[]> chunks = speechModel.stream("Your car is ready for pickup.");
 ```
 
+## Voice cloning
+
+Speak in the voice of a clip. Only some models support it.
+
+```java
+MediaPart clip =
+    MediaPart.of(new Media(MimeTypeUtils.parseMimeType("audio/wav"), new FileSystemResource("voice.wav")));
+byte[] audio =
+    speechModel
+        .call(
+            new TextToSpeechPrompt(
+                "Your car is ready for pickup.",
+                OpenRouterAudioSpeechOptions.builder()
+                    .inputReferences(List.of(clip, TextPart.of("The words spoken in the clip.")))
+                    .build()))
+        .getResult()
+        .getOutput();
+```
+
+## Timings, download links and tracks
+
+Spring AI's `Speech` holds only the audio, so use an injected `OpenRouterApi` when the answer is more than that.
+
+```java
+SpeechRequest request =
+    new SpeechRequest(
+        "openai/gpt-4o-mini-tts", "Your car is ready for pickup.", "alloy", "mp3",
+        null, null, null, null, null, null, null,
+        "url", // output_delivery
+        null, // separate_tracks
+        null, // stream_format
+        List.of("word")); // timestamp_granularities
+SpeechResponse response = openRouterApi.speechResponse(request);
+String url = response.url(); // null when OpenRouter sent response.audio() as base64
+List<SpeechResponse.Timing> words = response.words();
+```
+
+`separate_tracks` splits the clip in `input_references` into `response.tracks()`. With `stream_format` set to `sse`, `openRouterApi.speechEvents(request)` streams the audio and the timings as events.
+
 ## Transcription
 
 The format comes from the file extension.
@@ -63,6 +102,8 @@ List<OpenRouterTranscriptionMetadata.Word> words = metadata.words();
 
 ## Good to know
 
+- **Provider routing:** `provider` takes `order`, `ignore`, `allowFallbacks` and `dataCollection`, and `providerExtraBody` takes `only`, `zdr` and `options`. The audio endpoints have no `requireParameters`, `quantizations` or `sort`, so a request that sets one fails.
+- **Transcription context:** `prompt` guides the transcription with vocabulary or the text before the clip. Providers without prompt support ignore it.
 - **Speech format:** the endpoint returns `pcm` by default, which is headerless 16-bit audio and not a WAV file. Set `mp3`, or `wav` on Gemini TTS, for a playable file.
 - **Transcription size:** the audio is sent inline as base64, up to 25 MiB. `spring.ai.openrouter.audio.transcription.max-inline-audio-size` raises the limit.
 - **No streaming transcription:** OpenRouter has none, so `TranscriptionModel.stream(...)` fails with `UnsupportedOperationException`.

@@ -42,7 +42,7 @@ A native [Spring AI](https://spring.io/projects/spring-ai) integration for [Open
 - Typed yes or no, choice and score decisions behind Spring AI's `DecisionModel`, through OpenRouter's alpha Decisions API (experimental). See [Decisions](docs/decisions.md).
 - Spring Boot auto-configuration under `spring.ai.openrouter.*`.
 
-Not supported yet: the models catalogue endpoint, voice cloning and multi-speaker speech, and multipart transcription uploads.
+Not supported yet: the models catalogue endpoint, multi-speaker speech, and multipart transcription uploads.
 
 ## Install
 

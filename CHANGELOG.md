@@ -17,6 +17,9 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - `summary`, `mode` and `context` on `OpenRouterReasoningOptions`, the `FAST`, `SCALE` and `ULTRAFAST` service tiers, and the `grammar` and `python` response formats of Chat Completions.
 - `stopSequences` in Responses mode, which rejected them before. OpenRouter now takes `stop` there.
 - Image options `responseFormat("url")`, `user`, `markup`, `imageEditDetails`, `frameCount` and `frameDurationMs`, all but the edit details also as properties. `OpenRouterImageGenerationMetadata.imageEditDetails()` returns the state to continue an edit with. See [Images](docs/images.md#image-url).
+- Speech and transcription requests take the provider preferences `order`, `ignore` and `allowFallbacks`, which were rejected before, and `providerExtraBody` for `only`, `zdr` and `options`.
+- `inputReferences` on `OpenRouterAudioSpeechOptions` for voice cloning, and `prompt` on `OpenRouterAudioTranscriptionOptions`.
+- `OpenRouterApi.speechResponse(...)` for speech with timings, a download URL or separated tracks, and `speechEvents(...)` for speech as events. See [Timings, download links and tracks](docs/audio.md#timings-download-links-and-tracks).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed

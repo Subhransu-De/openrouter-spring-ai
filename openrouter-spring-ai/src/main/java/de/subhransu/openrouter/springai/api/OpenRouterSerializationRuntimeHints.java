@@ -19,6 +19,8 @@ import de.subhransu.openrouter.springai.api.dto.ContentPart;
 import de.subhransu.openrouter.springai.api.dto.DecisionsRequest;
 import de.subhransu.openrouter.springai.api.dto.DecisionsResponse;
 import de.subhransu.openrouter.springai.api.dto.SpeechRequest;
+import de.subhransu.openrouter.springai.api.dto.SpeechResponse;
+import de.subhransu.openrouter.springai.api.dto.SpeechStreamEvent;
 import de.subhransu.openrouter.springai.api.dto.TranscriptionRequest;
 import de.subhransu.openrouter.springai.api.dto.TranscriptionResponse;
 import de.subhransu.openrouter.springai.errors.OpenRouterErrorResponse;
@@ -43,8 +45,9 @@ public final class OpenRouterSerializationRuntimeHints implements RuntimeHintsRe
 				ResponsesStreamEvent.class, ResponsesInputMessage.class, ResponsesFunctionCall.class,
 				ResponsesFunctionCallOutput.class, EmbeddingsRequest.class, EmbeddingInput.class,
 				EmbeddingsResponse.class, ImagesRequest.class, ImagesResponse.class, ImagesStreamEvent.class,
-				ContentPart.class, SpeechRequest.class, TranscriptionRequest.class, TranscriptionResponse.class,
-				DecisionsRequest.class, DecisionsResponse.class, OpenRouterErrorResponse.class);
+				ContentPart.class, SpeechRequest.class, SpeechResponse.class, SpeechStreamEvent.class,
+				TranscriptionRequest.class, TranscriptionResponse.class, DecisionsRequest.class,
+				DecisionsResponse.class, OpenRouterErrorResponse.class);
 	}
 
 }

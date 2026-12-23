@@ -3,9 +3,13 @@ package de.subhransu.openrouter.springai.audio;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
 import de.subhransu.openrouter.springai.support.OptionChecks;
+import de.subhransu.openrouter.springai.support.OptionSnapshots;
+import de.subhransu.openrouter.springai.support.RequestExtensions;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.audio.tts.TextToSpeechOptions;
+import org.springframework.ai.chat.messages.part.MessagePart;
 
 /**
  * Options for OpenRouter's text-to-speech endpoint ({@code POST /audio/speech}). The
@@ -16,10 +20,10 @@ import org.springframework.ai.audio.tts.TextToSpeechOptions;
  * {@code session_id} and {@code trace}.
  *
  * <p>
- * OpenRouter applies only the data policy provider preferences to speech, so of the typed
- * preferences only {@code dataCollection} is accepted. The others, including
- * {@code order} and {@code ignore}, are rejected before the request. Voice cloning
- * through {@code input_references} and multi-speaker input are not supported yet.
+ * {@link Builder#inputReferences(List) inputReferences} holds the clips for voice
+ * cloning. Fields that change the answer from audio to JSON or events, such as timings,
+ * are on {@link de.subhransu.openrouter.springai.api.dto.SpeechRequest}, because Spring
+ * AI's {@code Speech} holds only the audio. Multi-speaker input is not supported yet.
  *
  * @author Subhransu De
  */
@@ -38,7 +42,11 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 
 	private @Nullable String instructions;
 
+	private @Nullable List<MessagePart> inputReferences;
+
 	private @Nullable OpenRouterProviderPreferences provider;
+
+	private @Nullable Map<String, @Nullable Object> providerExtraBody;
 
 	private @Nullable String user;
 
@@ -89,7 +97,9 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 			.format(value(runtimeOptions.format, this.format))
 			.speed(value(runtimeOptions.speed, this.speed))
 			.instructions(value(runtimeOptions.instructions, this.instructions))
+			.inputReferences(value(runtimeOptions.inputReferences, this.inputReferences))
 			.provider(value(runtimeOptions.provider, this.provider))
+			.providerExtraBody(value(runtimeOptions.providerExtraBody, this.providerExtraBody))
 			.user(value(runtimeOptions.user, this.user))
 			.sessionId(value(runtimeOptions.sessionId, this.sessionId))
 			.trace(value(runtimeOptions.trace, this.trace))
@@ -129,8 +139,16 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 		return this.instructions;
 	}
 
+	public @Nullable List<MessagePart> getInputReferences() {
+		return this.inputReferences;
+	}
+
 	public @Nullable OpenRouterProviderPreferences getProvider() {
 		return this.provider;
+	}
+
+	public @Nullable Map<String, @Nullable Object> getProviderExtraBody() {
+		return this.providerExtraBody;
 	}
 
 	public @Nullable String getUser() {
@@ -160,7 +178,9 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 			this.options.format = source.format;
 			this.options.speed = source.speed;
 			this.options.instructions = source.instructions;
+			this.options.inputReferences = source.inputReferences;
 			this.options.provider = source.provider;
+			this.options.providerExtraBody = source.providerExtraBody;
 			this.options.user = source.user;
 			this.options.sessionId = source.sessionId;
 			this.options.trace = source.trace;
@@ -225,13 +245,40 @@ public class OpenRouterAudioSpeechOptions implements TextToSpeechOptions {
 		}
 
 		/**
-		 * Set the provider preferences. OpenRouter applies only {@code dataCollection} to
-		 * speech. A request that sets another preference is rejected.
+		 * Set the reference content of a cloned or designed voice: WAV or MP3 clips as
+		 * bytes or data URLs, each optionally followed by a {@code TextPart} with its
+		 * transcript, or an image or video that the model supports.
+		 * @param inputReferences {@code MediaPart} and {@code TextPart} elements in
+		 * order, or {@code null}
+		 * @return this builder
+		 */
+		public Builder inputReferences(@Nullable List<MessagePart> inputReferences) {
+			this.options.inputReferences = OptionSnapshots
+				.list(OptionChecks.noNullElements("inputReferences", inputReferences));
+			return this;
+		}
+
+		/**
+		 * Set the provider preferences. OpenRouter applies {@code order}, {@code ignore},
+		 * {@code allowFallbacks} and {@code dataCollection} to speech. A request that
+		 * sets another preference is rejected.
 		 * @param provider the preferences, or {@code null}
 		 * @return this builder
 		 */
 		public Builder provider(@Nullable OpenRouterProviderPreferences provider) {
 			this.options.provider = provider;
+			return this;
+		}
+
+		/**
+		 * Set fields of the {@code provider} object that have no typed preference, by
+		 * wire name: {@code only}, {@code zdr} and {@code options}, which holds settings
+		 * keyed by provider slug. A request map replaces the default map.
+		 * @param providerExtraBody the fields, or {@code null}
+		 * @return this builder
+		 */
+		public Builder providerExtraBody(@Nullable Map<String, @Nullable Object> providerExtraBody) {
+			this.options.providerExtraBody = RequestExtensions.provider(providerExtraBody, null);
 			return this;
 		}
 

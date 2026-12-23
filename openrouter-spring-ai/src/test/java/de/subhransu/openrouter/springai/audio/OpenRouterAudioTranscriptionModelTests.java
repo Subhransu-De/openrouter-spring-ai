@@ -115,6 +115,9 @@ class OpenRouterAudioTranscriptionModelTests {
 						.language("en")
 						.temperature(0.0)
 						.keyterms(List.of("rotor", "brake pad"))
+						.prompt("A brake inspection.")
+						.provider(OpenRouterProviderPreferences.builder().order(List.of("provider-a")).build())
+						.providerExtraBody(Map.of("only", List.of("provider-a")))
 						.build()));
 
 		OpenRouterTranscriptionMetadata metadata = OpenRouterTranscriptionMetadata.from(response.getResult());
@@ -144,6 +147,9 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThat(request.path("language").asString()).isEqualTo("en");
 		assertThat(request.path("temperature").asDouble()).isZero();
 		assertThat(request.path("keyterms").toString()).isEqualTo("[\"rotor\",\"brake pad\"]");
+		assertThat(request.path("prompt").asString()).isEqualTo("A brake inspection.");
+		assertThat(request.at("/provider/order/0").asString()).isEqualTo("provider-a");
+		assertThat(request.at("/provider/only/0").asString()).isEqualTo("provider-a");
 	}
 
 	@Test
@@ -224,10 +230,10 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThatThrownBy(() -> fixture.model()
 			.call(new AudioTranscriptionPrompt(resource(new byte[] { 1 }, "bay.wav"),
 					OpenRouterAudioTranscriptionOptions.builder()
-						.provider(OpenRouterProviderPreferences.builder().order(List.of("provider-a")).build())
+						.provider(OpenRouterProviderPreferences.builder().sort("price").build())
 						.build())))
 			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining("does not apply provider order; it accepts only dataCollection");
+			.hasMessageContaining("does not apply provider sort; unset it");
 		assertThatThrownBy(
 				() -> fixture.model().call(new AudioTranscriptionPrompt(resource(new byte[] { 1 }, "bay.wav~"))))
 			.isInstanceOf(IllegalArgumentException.class)

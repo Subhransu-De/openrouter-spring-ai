@@ -14,6 +14,8 @@ import de.subhransu.openrouter.springai.api.dto.ResponsesRequest;
 import de.subhransu.openrouter.springai.api.dto.ResponsesResult;
 import de.subhransu.openrouter.springai.api.dto.ResponsesStreamEvent;
 import de.subhransu.openrouter.springai.api.dto.SpeechRequest;
+import de.subhransu.openrouter.springai.api.dto.SpeechResponse;
+import de.subhransu.openrouter.springai.api.dto.SpeechStreamEvent;
 import de.subhransu.openrouter.springai.api.dto.TranscriptionRequest;
 import de.subhransu.openrouter.springai.api.dto.TranscriptionResponse;
 import de.subhransu.openrouter.springai.errors.OpenRouterDiagnosticSanitizer;
@@ -34,6 +36,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -263,6 +266,30 @@ public class OpenRouterApi {
 	 */
 	public Flux<byte[]> speechStream(SpeechRequest request) {
 		return this.speechExchange.stream(request);
+	}
+
+	/**
+	 * Synthesize speech, or separate the tracks of a clip, with the audio inside a JSON
+	 * answer. This is how a request with {@code output_delivery=url},
+	 * {@code separate_tracks} or {@code timestamp_granularities} is answered. When
+	 * OpenRouter cannot issue a URL it can send the bare audio instead, which is returned
+	 * as base64 with its media type.
+	 * @param request the speech request
+	 * @return the answer
+	 */
+	public SpeechResponse speechResponse(SpeechRequest request) {
+		return this.speechExchange.response(request);
+	}
+
+	/**
+	 * Synthesize speech as events, which can carry timings beside the audio chunks. The
+	 * request needs {@code stream_format=sse}. The last event has the type
+	 * {@link SpeechStreamEvent#DONE} or {@link SpeechStreamEvent#ERROR}.
+	 * @param request the speech request
+	 * @return the events
+	 */
+	public Flux<SpeechStreamEvent> speechEvents(SpeechRequest request) {
+		return stream(SPEECH, request, SpeechStreamEvent.class, Map.of());
 	}
 
 	private <T> T blockingPost(String uri, Object request, Class<T> responseType, Map<String, String> headers) {
@@ -572,6 +599,9 @@ public class OpenRouterApi {
 					|| "response.incomplete".equals(type) || "error".equals(type)
 					|| type != null && type.endsWith(".error");
 		}
+		if (event instanceof SpeechStreamEvent speech) {
+			return SpeechStreamEvent.DONE.equals(speech.type()) || SpeechStreamEvent.ERROR.equals(speech.type());
+		}
 		// A completed image is not the end of the request; image SSE ends at [DONE].
 		return event instanceof ImagesStreamEvent image && ImagesStreamEvent.ERROR.equals(image.type());
 	}
@@ -605,6 +635,27 @@ public class OpenRouterApi {
 	private final class SpeechExchange {
 
 		byte[] call(SpeechRequest request) {
+			return exchange(request, response -> {
+				BoundedBody body = checkedBody(SPEECH, response, OpenRouterApi.this.httpExceptionFactory);
+				requireAudio(response.getHeaders().getContentType());
+				return body.bytes();
+			});
+		}
+
+		SpeechResponse response(SpeechRequest request) {
+			return exchange(request, response -> {
+				MediaType contentType = response.getHeaders().getContentType();
+				if (response.getStatusCode().isError() || isJson(contentType)) {
+					return readResponse(SPEECH, response, SpeechResponse.class,
+							OpenRouterApi.this.httpExceptionFactory);
+				}
+				byte[] audio = checkedBody(SPEECH, response, OpenRouterApi.this.httpExceptionFactory).bytes();
+				return new SpeechResponse(Base64.getEncoder().encodeToString(audio),
+						contentType != null ? contentType.toString() : null, null, null, null, null, null);
+			});
+		}
+
+		private <T> T exchange(SpeechRequest request, SpeechReader<T> reader) {
 			var outgoing = OpenRouterApi.this.restClient.post()
 				.uri(SPEECH)
 				.accept(AUDIO_OR_ERROR.toArray(MediaType[]::new));
@@ -614,11 +665,8 @@ public class OpenRouterApi {
 			else {
 				outgoing.body(request);
 			}
-			return TransportFailures.blocking(SPEECH, () -> outgoing.exchange((httpRequest, response) -> {
-				BoundedBody body = checkedBody(SPEECH, response, OpenRouterApi.this.httpExceptionFactory);
-				rejectJsonAudio(response.getHeaders().getContentType());
-				return body.bytes();
-			}));
+			return TransportFailures.blocking(SPEECH,
+					() -> outgoing.exchange((httpRequest, response) -> reader.read(response)));
 		}
 
 		Flux<byte[]> stream(SpeechRequest request) {
@@ -632,7 +680,7 @@ public class OpenRouterApi {
 							.flatMapMany(Flux::error);
 					}
 					try {
-						rejectJsonAudio(response.headers().contentType().orElse(null));
+						requireAudio(response.headers().contentType().orElse(null));
 					}
 					catch (OpenRouterProtocolException ex) {
 						return response.releaseBody().then(Mono.<byte[]>error(ex)).flux();
@@ -658,15 +706,25 @@ public class OpenRouterApi {
 			}
 		}
 
-		// A JSON body on a 2xx speech response is not audio; handing it to a player as
-		// mp3 would hide the problem.
-		private static void rejectJsonAudio(@Nullable MediaType contentType) {
-			if (contentType != null && (MediaType.APPLICATION_JSON.isCompatibleWith(contentType)
-					|| contentType.getSubtype().endsWith("+json"))) {
+		private static boolean isJson(@Nullable MediaType contentType) {
+			return contentType != null && (MediaType.APPLICATION_JSON.isCompatibleWith(contentType)
+					|| contentType.getSubtype().endsWith("+json"));
+		}
+
+		// JSON or events on a 2xx speech response are not audio; handing them to a player
+		// as mp3 would hide the problem.
+		private static void requireAudio(@Nullable MediaType contentType) {
+			if (isJson(contentType) || MediaType.TEXT_EVENT_STREAM.equalsTypeAndSubtype(contentType)) {
 				throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.CONTRACT, SPEECH,
 						"OpenRouter " + SPEECH + " returned " + contentType + " instead of audio");
 			}
 		}
+
+	}
+
+	private interface SpeechReader<T> {
+
+		T read(ClientHttpResponse response) throws IOException;
 
 	}
 

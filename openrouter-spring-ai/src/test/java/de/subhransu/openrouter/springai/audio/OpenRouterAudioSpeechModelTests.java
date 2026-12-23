@@ -27,6 +27,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.net.URI;
+import org.springframework.ai.chat.messages.part.MediaPart;
+import org.springframework.ai.chat.messages.part.TextPart;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
+import org.springframework.ai.content.Media;
+import org.springframework.util.MimeTypeUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -133,6 +139,40 @@ class OpenRouterAudioSpeechModelTests {
 	}
 
 	@Test
+	void routingAndVoiceReferencesReachTheWire() {
+		OpenRouterAudioSpeechModel model = model(exchange -> respond(exchange, 200, "audio/mpeg", MP3));
+
+		model.call(new TextToSpeechPrompt("Ready for pickup.", OpenRouterAudioSpeechOptions.builder()
+			.provider(OpenRouterProviderPreferences.builder()
+				.order(List.of("provider-a"))
+				.ignore(List.of("provider-b"))
+				.allowFallbacks(false)
+				.build())
+			.providerExtraBody(Map.of("zdr", true, "options", Map.of("provider-a", Map.of("seed", 7))))
+			.inputReferences(List.of(MediaPart
+				.of(new Media(MimeTypeUtils.parseMimeType("audio/wav"), URI.create("data:audio/wav;base64,AQID"))),
+					TextPart.of("I used to rule the world.")))
+			.build()));
+
+		JsonNode request = this.requests.get(0);
+		assertThat(request.path("provider")).isEqualTo(this.json.readTree("""
+				{"allow_fallbacks":false,"order":["provider-a"],"ignore":["provider-b"],"zdr":true,
+				 "options":{"provider-a":{"seed":7}}}
+				"""));
+		assertThat(request.path("input_references")).isEqualTo(this.json.readTree("""
+				[{"type":"input_audio","input_audio":{"data":"AQID","format":"wav"}},
+				 {"type":"text","text":"I used to rule the world."}]
+				"""));
+		assertThatThrownBy(() -> OpenRouterAudioSpeechOptions.builder().providerExtraBody(Map.of("order", List.of())))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("use the typed option instead");
+		assertThatThrownBy(() -> model.call(new TextToSpeechPrompt("Hi.",
+				OpenRouterAudioSpeechOptions.builder().inputReferences(List.of(ReasoningPart.of("thinking"))).build())))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("accept TextPart and MediaPart");
+	}
+
+	@Test
 	void unsetOptionalFieldsAreLeftOutOfTheRequest() {
 		model(exchange -> respond(exchange, 200, "audio/pcm", PCM)).call(new TextToSpeechPrompt("Hello."));
 
@@ -182,8 +222,7 @@ class OpenRouterAudioSpeechModelTests {
 						.build())
 					.build())))
 			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining(
-					"does not apply provider allowFallbacks, order, sort; it accepts only dataCollection");
+			.hasMessageContaining("does not apply provider sort; unset it");
 		assertThat(this.requests).isEmpty();
 	}
 

@@ -12,6 +12,7 @@ import de.subhransu.openrouter.springai.audio.OpenRouterTimestampGranularity;
 import de.subhransu.openrouter.springai.audio.OpenRouterTranscriptionFormat;
 import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -146,7 +147,9 @@ class OpenRouterAudioAutoConfigurationTests {
 					SPEECH + "format=mp3", SPEECH + "speed=1.25", SPEECH + "instructions=Calm.",
 					SPEECH + "user=synthetic-user", SPEECH + "session-id=garage-session",
 					SPEECH + "trace.trace-name=garage", SPEECH + "trace.metadata.bay=3",
-					SPEECH + "provider.data-collection=deny")
+					SPEECH + "provider.data-collection=deny", SPEECH + "provider.order=a,b",
+					SPEECH + "provider.ignore=c", SPEECH + "provider.allow-fallbacks=false",
+					SPEECH + "provider-extra-body.only[0]=a", SPEECH + "provider-extra-body.zdr=true")
 			.run(context -> {
 				assertThat(context).hasNotFailed();
 				OpenRouterAudioSpeechOptions options = context.getBean(OpenRouterAudioSpeechModel.class).getOptions();
@@ -159,8 +162,13 @@ class OpenRouterAudioAutoConfigurationTests {
 				assertThat(options.getSessionId()).isEqualTo("garage-session");
 				assertThat(options.getTrace())
 					.isEqualTo(OpenRouterTrace.builder().traceName("garage").metadata(Map.of("bay", "3")).build());
-				assertThat(options.getProvider())
-					.isEqualTo(OpenRouterProviderPreferences.builder().dataCollection("deny").build());
+				assertThat(options.getProvider()).isEqualTo(OpenRouterProviderPreferences.builder()
+					.dataCollection("deny")
+					.order(List.of("a", "b"))
+					.ignore(List.of("c"))
+					.allowFallbacks(false)
+					.build());
+				assertThat(options.getProviderExtraBody()).isEqualTo(Map.of("only", List.of("a"), "zdr", true));
 			});
 	}
 
@@ -172,10 +180,10 @@ class OpenRouterAudioAutoConfigurationTests {
 					TRANSCRIPTION + "language=en", TRANSCRIPTION + "temperature=0.2",
 					TRANSCRIPTION + "response-format=verbose-json",
 					TRANSCRIPTION + "timestamp-granularities=word,segment", TRANSCRIPTION + "diarize=true",
-					TRANSCRIPTION + "keyterms=rotor,brake pad", TRANSCRIPTION + "audio-format=wav",
-					TRANSCRIPTION + "send-audio-url=true", TRANSCRIPTION + "session-id=garage-session",
-					TRANSCRIPTION + "trace.trace-id=run-7", TRANSCRIPTION + "provider.data-collection=deny",
-					TRANSCRIPTION + "max-inline-audio-size=2MB")
+					TRANSCRIPTION + "keyterms=rotor,brake pad", TRANSCRIPTION + "prompt=A brake inspection.",
+					TRANSCRIPTION + "audio-format=wav", TRANSCRIPTION + "send-audio-url=true",
+					TRANSCRIPTION + "session-id=garage-session", TRANSCRIPTION + "trace.trace-id=run-7",
+					TRANSCRIPTION + "provider.data-collection=deny", TRANSCRIPTION + "max-inline-audio-size=2MB")
 			.run(context -> {
 				assertThat(context).hasNotFailed();
 				OpenRouterAudioTranscriptionOptions options = context.getBean(OpenRouterAudioTranscriptionModel.class)
@@ -188,6 +196,7 @@ class OpenRouterAudioAutoConfigurationTests {
 						OpenRouterTimestampGranularity.SEGMENT);
 				assertThat(options.getDiarize()).isTrue();
 				assertThat(options.getKeyterms()).containsExactly("rotor", "brake pad");
+				assertThat(options.getPrompt()).isEqualTo("A brake inspection.");
 				assertThat(options.getAudioFormat()).isEqualTo("wav");
 				assertThat(options.getSendAudioUrl()).isTrue();
 				assertThat(options.getSessionId()).isEqualTo("garage-session");

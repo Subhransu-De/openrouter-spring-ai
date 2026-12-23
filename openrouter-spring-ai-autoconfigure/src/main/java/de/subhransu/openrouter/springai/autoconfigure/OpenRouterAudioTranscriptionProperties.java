@@ -6,6 +6,7 @@ import de.subhransu.openrouter.springai.audio.OpenRouterTimestampGranularity;
 import de.subhransu.openrouter.springai.audio.OpenRouterTranscriptionFormat;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
@@ -53,6 +54,12 @@ public class OpenRouterAudioTranscriptionProperties {
 	private @Nullable List<String> keyterms;
 
 	/**
+	 * Context that guides the transcription, such as domain vocabulary. Providers without
+	 * prompt support ignore it.
+	 */
+	private @Nullable String prompt;
+
+	/**
 	 * Audio format, such as wav or mp3. When unset, the extension of the resource's
 	 * filename is used.
 	 */
@@ -89,9 +96,15 @@ public class OpenRouterAudioTranscriptionProperties {
 	private @Nullable OpenRouterTrace trace;
 
 	/**
-	 * Provider preferences. OpenRouter applies only data-collection to audio requests.
+	 * Provider preferences that OpenRouter applies to audio requests.
 	 */
 	private final OpenRouterAudioProviderProperties provider = new OpenRouterAudioProviderProperties();
+
+	/**
+	 * Fields of the provider object without a property of their own, by wire name: only,
+	 * zdr and options, which holds settings keyed by provider slug.
+	 */
+	private @Nullable Map<String, @Nullable Object> providerExtraBody;
 
 	public OpenRouterAudioTranscriptionOptions toOptions() {
 		return OpenRouterAudioTranscriptionOptions.builder()
@@ -102,12 +115,14 @@ public class OpenRouterAudioTranscriptionProperties {
 			.timestampGranularities(this.timestampGranularities)
 			.diarize(this.diarize)
 			.keyterms(this.keyterms)
+			.prompt(this.prompt)
 			.audioFormat(this.audioFormat)
 			.sendAudioUrl(this.sendAudioUrl)
 			.user(this.user)
 			.sessionId(this.sessionId)
 			.trace(this.trace)
 			.provider(this.provider.toPreferences())
+			.providerExtraBody(this.providerExtraBody)
 			.build();
 	}
 
@@ -176,6 +191,14 @@ public class OpenRouterAudioTranscriptionProperties {
 		this.keyterms = keyterms;
 	}
 
+	public @Nullable String getPrompt() {
+		return this.prompt;
+	}
+
+	public void setPrompt(@Nullable String prompt) {
+		this.prompt = prompt;
+	}
+
 	public @Nullable String getAudioFormat() {
 		return this.audioFormat;
 	}
@@ -226,6 +249,14 @@ public class OpenRouterAudioTranscriptionProperties {
 
 	public OpenRouterAudioProviderProperties getProvider() {
 		return this.provider;
+	}
+
+	public @Nullable Map<String, @Nullable Object> getProviderExtraBody() {
+		return this.providerExtraBody;
+	}
+
+	public void setProviderExtraBody(@Nullable Map<String, @Nullable Object> providerExtraBody) {
+		this.providerExtraBody = providerExtraBody;
 	}
 
 }

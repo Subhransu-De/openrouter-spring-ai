@@ -4,7 +4,9 @@ import de.subhransu.openrouter.springai.chat.OpenRouterProviderPreferences;
 import de.subhransu.openrouter.springai.chat.OpenRouterTrace;
 import de.subhransu.openrouter.springai.support.OptionChecks;
 import de.subhransu.openrouter.springai.support.OptionSnapshots;
+import de.subhransu.openrouter.springai.support.RequestExtensions;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.audio.transcription.AudioTranscriptionOptions;
 
@@ -12,8 +14,8 @@ import org.springframework.ai.audio.transcription.AudioTranscriptionOptions;
  * Options for OpenRouter's transcription endpoint ({@code POST /audio/transcriptions}).
  * Mirrors the request fields {@code model}, {@code language}, {@code temperature},
  * {@code response_format}, {@code timestamp_granularities}, {@code diarize},
- * {@code keyterms}, {@code provider}, {@code user}, {@code session_id} and {@code trace},
- * plus how the audio resource is sent.
+ * {@code keyterms}, {@code prompt}, {@code provider}, {@code user}, {@code session_id}
+ * and {@code trace}, plus how the audio resource is sent.
  *
  * <p>
  * The audio is read and sent inline as base64 by default. Its format comes from
@@ -24,8 +26,7 @@ import org.springframework.ai.audio.transcription.AudioTranscriptionOptions;
  * <p>
  * {@code diarize} and {@code timestampGranularities} need
  * {@link OpenRouterTranscriptionFormat#VERBOSE_JSON}; a request that sets them with
- * another format is rejected. Of the provider preferences, OpenRouter applies only
- * {@code dataCollection} to transcription, so the others are rejected.
+ * another format is rejected.
  *
  * @author Subhransu De
  */
@@ -49,11 +50,15 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 
 	private @Nullable List<String> keyterms;
 
+	private @Nullable String prompt;
+
 	private @Nullable String audioFormat;
 
 	private @Nullable Boolean sendAudioUrl;
 
 	private @Nullable OpenRouterProviderPreferences provider;
+
+	private @Nullable Map<String, @Nullable Object> providerExtraBody;
 
 	private @Nullable String user;
 
@@ -102,9 +107,11 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 			.timestampGranularities(value(runtimeOptions.timestampGranularities, this.timestampGranularities))
 			.diarize(value(runtimeOptions.diarize, this.diarize))
 			.keyterms(value(runtimeOptions.keyterms, this.keyterms))
+			.prompt(value(runtimeOptions.prompt, this.prompt))
 			.audioFormat(value(runtimeOptions.audioFormat, this.audioFormat))
 			.sendAudioUrl(value(runtimeOptions.sendAudioUrl, this.sendAudioUrl))
 			.provider(value(runtimeOptions.provider, this.provider))
+			.providerExtraBody(value(runtimeOptions.providerExtraBody, this.providerExtraBody))
 			.user(value(runtimeOptions.user, this.user))
 			.sessionId(value(runtimeOptions.sessionId, this.sessionId))
 			.trace(value(runtimeOptions.trace, this.trace))
@@ -150,6 +157,10 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 		return this.keyterms;
 	}
 
+	public @Nullable String getPrompt() {
+		return this.prompt;
+	}
+
 	public @Nullable String getAudioFormat() {
 		return this.audioFormat;
 	}
@@ -160,6 +171,10 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 
 	public @Nullable OpenRouterProviderPreferences getProvider() {
 		return this.provider;
+	}
+
+	public @Nullable Map<String, @Nullable Object> getProviderExtraBody() {
+		return this.providerExtraBody;
 	}
 
 	public @Nullable String getUser() {
@@ -191,9 +206,11 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 			this.options.timestampGranularities = OptionSnapshots.list(source.timestampGranularities);
 			this.options.diarize = source.diarize;
 			this.options.keyterms = OptionSnapshots.list(source.keyterms);
+			this.options.prompt = source.prompt;
 			this.options.audioFormat = source.audioFormat;
 			this.options.sendAudioUrl = source.sendAudioUrl;
 			this.options.provider = source.provider;
+			this.options.providerExtraBody = source.providerExtraBody;
 			this.options.user = source.user;
 			this.options.sessionId = source.sessionId;
 			this.options.trace = source.trace;
@@ -284,6 +301,17 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 		}
 
 		/**
+		 * Set context that guides the transcription, such as domain vocabulary or the
+		 * text before the clip. Providers without prompt support ignore it.
+		 * @param prompt the context, or {@code null}
+		 * @return this builder
+		 */
+		public Builder prompt(@Nullable String prompt) {
+			this.options.prompt = prompt;
+			return this;
+		}
+
+		/**
 		 * Set the audio format, such as {@code wav}, {@code mp3} or {@code pcm}
 		 * (headerless 16-bit little-endian mono at 16 kHz). When unset, the extension of
 		 * the resource's filename is used. Supported formats vary by provider.
@@ -310,13 +338,26 @@ public class OpenRouterAudioTranscriptionOptions implements AudioTranscriptionOp
 		}
 
 		/**
-		 * Set the provider preferences. OpenRouter applies only {@code dataCollection} to
-		 * transcription. A request that sets another preference is rejected.
+		 * Set the provider preferences. OpenRouter applies {@code order}, {@code ignore},
+		 * {@code allowFallbacks} and {@code dataCollection} to transcription. A request
+		 * that sets another preference is rejected.
 		 * @param provider the preferences, or {@code null}
 		 * @return this builder
 		 */
 		public Builder provider(@Nullable OpenRouterProviderPreferences provider) {
 			this.options.provider = provider;
+			return this;
+		}
+
+		/**
+		 * Set fields of the {@code provider} object that have no typed preference, by
+		 * wire name: {@code only}, {@code zdr} and {@code options}, which holds settings
+		 * keyed by provider slug. A request map replaces the default map.
+		 * @param providerExtraBody the fields, or {@code null}
+		 * @return this builder
+		 */
+		public Builder providerExtraBody(@Nullable Map<String, @Nullable Object> providerExtraBody) {
+			this.options.providerExtraBody = RequestExtensions.provider(providerExtraBody, null);
 			return this;
 		}
 

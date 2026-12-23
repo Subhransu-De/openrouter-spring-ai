@@ -156,16 +156,19 @@ class WireContractKeyTests {
 					"questions.ok.type", "session_id", "state", "trace.trace_id", "user"));
 
 		SpeechRequest speech = new SpeechRequest("openai/tts-1", "hello", "alloy", "mp3", 1.0, "calm",
-				providerPreferences(), "user-1", "sess-1", Map.of("trace_id", "t-1"));
-		assertThat(keyPaths(this.json.valueToTree(speech))).containsExactlyElementsOf(withProvider("input",
-				"instructions", "model", "response_format", "session_id", "speed", "trace.trace_id", "user", "voice"));
+				providerPreferences(), "user-1", "sess-1", Map.of("trace_id", "t-1"), List.of(ContentPart.text("ref")),
+				"url", true, "sse", List.of("word"));
+		assertThat(keyPaths(this.json.valueToTree(speech)))
+			.containsExactlyElementsOf(withProvider("input", "input_references[].text", "input_references[].type",
+					"instructions", "model", "output_delivery", "response_format", "separate_tracks", "session_id",
+					"speed", "stream_format", "timestamp_granularities[]", "trace.trace_id", "user", "voice"));
 
 		TranscriptionRequest transcription = new TranscriptionRequest("openai/whisper-1",
 				TranscriptionRequest.InputAudio.inline("AQID", "wav"), "en", 0.0, "verbose_json", List.of("word"), true,
-				List.of("OpenRouter"), providerPreferences(), "user-1", "sess-1", Map.of("trace_id", "t-1"));
+				List.of("OpenRouter"), providerPreferences(), "user-1", "sess-1", Map.of("trace_id", "t-1"), "context");
 		assertThat(keyPaths(this.json.valueToTree(transcription))).containsExactlyElementsOf(withProvider("diarize",
-				"input_audio.data", "input_audio.format", "keyterms[]", "language", "model", "response_format",
-				"session_id", "temperature", "timestamp_granularities[]", "trace.trace_id", "user"));
+				"input_audio.data", "input_audio.format", "keyterms[]", "language", "model", "prompt",
+				"response_format", "session_id", "temperature", "timestamp_granularities[]", "trace.trace_id", "user"));
 	}
 
 	private static List<String> withProvider(String... keys) {
