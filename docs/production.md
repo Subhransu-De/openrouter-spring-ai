@@ -40,7 +40,7 @@ Rules for interceptors, filters and `OpenRouterRestClientCustomizer` or `OpenRou
 - Make them safe for concurrent use. Cloning a builder does not deep-copy their captured state.
 - Customize a single call through call context, and leave shared builders, factories and default headers unchanged.
 - Use only application-approved header names. Keep credentials and destinations fixed when you construct each client. Do not forward authorization through URI-rewriting filters or cross-origin redirects.
-- For a header on one chat request, set `customHeaders` on `OpenRouterChatOptions` instead (see [Custom headers](chat.md#custom-headers)). It rejects the headers that the client sets itself, so a request cannot replace the key or the attribution. HTTP error details redact the configured key and the request's header values of eight or more characters; errors inside a successful response or stream redact only the configured key.
+- For a header on one chat request, set `customHeaders` on `OpenRouterChatOptions` instead (see [Custom headers](chat.md#custom-headers)). Errors inside a successful response or stream redact only the configured key, not the request's header values.
 
 ## Connection details
 
@@ -76,7 +76,7 @@ When several choices buffer tool calls at once, a merged tool call leaves out us
 
 - `OpenRouterUsage.getCost()` is the total that OpenRouter charged, in credits. `getCostDetails()` holds what the upstream provider charged.
 - OpenRouter does not price reasoning separately: reasoning tokens are billed as completion tokens.
-- A missing cost or count is `null`, which differs from an explicit zero. OpenRouter reports usage in Chat Completions only when `spring.ai.openrouter.chat.include-usage=true`.
+- A missing cost is `null`, which differs from an explicit zero. A missing token count is `0`, as in Spring AI. OpenRouter reports usage in Chat Completions only when `spring.ai.openrouter.chat.include-usage=true`.
 - The starter chooses no monitoring backend. Metrics need a `MeterRegistry` and an exporter; traces need a Micrometer `Tracer` bridge and exporter.
 - Prompt and completion logging (`spring.ai.chat.observations.log-prompt`, `log-completion`) may log sensitive data.
 - The library does not copy the current Micrometer trace into OpenRouter's `trace`. To correlate OpenRouter's records with your traces, pass the span IDs per request:

@@ -22,9 +22,7 @@ Text arrives as server-sent events.
 Flux<String> tokens = chatClient.prompt().user("Tell a short story.").stream().content();
 ```
 
-Chunks follow Spring AI's streaming contract for message parts: every chunk carries the response id, and reasoning, text and tool-call argument deltas are partial parts with a part index. Spring AI's `MessageAggregator` rebuilds the message that `call()` returns. A partial `ToolCallPart` only shows a call while the model writes it; it is not a tool call, and the complete call follows once, at the same index. In Chat Completions mode streamed media stays on its chunk, as in Spring AI's OpenAI model, so it is not aggregated: a message aggregated from a stream with generated media has no media and replays without it, while the message `call()` returns replays it. In Responses mode a generated image is a complete part at its output index and aggregates with the rest. The chunks are grouped by the id of the stream's first event. When that event is not `response.created`, they are grouped under a generated id, and the aggregated message has that id even if `response.created` arrives later; the native response id is not used to correlate the chunks.
-
-A chunk's message metadata, and the refusal in its generation metadata, hold only that chunk's OpenRouter values: its logprobs, refusal text, annotations and extensions. The chunk that finishes a choice, and in Responses mode the event that finishes an item or the response, holds everything received so far. Spring AI's `MessageAggregator` keeps the last value of each key, so the aggregated message has them all.
+Each chunk holds partial reasoning, text and tool-call parts with a part index, and only its own metadata. Spring AI's `MessageAggregator` rebuilds the message that `call()` returns, metadata included. A partial `ToolCallPart` is not a tool call; the complete call follows once, at the same index. In Chat Completions mode streamed media stays on its chunk, as in Spring AI's OpenAI model, so the aggregated message has none.
 
 ### Per-request options
 
@@ -42,11 +40,22 @@ String answer =
 
 ### Structured output
 
-Typed records from a JSON schema.
+Typed records, with the JSON schema that Spring AI derives from the record.
 
 ```java
 record Answer(String answer) {}
 
+Answer answer =
+    chatClient
+        .prompt()
+        .user("What is the capital of Norway?")
+        .call()
+        .entity(Answer.class, spec -> spec.useProviderStructuredOutput());
+```
+
+For a schema of your own, set `responseFormat`.
+
+```java
 Answer answer =
     chatClient
         .prompt()
@@ -93,13 +102,11 @@ String thinking =
 
 `effort` is `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Set `maxTokens` instead for a token budget; both together are rejected. `exclude` leaves the reasoning out of the reply, and `enabled` turns it on with the model's defaults. The builder also has `summary` for the detail of a summary, `mode` for models with a `pro` mode, and `context` for the turns whose reasoning the model sees again.
 
-Responses reasoning models often return only a summary, so the example falls back to `summary()` when a part has no text, as `OpenRouterMetadata.reasoning(...)` did.
+Responses reasoning models often return only a summary, so the example falls back to `summary()`.
 
-The part's payload holds what the provider needs on the next turn: the `reasoning_details` in Chat Completions mode, signatures and encrypted entries included, or the reasoning output item in Responses mode. Send the assistant message back as it is, for example through Spring AI session memory, and the library replays the reasoning unchanged, which Anthropic and Gemini models need for tool loops.
+Send the assistant message back as it is, for example through Spring AI session memory, and the library replays the reasoning unchanged, signatures and encrypted entries included. Anthropic and Gemini models need this for tool loops.
 
-- Reasoning that another provider signed is not replayed, as in Spring AI's OpenAI models. In Chat Completions mode, unsigned reasoning text from anywhere is sent as `reasoning`. Responses mode only replays reasoning that it produced.
-- A message without reasoning parts, such as one stored by 0.3.0, replays the `openrouter.reasoning*` and `openrouter.responses.*` metadata keys. Those keys are still written in 0.4.0, but are deprecated.
-- A refusal comes with an ordinary `stop` finish reason, so the library reports its finish reason category as `FILTERED`.
+Reasoning that another provider signed is not replayed, as in Spring AI's OpenAI models. In Chat Completions mode, unsigned reasoning text from anywhere is sent as `reasoning`. Responses mode only replays reasoning that it produced.
 
 ## Tools
 
@@ -140,7 +147,7 @@ String answer =
 Tools that OpenRouter runs itself, such as [web search](https://openrouter.ai/docs/guides/features/server-tools/web-search). They work in both request modes and next to your own tools.
 
 ```java
-String answer =
+AssistantMessage reply =
     chatClient
         .prompt()
         .user("What did Norway announce today?")
@@ -151,10 +158,18 @@ String answer =
                         new OpenRouterServerTool("openrouter:web_search", Map.of("max_results", 3)),
                         OpenRouterServerTool.of("openrouter:datetime"))))
         .call()
-        .content();
+        .chatResponse()
+        .getResult()
+        .getOutput();
+String answer = reply.getText();
+List<?> sources =
+    reply.getMetadata().get(OpenRouterMetadata.MESSAGE_EXTENSIONS) instanceof Map<?, ?> fields
+            && fields.get("annotations") instanceof List<?> annotations
+        ? annotations
+        : List.of();
 ```
 
-The parameters are the tool's own settings by wire name. As properties they follow the same rules as [extra request fields](#extra-request-fields), so set a list in Java. OpenRouter charges for some server tools on top of the tokens. To force one in Chat Completions, set `toolChoice(Map.of("type", "openrouter:web_search"))`.
+In Chat Completions mode the sources of a web search are `url_citation` annotations, each with the `url` and `title` of a page. The parameters are the tool's own settings by wire name. Set them in YAML or Java: a properties file sends a number as a string, and Boot binds a list as a map. OpenRouter charges for some server tools on top of the tokens. To force one in Chat Completions, set `toolChoice(Map.of("type", "openrouter:web_search"))`.
 
 ## Request mode and sampling
 
@@ -172,7 +187,7 @@ String answer =
         .content();
 ```
 
-Each output item becomes one part, in order, and carries the item, so an assistant message replays its reasoning, messages and calls verbatim. Server-side items such as a web search call are kept as an `UnknownPart` and replayed too. A text or tool call part whose value you change replays its item with the new value, so the item keeps its id, where 0.3.0 rejected the edited message as a stale output snapshot. Parts without an item are rebuilt, in part order. Generated images are left out, as in Spring AI's OpenAI model; a message stored by 0.3.0 that holds both reasoning and an image is still rejected.
+Each output item becomes one part, in order, so an assistant message replays its reasoning, messages and tool calls verbatim. Server-side items, such as a web search call, are kept as an `UnknownPart` and replayed too. A text or tool call part that you edit replays with its new value. Generated images are not replayed, as in Spring AI's OpenAI model.
 
 ### Log probabilities
 
@@ -254,7 +269,16 @@ String answer =
 | `quantizations`     | Accepted quantization levels, such as `fp8`                           |
 | `sort`              | `price`, `throughput`, `latency` or `exacto`                          |
 
-The property is `spring.ai.openrouter.chat.provider`, with kebab case names such as `allow-fallbacks`. Set `only`, `zdr`, `max_price` and other provider fields with `providerExtraBody`.
+The property is `spring.ai.openrouter.chat.provider`, with kebab case names such as `allow-fallbacks`. Set the other provider fields, such as zero data retention, an allowlist or a price cap in USD per million tokens, with `providerExtraBody`.
+
+```java
+OpenRouterChatOptions.builder()
+    .providerExtraBody(
+        Map.of(
+            "zdr", true,
+            "only", List.of("anthropic", "google-vertex"),
+            "max_price", Map.of("prompt", 3, "completion", 15)));
+```
 
 ### Service tier
 
@@ -338,7 +362,7 @@ String answer = chatClient.prompt().user(question)
     .content();
 ```
 
-Request headers are merged into the default headers by name, ignoring case, and a request value replaces a default value. The headers that the client sets itself are rejected: `Authorization`, `Content-Type`, `Accept`, `HTTP-Referer`, `X-OpenRouter-Title`, its alias `X-Title`, and `X-OpenRouter-Categories`. Set the key and the attribution on the client instead. A name must be an HTTP token, and a value must be visible ASCII with spaces or tabs only between characters, so a value copied with a trailing newline fails when the options are built. When two property sources spell a name in different cases, the higher-priority source wins. HTTP error details redact the request's header values of eight or more characters, in case a gateway echoes them. The embedding, image and audio models take no custom headers; for headers on every request, use an `OpenRouterRestClientCustomizer` and an `OpenRouterWebClientCustomizer` (see [HTTP customization](production.md#http-customization)).
+A request header replaces a default header of the same name, ignoring case. The headers that the client sets itself are rejected: `Authorization`, `Content-Type`, `Accept`, `HTTP-Referer`, `X-OpenRouter-Title`, `X-Title` and `X-OpenRouter-Categories`. A value must be visible ASCII, with spaces or tabs only between characters, so one copied with a trailing newline fails when the options are built. HTTP error details redact header values of eight or more characters. Only chat takes custom headers; for headers on every request of every model, use an `OpenRouterRestClientCustomizer` and an `OpenRouterWebClientCustomizer` (see [HTTP customization](production.md#http-customization)).
 
 ## Inputs
 
@@ -491,7 +515,7 @@ stream.subscribe(
 
 ### Prompt cache breakpoint
 
-Cache a stable prompt prefix.
+Cache a stable prompt prefix. Chat Completions only.
 
 ```java
 String reference = "Reference material to reuse.\n";
@@ -553,7 +577,7 @@ String answer =
         .content();
 ```
 
-`providerExtraBody` does the same inside the `provider` object, for fields such as `only`, `zdr`, `tee` and `options`. A field that has a typed option, such as `model`, `tools` or `stop`, is rejected, so nothing is replaced silently. For compatibility, `logprobs`, `top_logprobs`, `logit_bias`, `verbosity`, `prompt_cache_key` and the provider's `sort` are accepted as long as the typed option is not set too. The values are sent as they are, and OpenRouter validates them.
+`providerExtraBody` does the same inside the `provider` object, for fields such as `only`, `zdr`, `tee` and `options`. A field that has a typed option, such as `model`, `tools` or `stop`, is rejected, so nothing is replaced silently. For compatibility, `logprobs`, `top_logprobs`, `logit_bias`, `verbosity`, `prompt_cache_key` and the provider's `sort` are accepted as long as the typed option is not set too; `logprobs`, `logit_bias` and `verbosity` only in Chat Completions. The values are sent as they are, and OpenRouter validates them.
 
 Both maps are also Boot properties, `spring.ai.openrouter.chat.extra-body` and `provider-extra-body`. As with Spring AI's OpenAI `extra-body`, Boot binds a list inside such a map as a map keyed by index, so set a field that contains a list, such as `plugins`, in Java. `provider-extra-body.only` is the one list that works as a property. YAML keeps numbers and booleans, and a properties file gives strings.
 
@@ -613,19 +637,19 @@ Every option of `OpenRouterChatOptions`. Set it per request with the builder, or
 | `reasoning`               | [Reasoning](#reasoning) settings                                                                                                       |
 | `modalities`              | Kinds of output: `text`, `image` and `audio`                                                                                           |
 | `imageConfig`             | Settings for [images from a chat model](#images-from-a-chat-model) by wire name, such as `aspect_ratio`                                |
-| `audio`                   | Voice and format of [audio output](#audio-output)                                                                                      |
+| `audio`                   | Voice and format of [audio output](#audio-output). Chat Completions only                                                               |
 | `logprobs`, `topLogprobs` | [Log probabilities](#log-probabilities) and up to 20 alternatives for each token. `logprobs` is Chat Completions only                  |
 | `prediction`              | [Predicted output](#predicted-output). Chat Completions only                                                                           |
 
 **Tools**
 
-| Option                         | What it sets                                                             |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| `toolCallbacks`, `toolContext` | Your [tools](#tool-calling) and the values that they receive             |
-| `serverTools`                  | [Server tools](#server-tools) that OpenRouter runs                       |
-| `toolChoice`                   | `auto`, `none` or `required`, or one named tool, which only Java can set |
-| `toolStrict`                   | [Strict schemas](#strict-tools) for all function tools                   |
-| `parallelToolCalls`            | Whether the model may ask for several tool calls at once                 |
+| Option                         | What it sets                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `toolCallbacks`, `toolContext` | Your [tools](#tool-calling) and the values that they receive                                                     |
+| `serverTools`                  | [Server tools](#server-tools) that OpenRouter runs                                                               |
+| `toolChoice`                   | `auto`, `none` or `required`, or one named tool, which only Java can set. A server tool only in Chat Completions |
+| `toolStrict`                   | [Strict schemas](#strict-tools) for all function tools                                                           |
+| `parallelToolCalls`            | Whether the model may ask for several tool calls at once                                                         |
 
 **Caching, tracking and extras**
 
@@ -645,8 +669,19 @@ An option that is Chat Completions only makes a Responses request fail before it
 
 - **Request modes:** use Chat Completions, the default. Responses is experimental, and an option that it does not support fails before the request.
 - **Strict tools:** the library checks a strict schema and never rewrites it. Keep every parameter required, and write an optional value as a nullable type.
-- **Tool failures:** a custom `ToolCallingManager` bean must be built with `OpenRouterToolCallingManagers.withFailurePolicy(...)`, or startup fails.
+- **Tool failures:** a custom `ToolCallingManager` bean must be built with `OpenRouterToolCallingManagers.withFailurePolicy(...)`, or startup fails:
+
+  ```java
+  @Bean
+  ToolCallingManager toolCallingManager(ObservationRegistry observations) {
+    return OpenRouterToolCallingManagers.withFailurePolicy(
+        new OpenRouterToolExecutionExceptionProcessor(observations),
+        builder -> builder.observationRegistry(observations));
+  }
+  ```
+
 - **Prompt cache options:** only OpenAI models that support explicit prompt caching accept `promptCacheOptions`. Other OpenAI models reject the request with HTTP 400.
 - **Audio output:** only streaming Chat Completions returns audio. PCM bytes are raw audio, not a WAV file.
+- **Refusals:** a refusal comes with an ordinary `stop` finish reason, so the library reports its finish reason category as `FILTERED`.
 
 Errors, retries, timeouts and cost are on the [Production](production.md) page.

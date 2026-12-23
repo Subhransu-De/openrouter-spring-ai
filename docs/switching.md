@@ -90,6 +90,6 @@ try {
 - **Timeout:** `spring.ai.openrouter.connection.timeout` replaces the old provider's timeout property. The default is 2 minutes. See [Timeouts](production.md#timeouts).
 - **Finish reasons:** the values are `STOP`, `LENGTH`, `TOOL_CALLS` and `CONTENT_FILTER`. A value that the library does not know passes through unchanged.
 - **Rate limit:** `getRateLimit()` is empty, because OpenRouter sends no rate-limit headers on a successful response.
-- **Stored conversations:** a history that was stored with another provider's metadata continues without its reasoning state. This library replays only the reasoning that OpenRouter returned.
+- **Stored conversations:** a history that was stored with another provider's metadata continues without its reasoning state. Reasoning that another provider signed is not replayed; in Chat Completions mode, unsigned reasoning text is.
 - **Moderation:** `ModerationModel` is not available because OpenRouter has no moderation endpoint.
 - **Decisions:** `DecisionModel` is opt-in with `spring.ai.model.decision=openrouter` because a decision needs a model of its own. Spring AI has no counterpart of OpenRouter's `box` and `extract_*` questions, and images go only in a content input. See [Decisions](decisions.md).

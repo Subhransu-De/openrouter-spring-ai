@@ -20,7 +20,7 @@ Use Java 17 or later. See [release compatibility](#release-compatibility) for Sp
 
 ## Configure
 
-Spring Boot reads the key from configuration and builds `OpenRouterApi`, `ChatClient.Builder` and the chat, embedding and image models. The speech, transcription and document embedding models are opt-in.
+Spring Boot reads the key from configuration and builds `OpenRouterApi`, `ChatClient.Builder` and the chat, embedding and image models. The speech, transcription, document embedding and decision models are opt-in.
 
 ### Configuration
 
@@ -98,81 +98,18 @@ OpenRouterChatModel chatModel(OpenRouterApi openRouterApi) {
 }
 ```
 
-### Embedding model bean
+### Other model beans
 
-Replaces the auto-configured embedding model.
+The other models are built the same way, each with its own options class.
 
-```java
-@Bean
-OpenRouterEmbeddingModel embeddingModel(OpenRouterApi openRouterApi) {
-  return OpenRouterEmbeddingModel.builder()
-      .openRouterApi(openRouterApi)
-      .options(
-          OpenRouterEmbeddingOptions.builder().model("openai/text-embedding-3-small").build())
-      .build();
-}
-```
-
-### Document embedding model bean
-
-Replaces the auto-configured document embedding model.
-
-```java
-@Bean
-OpenRouterDocumentEmbeddingModel documentEmbeddingModel(OpenRouterApi openRouterApi) {
-  return OpenRouterDocumentEmbeddingModel.builder()
-      .openRouterApi(openRouterApi)
-      .options(
-          OpenRouterEmbeddingOptions.builder().model("mongodb/voyage-multimodal-3.5").build())
-      .build();
-}
-```
-
-### Image model bean
-
-Replaces the auto-configured image model.
-
-```java
-@Bean
-OpenRouterImageModel imageModel(OpenRouterApi openRouterApi) {
-  return OpenRouterImageModel.builder()
-      .openRouterApi(openRouterApi)
-      .options(OpenRouterImageOptions.builder().model("bytedance-seed/seedream-4.5").build())
-      .build();
-}
-```
-
-### Speech model bean
-
-Replaces the auto-configured speech model.
-
-```java
-@Bean
-OpenRouterAudioSpeechModel speechModel(OpenRouterApi openRouterApi) {
-  return OpenRouterAudioSpeechModel.builder()
-      .openRouterApi(openRouterApi)
-      .options(
-          OpenRouterAudioSpeechOptions.builder()
-              .model("hexgrad/kokoro-82m")
-              .voice("af_heart")
-              .build())
-      .build();
-}
-```
-
-### Transcription model bean
-
-Replaces the auto-configured transcription model.
-
-```java
-@Bean
-OpenRouterAudioTranscriptionModel transcriptionModel(OpenRouterApi openRouterApi) {
-  return OpenRouterAudioTranscriptionModel.builder()
-      .openRouterApi(openRouterApi)
-      .options(OpenRouterAudioTranscriptionOptions.builder().model("openai/whisper-1").build())
-      .build();
-}
-```
+| Model                               | Options                               |
+| ----------------------------------- | ------------------------------------- |
+| `OpenRouterEmbeddingModel`          | `OpenRouterEmbeddingOptions`          |
+| `OpenRouterDocumentEmbeddingModel`  | `OpenRouterEmbeddingOptions`          |
+| `OpenRouterImageModel`              | `OpenRouterImageOptions`              |
+| `OpenRouterAudioSpeechModel`        | `OpenRouterAudioSpeechOptions`        |
+| `OpenRouterAudioTranscriptionModel` | `OpenRouterAudioTranscriptionOptions` |
+| `OpenRouterDecisionModel`           | `OpenRouterDecisionOptions`           |
 
 ### OpenRouterApi bean
 

@@ -92,7 +92,9 @@ String url = response.url(); // null when OpenRouter sent response.audio() as ba
 List<SpeechResponse.Timing> words = response.words();
 ```
 
-`separateTracks(true)` splits the one clip in `inputReferences` into `response.tracks()`; leave out `voice` and the timings. `streamFormat("sse")` with `openRouterApi.speechEvents(request)` streams the audio and the timings as events; leave out `outputDelivery`. Timed audio and tracks are MP3 unless you set `responseFormat`.
+- `separateTracks(true)` splits the one clip in `inputReferences` into `response.tracks()`, and `input` says how to split it, such as "speech in one track, music in another". Leave out `voice` and the timings.
+- `streamFormat("sse")` with `openRouterApi.speechEvents(request)` streams the audio and the timings as `SpeechStreamEvent`s; the last has the type `SpeechStreamEvent.DONE`. Leave out `outputDelivery`.
+- Timed audio and tracks are MP3 unless you set `responseFormat`.
 
 ## Transcription
 
