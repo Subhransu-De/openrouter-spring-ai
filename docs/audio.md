@@ -93,7 +93,7 @@ List<SpeechResponse.Timing> words = response.words();
 ```
 
 - `separateTracks(true)` splits the one clip in `inputReferences` into `response.tracks()`, and `input` says how to split it, such as "speech in one track, music in another". Leave out `voice` and the timings.
-- `streamFormat("sse")` with `openRouterApi.speechEvents(request)` streams the audio and the timings as `SpeechStreamEvent`s; the last has the type `SpeechStreamEvent.DONE`. Leave out `outputDelivery`.
+- `streamFormat("sse")` with `openRouterApi.speechEvents(request)` streams the audio and the timings as `SpeechStreamEvent`s; the last has the type `SpeechStreamEvent.DONE`, or `SpeechStreamEvent.ERROR` with the failure in `error()`, which the stream emits instead of throwing. Leave out `outputDelivery`.
 - Timed audio and tracks are MP3 unless you set `responseFormat`.
 
 ## Transcription
