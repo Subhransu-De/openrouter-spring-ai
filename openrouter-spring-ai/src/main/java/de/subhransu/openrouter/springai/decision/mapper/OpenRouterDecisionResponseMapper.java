@@ -48,7 +48,7 @@ import org.springframework.ai.decision.question.YesNoQuestion;
  */
 public final class OpenRouterDecisionResponseMapper {
 
-	private static final String ENDPOINT = "/alpha/decisions";
+	private static final String ENDPOINT = "/decisions";
 
 	private final OpenRouterDiagnosticSanitizer sanitizer;
 

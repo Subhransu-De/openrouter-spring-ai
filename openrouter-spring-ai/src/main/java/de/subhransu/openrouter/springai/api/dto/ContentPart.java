@@ -43,7 +43,11 @@ public record ContentPart(@Nullable String type, @Nullable String text,
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	@JsonInclude(Include.NON_NULL)
-	public record AudioInput(@Nullable String data, @Nullable String format) {
+	public record AudioInput(@Nullable String data, @Nullable String format, @Nullable String url) {
+
+		public AudioInput(@Nullable String data, @Nullable String format) {
+			this(data, format, null);
+		}
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)

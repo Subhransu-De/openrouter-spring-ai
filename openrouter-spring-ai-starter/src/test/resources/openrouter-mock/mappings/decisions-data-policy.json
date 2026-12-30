@@ -3,7 +3,7 @@
   "priority": 20,
   "request": {
     "method": "POST",
-    "urlPath": "/api/alpha/decisions",
+    "urlPath": "/api/v1/decisions",
     "bodyPatterns": [
       {
         "matchesJsonPath": "$[?(@.model == 'synthetic/retained-decisions')]"

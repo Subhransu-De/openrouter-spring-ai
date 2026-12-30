@@ -115,6 +115,9 @@ class OpenRouterAudioTranscriptionModelTests {
 						.language("en")
 						.temperature(0.0)
 						.keyterms(List.of("rotor", "brake pad"))
+						.prompt("A brake inspection.")
+						.provider(OpenRouterProviderPreferences.builder().order(List.of("provider-a")).build())
+						.providerExtraBody(Map.of("only", List.of("provider-a")))
 						.build()));
 
 		OpenRouterTranscriptionMetadata metadata = OpenRouterTranscriptionMetadata.from(response.getResult());
@@ -144,6 +147,9 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThat(request.path("language").asString()).isEqualTo("en");
 		assertThat(request.path("temperature").asDouble()).isZero();
 		assertThat(request.path("keyterms").toString()).isEqualTo("[\"rotor\",\"brake pad\"]");
+		assertThat(request.path("prompt").asString()).isEqualTo("A brake inspection.");
+		assertThat(request.at("/provider/order/0").asString()).isEqualTo("provider-a");
+		assertThat(request.at("/provider/only/0").asString()).isEqualTo("provider-a");
 	}
 
 	@Test
@@ -155,6 +161,7 @@ class OpenRouterAudioTranscriptionModelTests {
 			.sessionId("default-session")
 			.trace(OpenRouterTrace.builder().traceName("garage").build())
 			.provider(OpenRouterProviderPreferences.builder().dataCollection("deny").build())
+			.providerExtraBody(Map.of("zdr", true))
 			.build());
 		fixture.expectSuccess(JSON_RESPONSE);
 
@@ -163,6 +170,7 @@ class OpenRouterAudioTranscriptionModelTests {
 					OpenRouterAudioTranscriptionOptions.builder()
 						.sessionId("request-session")
 						.trace(OpenRouterTrace.builder().traceId("run-7").metadata(Map.of("bay", "3")).build())
+						.providerExtraBody(Map.of("only", List.of("provider-a")))
 						.build()));
 
 		JsonNode request = this.requests.get(0);
@@ -171,7 +179,9 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThat(request.path("user").asString()).isEqualTo("synthetic-user");
 		assertThat(request.path("session_id").asString()).isEqualTo("request-session");
 		assertThat(request.path("trace")).isEqualTo(JSON.readTree("{\"trace_id\":\"run-7\",\"bay\":\"3\"}"));
-		assertThat(request.path("provider")).isEqualTo(JSON.readTree("{\"data_collection\":\"deny\"}"));
+		// A request providerExtraBody is merged into the default one by key.
+		assertThat(request.path("provider"))
+			.isEqualTo(JSON.readTree("{\"data_collection\":\"deny\",\"zdr\":true,\"only\":[\"provider-a\"]}"));
 	}
 
 	@Test
@@ -224,10 +234,10 @@ class OpenRouterAudioTranscriptionModelTests {
 		assertThatThrownBy(() -> fixture.model()
 			.call(new AudioTranscriptionPrompt(resource(new byte[] { 1 }, "bay.wav"),
 					OpenRouterAudioTranscriptionOptions.builder()
-						.provider(OpenRouterProviderPreferences.builder().order(List.of("provider-a")).build())
+						.provider(OpenRouterProviderPreferences.builder().sort("price").build())
 						.build())))
 			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining("does not apply provider order; it accepts only dataCollection");
+			.hasMessageContaining("does not apply provider sort; unset it");
 		assertThatThrownBy(
 				() -> fixture.model().call(new AudioTranscriptionPrompt(resource(new byte[] { 1 }, "bay.wav~"))))
 			.isInstanceOf(IllegalArgumentException.class)

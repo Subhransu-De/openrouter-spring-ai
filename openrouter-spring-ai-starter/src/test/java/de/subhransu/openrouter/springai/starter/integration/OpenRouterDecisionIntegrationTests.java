@@ -33,14 +33,14 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The auto-configured decision model against the OpenRouter mock: typed answers come back
- * through the real HTTP client from the alpha Decisions endpoint, a refusal stays an
- * answer, and a data policy error keeps its status.
+ * through the real HTTP client from the Decisions endpoint, a refusal stays an answer,
+ * and a data policy error keeps its status.
  */
 @Tag("http")
 @Tag("api.wire")
 class OpenRouterDecisionIntegrationTests {
 
-	private static final String DECISIONS = "/api/alpha/decisions";
+	private static final String DECISIONS = "/api/v1/decisions";
 
 	private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
 		.withConfiguration(

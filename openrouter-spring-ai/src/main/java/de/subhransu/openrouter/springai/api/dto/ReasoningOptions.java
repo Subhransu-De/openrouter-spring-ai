@@ -9,5 +9,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
 public record ReasoningOptions(@Nullable String effort, @JsonProperty("max_tokens") @Nullable Integer maxTokens,
-		@Nullable Boolean exclude, @Nullable Boolean enabled) {
+		@Nullable Boolean exclude, @Nullable Boolean enabled, @Nullable String summary, @Nullable String mode,
+		@Nullable String context) {
 }

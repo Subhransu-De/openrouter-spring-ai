@@ -51,7 +51,9 @@ final class StreamEventBinder {
 
 	static void validateChunk(ChatCompletionChunk chunk, String endpoint) {
 		var choices = chunk.choices();
-		if (chunk.error() == null && ((CollectionUtils.isEmpty(choices) && chunk.usage() == null)
+		// With debug.echo_upstream_body the first chunk holds only the echoed request.
+		boolean content = chunk.usage() != null || chunk.extensions().containsKey("debug");
+		if (chunk.error() == null && ((CollectionUtils.isEmpty(choices) && !content)
 				|| (choices != null && CollectionUtils.containsInstance(choices, null)))) {
 			throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.MISSING_FIELD, endpoint,
 					"OpenRouter chat chunk requires non-null choices or usage");

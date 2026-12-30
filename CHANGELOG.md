@@ -7,13 +7,27 @@ Notable changes in each release. The full notes for each release are on the [Rel
 ### Upgrade notes
 
 - A streamed chunk's message metadata, and the refusal in its generation metadata, now hold only that chunk's logprobs, refusal, annotations, extensions and deprecated reasoning keys, not everything received so far. The chunk that finishes a choice holds them all, so the aggregated message is unchanged. A choice that never gets a finish reason aggregates only its last chunk's values.
+- `extraBody` no longer checks `transforms`, which is gone from OpenRouter's API. Turn context compression off with the `context-compression` plugin instead. See [Extra request fields](docs/chat.md#extra-request-fields).
+- Decisions requests go to `/decisions` under the base URL, `https://openrouter.ai/api/v1/decisions` by default, instead of `/api/alpha/decisions`. A gateway or an allowlist that names the alpha path needs the new one. Errors report `/decisions` as the endpoint.
+- The `OpenRouterReasoningOptions` constructor has three more parameters. Use `OpenRouterReasoningOptions.builder()`, which stays the same when OpenRouter adds a field.
 
 ### Added
 
+- `extraBody` accepts any request field without a typed option, such as `plugins`, `cache_control` or `stop_server_tools_when`, in both request modes, and `providerExtraBody` any provider field, such as `tee` or `options`. A field that the library or a typed option writes is still rejected. See [Extra request fields](docs/chat.md#extra-request-fields).
+- `serverTools` on `OpenRouterChatOptions` and `spring.ai.openrouter.chat.server-tools` for the tools that OpenRouter runs itself, such as `openrouter:web_search` and `openrouter:web_fetch`, in both request modes. See [Server tools](docs/chat.md#server-tools).
+- `summary`, `mode` and `context` on `OpenRouterReasoningOptions`, the `FAST`, `SCALE` and `ULTRAFAST` service tiers, and the `grammar` and `python` response formats of Chat Completions.
+- `stopSequences` in Responses mode, which rejected them before. OpenRouter now takes `stop` there.
+- Image options `responseFormat("url")`, `user`, `markup`, `imageEditDetails`, `frameCount` and `frameDurationMs`, all but the edit details also as properties. `OpenRouterImageGenerationMetadata.imageEditDetails()` returns the state to continue an edit with. See [Images](docs/images.md#image-url).
+- Speech and transcription requests take the provider preferences `order`, `ignore` and `allowFallbacks`, which were rejected before, and `providerExtraBody` for `only`, `zdr` and `options`.
+- `inputReferences` on `OpenRouterAudioSpeechOptions` for voice cloning, and `prompt` on `OpenRouterAudioTranscriptionOptions`.
+- `SpeechRequest.builder()`, with `OpenRouterApi.speechResponse(...)` for speech with timings, a download URL or separated tracks, and `speechEvents(...)` for speech as events. See [Timings, download links and tracks](docs/audio.md#timings-download-links-and-tracks).
+- `assets` and `reference_date` on the low-level `DecisionsRequest`, and every answer field of the question types that Spring AI does not have. See [Other question types](docs/decisions.md#other-question-types).
+- `OpenRouterApi` methods for rerank, the model catalogue, `/generation`, `/credits`, `/key`, videos, asynchronous image and speech jobs, and batches. See [Other endpoints](docs/endpoints.md).
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed
 
+- The `provider` properties of speech and transcription, such as `spring.ai.openrouter.audio.speech.provider.data-collection`, are in the configuration metadata, so IDEs complete them, and they bind in a native image.
 - Streams with logprobs, reasoning, reasoning details, refusals or annotations no longer cost more for each chunk received. A 4,000-token logprobs stream took 4.7 s and allocated 10 GiB in the mapper; it now takes 35 ms.
 
 ## [0.4.0](https://github.com/Subhransu-De/openrouter-spring-ai/releases/tag/v0.4.0) - 2026-11-29

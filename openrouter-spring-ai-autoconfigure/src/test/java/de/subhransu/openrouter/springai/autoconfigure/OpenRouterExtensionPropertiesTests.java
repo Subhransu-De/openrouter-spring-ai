@@ -3,9 +3,11 @@ package de.subhransu.openrouter.springai.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.subhransu.openrouter.springai.chat.OpenRouterServerTool;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterChatRequestMapper;
 import de.subhransu.openrouter.springai.chat.mapper.OpenRouterResponsesRequestMapper;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -48,23 +50,30 @@ class OpenRouterExtensionPropertiesTests {
 	}
 
 	@Test
-	void transformsBindFromIndexedAndEmptyProperties() {
+	void fieldsWithoutATypedOptionBindIntoTheRequest() {
 		var json = new ObjectMapper();
-		this.runner.withPropertyValues("spring.ai.openrouter.chat.extra-body.[transforms][0]=middle-out")
+		this.runner
+			.withPropertyValues("spring.ai.openrouter.chat.extra-body.cache_control.type=ephemeral",
+					"spring.ai.openrouter.chat.provider-extra-body.options.openai.region=eu")
 			.run(context -> {
 				var options = context.getBean(OpenRouterChatProperties.class).toOptions();
 				var wire = json
 					.valueToTree(new OpenRouterChatRequestMapper(json).map(List.of(), options, false, List.of()));
-				assertThat(wire.get("transforms").isArray()).isTrue();
-				assertThat(wire.get("transforms").get(0).asString()).isEqualTo("middle-out");
+				assertThat(wire.at("/cache_control/type").asString()).isEqualTo("ephemeral");
+				assertThat(wire.at("/provider/options/openai/region").asString()).isEqualTo("eu");
 			});
-		this.runner.withPropertyValues("spring.ai.openrouter.chat.extra-body.[transforms]=").run(context -> {
-			var options = context.getBean(OpenRouterChatProperties.class).toOptions();
-			var wire = json
-				.valueToTree(new OpenRouterChatRequestMapper(json).map(List.of(), options, false, List.of()));
-			assertThat(wire.get("transforms").isArray()).isTrue();
-			assertThat(wire.get("transforms")).isEmpty();
-		});
+	}
+
+	@Test
+	void serverToolsBindWithTheirParameters() {
+		this.runner
+			.withPropertyValues("spring.ai.openrouter.chat.server-tools[0].type=openrouter:web_search",
+					"spring.ai.openrouter.chat.server-tools[0].parameters.search_context_size=low",
+					"spring.ai.openrouter.chat.server-tools[1].type=openrouter:datetime")
+			.run(context -> assertThat(context.getBean(OpenRouterChatProperties.class).toOptions().getServerTools())
+				.containsExactly(
+						new OpenRouterServerTool("openrouter:web_search", Map.of("search_context_size", "low")),
+						OpenRouterServerTool.of("openrouter:datetime")));
 	}
 
 	@Test

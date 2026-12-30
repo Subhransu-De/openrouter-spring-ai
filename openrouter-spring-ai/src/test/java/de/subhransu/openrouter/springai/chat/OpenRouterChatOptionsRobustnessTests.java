@@ -141,7 +141,8 @@ class OpenRouterChatOptionsRobustnessTests {
 	void copyPreservesNestedProviderAndReasoning() {
 		OpenRouterProviderPreferences provider = new OpenRouterProviderPreferences(true, null, null, List.of("openai"),
 				null, null, "throughput");
-		OpenRouterReasoningOptions reasoning = new OpenRouterReasoningOptions("high", null, false, true);
+		OpenRouterReasoningOptions reasoning = new OpenRouterReasoningOptions("high", null, false, true, null, null,
+				null);
 		OpenRouterChatOptions source = OpenRouterChatOptions.builder()
 			.model(MODEL)
 			.provider(provider)
@@ -190,9 +191,10 @@ class OpenRouterChatOptionsRobustnessTests {
 			.parallelToolCalls(true)
 			.toolStrict(true)
 			.toolChoice("auto")
+			.serverTools(List.of(OpenRouterServerTool.of("openrouter:web_search")))
 			.provider(new OpenRouterProviderPreferences(true, false, "deny", List.of("openai"), List.of("azure"),
 					List.of("fp16"), "throughput"))
-			.reasoning(new OpenRouterReasoningOptions("high", null, false, true))
+			.reasoning(new OpenRouterReasoningOptions("high", null, false, true, null, null, null))
 			.serviceTier(OpenRouterServiceTier.FLEX)
 			.metadata(Map.of("trace", "abc"))
 			.route("fallback")
@@ -200,7 +202,7 @@ class OpenRouterChatOptionsRobustnessTests {
 			.modalities(List.of("image", "text"))
 			.imageConfig(Map.of("aspect_ratio", "16:9"))
 			.audio(new OpenRouterAudioOptions("alloy", "pcm16"))
-			.extraBody(Map.of("transforms", List.of()))
+			.extraBody(Map.of("plugins", List.of()))
 			.providerExtraBody(Map.of("zdr", true))
 			.customHeaders(Map.of("X-Request-Tag", "synthetic"))
 			.outputSchema("""

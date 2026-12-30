@@ -1,6 +1,7 @@
 package de.subhransu.openrouter.springai.support;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -19,19 +20,20 @@ final class ExtensionChecks {
 	private ExtensionChecks() {
 	}
 
-	static String unsupportedRootKey(@Nullable String key, Set<String> accepted, boolean responses,
-			Set<String> chatKeys) {
-		String mode = responses ? RESPONSES_MODE : CHAT_MODE;
-		// Set.of(...).contains(null) throws, so test the key first.
-		boolean chatAccepts = responses && key != null && chatKeys.contains(key);
-		String fix = chatAccepts ? "; remove it or use " + CHAT_MODE : "";
-		return mode + " does not support extraBody key " + OptionChecks.describe(key) + fix + ". Accepted keys in "
-				+ mode + ": " + sorted(accepted);
+	static void requireFree(String option, @Nullable String key, Set<String> reserved) {
+		if (key == null || reserved.contains(key)) {
+			throw new IllegalArgumentException(
+					option + "must not set " + OptionChecks.describe(key) + "; use the typed option instead");
+		}
 	}
 
-	static String unsupportedProviderKey(@Nullable String key, Set<String> accepted) {
-		return "providerExtraBody does not support key " + OptionChecks.describe(key) + "; accepted keys: "
-				+ sorted(accepted);
+	static void rejectChatOnly(Map<String, ?> fields, Set<String> chatOnly) {
+		for (String key : fields.keySet()) {
+			if (chatOnly.contains(key)) {
+				throw new IllegalArgumentException(RESPONSES_MODE + " does not support extraBody key "
+						+ OptionChecks.describe(key) + "; remove it or use " + CHAT_MODE);
+			}
+		}
 	}
 
 	// Boot binds numeric extension properties as strings.
@@ -42,10 +44,6 @@ final class ExtensionChecks {
 		catch (NumberFormatException ex) {
 			throw new IllegalArgumentException(name + " must be a number, but was " + OptionChecks.describe(text), ex);
 		}
-	}
-
-	private static String sorted(Set<String> keys) {
-		return String.join(", ", keys.stream().sorted().toList());
 	}
 
 }

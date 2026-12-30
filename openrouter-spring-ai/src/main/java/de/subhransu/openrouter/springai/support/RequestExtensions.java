@@ -5,12 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.springframework.lang.Contract;
 
 /**
- * Validated, bounded extension fields; standard request fields cannot be overridden.
+ * Validated extension fields. Any JSON field passes through, except the fields that the
+ * library or a typed option writes, so an extension cannot silently replace one of them.
  *
  * @author OpenRouter Spring AI contributors
  */
@@ -20,14 +20,22 @@ public final class RequestExtensions {
 
 	private static final String MAX_LATENCY = "preferred_max_latency";
 
-	private static final Set<String> CHAT = Set.of("logit_bias", "logprobs", "top_logprobs", "verbosity",
-			"prompt_cache_key", "transforms");
+	// The fields of ChatCompletionRequest and ResponsesRequest, except the five that may
+	// come from either a typed option or extraBody. Options do not know their request
+	// mode
+	// when they are built, so both modes share one set.
+	private static final Set<String> RESERVED = Set.of("model", "models", "messages", "input", "instructions",
+			"temperature", "top_p", "top_k", "frequency_penalty", "presence_penalty", "repetition_penalty", "min_p",
+			"top_a", "max_tokens", "max_completion_tokens", "max_output_tokens", "stop", "seed", "user", "stream",
+			"response_format", "text", "tools", "tool_choice", "parallel_tool_calls", "provider", "reasoning",
+			"reasoning_effort", "service_tier", "metadata", "route", "usage", "modalities", "image_config", "audio",
+			"session_id", "trace", "prompt_cache_options", "prediction");
 
-	private static final Set<String> RESPONSES = Set.of("top_logprobs", "prompt_cache_key");
+	private static final Set<String> CHAT_ONLY = Set.of("logit_bias", "logprobs", "verbosity");
 
-	private static final Set<String> PROVIDER = Set.of("only", "zdr", "max_price", "sort", MIN_THROUGHPUT, MAX_LATENCY);
-
-	private static final Set<String> INDEXED_LISTS = Set.of("only", "transforms");
+	// The typed components of ProviderPreferences, except sort, which has its own check.
+	private static final Set<String> PROVIDER_RESERVED = Set.of("allow_fallbacks", "require_parameters",
+			"data_collection", "order", "ignore", "quantizations");
 
 	private static final String EXTRA_BODY = "extraBody ";
 
@@ -110,16 +118,16 @@ public final class RequestExtensions {
 
 	@Contract("!null, _ -> !null")
 	public static @Nullable Map<String, @Nullable Object> chat(@Nullable Map<String, ?> fields, boolean responses) {
-		Set<String> supported = responses ? RESPONSES : CHAT;
-		Map<String, @Nullable Object> result = validate(fields, EXTRA_BODY, supported,
-				key -> ExtensionChecks.unsupportedRootKey(key, supported, responses, CHAT));
+		Map<String, @Nullable Object> result = validate(fields, EXTRA_BODY, RESERVED);
 		if (result == null) {
 			return null;
+		}
+		if (responses) {
+			ExtensionChecks.rejectChatOnly(result, CHAT_ONLY);
 		}
 		requireType(result, EXTRA_BODY, "logprobs", Boolean.class);
 		requireType(result, EXTRA_BODY, "prompt_cache_key", String.class);
 		requireType(result, EXTRA_BODY, "logit_bias", Map.class);
-		requireStringList(result, EXTRA_BODY, "transforms", "transform name strings");
 		OptionChecks.verbosity(EXTRA_BODY + "verbosity", result.get("verbosity"));
 		OptionChecks.topLogprobs(EXTRA_BODY + TOP_LOGPROBS, result.get(TOP_LOGPROBS));
 		return result;
@@ -128,14 +136,13 @@ public final class RequestExtensions {
 	@Contract("!null, _ -> !null")
 	public static @Nullable Map<String, @Nullable Object> provider(@Nullable Map<String, ?> fields,
 			@Nullable String sort) {
-		Map<String, @Nullable Object> result = validate(fields, PROVIDER_EXTRA_BODY, PROVIDER,
-				key -> ExtensionChecks.unsupportedProviderKey(key, PROVIDER));
+		Map<String, @Nullable Object> result = validate(fields, PROVIDER_EXTRA_BODY, PROVIDER_RESERVED);
 		if (sort != null && result != null && result.containsKey("sort")) {
 			throw new IllegalArgumentException("providerExtraBody sort " + OptionChecks.describe(result.get("sort"))
 					+ " conflicts with provider.sort " + OptionChecks.describe(sort) + "; set only one of them");
 		}
 		if (result != null) {
-			requireStringList(result, PROVIDER_EXTRA_BODY, "only", "provider name strings");
+			requireProviderNames(result, "only");
 			requireType(result, PROVIDER_EXTRA_BODY, "zdr", Boolean.class);
 			requireType(result, PROVIDER_EXTRA_BODY, "max_price", Map.class);
 			validateProviderPreferences(result);
@@ -158,13 +165,12 @@ public final class RequestExtensions {
 		}
 	}
 
-	private static void requireStringList(Map<String, @Nullable Object> fields, String option, String key,
-			String elements) {
-		requireType(fields, option, key, List.class);
+	private static void requireProviderNames(Map<String, @Nullable Object> fields, String key) {
+		requireType(fields, PROVIDER_EXTRA_BODY, key, List.class);
 		if (fields.get(key) instanceof List<?> values
 				&& values.stream().anyMatch(value -> !(value instanceof String))) {
-			throw new IllegalArgumentException(
-					option + key + " must contain " + elements + ", but was " + OptionChecks.describe(values));
+			throw new IllegalArgumentException(PROVIDER_EXTRA_BODY + key
+					+ " must contain provider name strings, but was " + OptionChecks.describe(values));
 		}
 	}
 
@@ -176,17 +182,15 @@ public final class RequestExtensions {
 		}
 	}
 
-	@Contract("!null, _, _, _ -> !null")
+	@Contract("!null, _, _ -> !null")
 	private static @Nullable Map<String, @Nullable Object> validate(@Nullable Map<String, ?> fields, String option,
-			Set<String> supported, Function<@Nullable String, String> unsupported) {
+			Set<String> reserved) {
 		if (fields == null) {
 			return null;
 		}
 		Map<String, @Nullable Object> result = new LinkedHashMap<>();
 		fields.forEach((key, value) -> {
-			if (key == null || !supported.contains(key)) {
-				throw new IllegalArgumentException(unsupported.apply(key));
-			}
+			ExtensionChecks.requireFree(option, key, reserved);
 			Object normalized = normalize(option + key, key, value);
 			validateJson(option + key, normalized);
 			result.put(key, normalized);
@@ -214,14 +218,7 @@ public final class RequestExtensions {
 	}
 
 	private static @Nullable Object list(String name, String key, @Nullable Object value) {
-		if (INDEXED_LISTS.contains(key) && value instanceof Map<?, ?> indexed) {
-			return indexedList(name, indexed);
-		}
-		// A Boot property with no value is the only way to write an empty list there.
-		if ("transforms".equals(key) && value instanceof String text && text.isEmpty()) {
-			return List.of();
-		}
-		return value;
+		return "only".equals(key) && value instanceof Map<?, ?> indexed ? indexedList(name, indexed) : value;
 	}
 
 	// Boot binds indexed list properties, such as [only][0], to a map keyed by position.
