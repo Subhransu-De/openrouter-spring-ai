@@ -10,6 +10,7 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - `extraBody` no longer checks `transforms`, which is gone from OpenRouter's API. Turn context compression off with the `context-compression` plugin instead. See [Extra request fields](docs/chat.md#extra-request-fields).
 - Decisions requests go to `/decisions` under the base URL, `https://openrouter.ai/api/v1/decisions` by default, instead of `/api/alpha/decisions`. A gateway or an allowlist that names the alpha path needs the new one. Errors report `/decisions` as the endpoint.
 - The `OpenRouterReasoningOptions` constructor has three more parameters. Use `OpenRouterReasoningOptions.builder()`, which stays the same when OpenRouter adds a field.
+- The starter now pins Spring Boot 4.2.1 and Spring AI 2.1.1.
 
 ### Added
 

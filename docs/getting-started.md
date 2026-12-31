@@ -131,7 +131,7 @@ class OpenRouterConfig {
 
 ## Spring AI model interfaces
 
-This library implements these Spring AI 2.1.0 model interfaces:
+This library implements these Spring AI 2.1.1 model interfaces:
 
 | Spring AI interface                 | Class                               | Selector                               | Created by default | Page                                                 |
 | ----------------------------------- | ----------------------------------- | -------------------------------------- | ------------------ | ---------------------------------------------------- |
@@ -160,7 +160,7 @@ To move an application from another Spring AI provider, see [Switching from anot
 | [0.2.0: `759beba`](https://github.com/Subhransu-De/openrouter-spring-ai/tree/v0.2.0) | 17                  | 4.1.2       | 2.0.2     |
 | [0.3.0: `8c01fd0`](https://github.com/Subhransu-De/openrouter-spring-ai/tree/v0.3.0) | 17                  | 4.2.0       | 2.1.0     |
 | [0.4.0: `15c566b`](https://github.com/Subhransu-De/openrouter-spring-ai/tree/v0.4.0) | 17                  | 4.2.0       | 2.1.0     |
-| Unreleased main (`0.5.0-SNAPSHOT`)                                                   | 17                  | 4.2.0       | 2.1.0     |
+| Unreleased main (`0.5.0-SNAPSHOT`)                                                   | 17                  | 4.2.1       | 2.1.1     |
 
 Each release was built and tested against the Spring Boot and Spring AI versions above, and its starter POM pins those versions (see the [published 0.4.0 starter POM](https://repo.maven.apache.org/maven2/de/subhransu/openrouter-spring-ai-starter/0.4.0/openrouter-spring-ai-starter-0.4.0.pom)). Spring Boot manages its own starters but not Spring AI, so import `org.springframework.ai:spring-ai-bom` to pick a newer compatible patch release on the same Spring AI minor line. Release candidates are listed in the [changelog](../CHANGELOG.md).
 

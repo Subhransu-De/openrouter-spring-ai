@@ -24,4 +24,12 @@ public final class NewRules {
 		return (long) value;
 	}
 
+	public static String join(Object value) {
+		if (value instanceof String) {
+			String text = (String) value;
+			return "" + text + System.getProperty("line.separator");
+		}
+		return "none";
+	}
+
 }
