@@ -65,7 +65,7 @@
     <spring-ai.version>2.1.0</spring-ai.version>
     <spring-boot.version>4.2.0</spring-boot.version>
     <junit-jupiter.version>6.1.3</junit-jupiter.version>
-    <pitest.version>1.31.0</pitest.version>
+    <pitest.version>1.31.1</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
     <mutation.threads>2</mutation.threads>
     <mutation.threshold>80</mutation.threshold>
@@ -97,7 +97,7 @@
     <spotbugs.correctness.skip>true</spotbugs.correctness.skip>
     <findsecbugs.version>1.14.0</findsecbugs.version>
     <findsecbugs.skip>true</findsecbugs.skip>
-    <pmd.version>7.30.0</pmd.version>
+    <pmd.version>7.31.0</pmd.version>
     <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
     <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
     <forbiddenapis.version>3.11</forbiddenapis.version>
