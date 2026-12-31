@@ -8,8 +8,8 @@ import org.springframework.ai.decision.DecisionOptions;
 import org.springframework.ai.decision.DefaultDecisionOptions;
 
 /**
- * Options for OpenRouter's Decisions API ({@code POST /api/alpha/decisions}). Mirrors the
- * request fields {@code model}, {@code provider}, {@code user}, {@code session_id} and
+ * Options for OpenRouter's Decisions API ({@code POST /decisions}). Mirrors the request
+ * fields {@code model}, {@code provider}, {@code user}, {@code session_id} and
  * {@code trace}.
  *
  * <p>
@@ -17,10 +17,6 @@ import org.springframework.ai.decision.DefaultDecisionOptions;
  * {@link Builder#combineWith(DecisionOptions.Builder)}: each value they set replaces the
  * default, and a {@code provider} or {@code trace} replaces it as a whole. Portable
  * {@link DecisionOptions} carry over only the model.
- *
- * <p>
- * <strong>Experimental:</strong> the Decisions API is in alpha and its shape may change,
- * so these options may change in a minor release.
  *
  * @author Subhransu De
  */

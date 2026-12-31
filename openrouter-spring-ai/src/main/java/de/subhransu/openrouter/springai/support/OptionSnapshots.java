@@ -36,6 +36,22 @@ public final class OptionSnapshots {
 		return Collections.unmodifiableMap(copy);
 	}
 
+	/**
+	 * Merges request options into default options by key; a request value wins.
+	 * @param defaults the default map, or {@code null}
+	 * @param runtime the request map, or {@code null}
+	 * @return the merged map, or {@code null} when both are {@code null}
+	 */
+	public static @Nullable Map<String, @Nullable Object> merge(@Nullable Map<String, @Nullable Object> defaults,
+			@Nullable Map<String, @Nullable Object> runtime) {
+		if (defaults == null || runtime == null) {
+			return defaults != null ? defaults : runtime;
+		}
+		Map<String, @Nullable Object> merged = new LinkedHashMap<>(defaults);
+		merged.putAll(runtime);
+		return merged;
+	}
+
 	@Contract("!null -> !null")
 	public static @Nullable Object value(@Nullable Object value) {
 		if (value instanceof Map<?, ?> map) {

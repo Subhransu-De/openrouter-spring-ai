@@ -60,7 +60,7 @@ public final class OpenRouterDecisionRequestMapper {
 		Map<String, DecisionsRequest.Question> questions = new LinkedHashMap<>();
 		prompt.getQuestions().forEach((name, question) -> questions.put(name, question(question)));
 		return new DecisionsRequest(model, state(prompt.getInstructions()), questions, provider(options.getProvider()),
-				options.getUser(), options.getSessionId(), TraceMapper.map(options.getTrace()));
+				options.getUser(), options.getSessionId(), TraceMapper.map(options.getTrace()), null, null);
 	}
 
 	private static Object state(DecisionInput input) {

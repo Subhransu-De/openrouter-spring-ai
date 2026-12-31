@@ -17,11 +17,11 @@ class RequestBuilderTests {
 	private static final ProviderPreferences PROVIDER = new ProviderPreferences(true, null, null, null, null, null,
 			null);
 
-	private static final ReasoningOptions REASONING = new ReasoningOptions("high", null, null, null);
+	private static final ReasoningOptions REASONING = new ReasoningOptions("high", null, null, null, null, null, null);
 
 	private static final PromptCacheOptions CACHE = new PromptCacheOptions("explicit", "12h");
 
-	private static final Map<String, Object> EXTRA_BODY = Map.of("transforms", List.of());
+	private static final Map<String, Object> EXTRA_BODY = Map.of("plugins", List.of());
 
 	// Every value is distinct, so a builder method wired to the wrong component makes the
 	// records unequal. Same-typed neighbours such as the Double sampling fields are the
@@ -86,9 +86,9 @@ class RequestBuilderTests {
 	void responsesBuilderSetsEveryComponent() {
 		List<ResponsesTool> tools = List.of(new ResponsesTool("function", "lookup", null, null, null));
 		ResponsesRequest expected = new ResponsesRequest("model", List.of("fallback"), "input", "instructions", 5, true,
-				0.1, 0.2, 3, 0.4, 0.5, Map.of("trace", "t"), PROVIDER, REASONING, "fallback", "flex", "user", false,
-				"auto", tools, List.of("text"), Map.of("aspect_ratio", "1:1"), Map.of("verbosity", "low"), "session",
-				Map.of("trace_id", "id"), 4, "key", CACHE, Map.of());
+				0.1, 0.2, 3, 0.4, 0.5, List.of("stop"), Map.of("trace", "t"), PROVIDER, REASONING, "fallback", "flex",
+				"user", false, "auto", tools, List.of("text"), Map.of("aspect_ratio", "1:1"),
+				Map.of("verbosity", "low"), "session", Map.of("trace_id", "id"), 4, "key", CACHE, Map.of());
 
 		ResponsesRequest built = ResponsesRequest.builder()
 			.model("model")
@@ -102,6 +102,7 @@ class RequestBuilderTests {
 			.topK(3)
 			.frequencyPenalty(0.4)
 			.presencePenalty(0.5)
+			.stop(List.of("stop"))
 			.metadata(Map.of("trace", "t"))
 			.provider(PROVIDER)
 			.reasoning(REASONING)
@@ -131,6 +132,33 @@ class RequestBuilderTests {
 			.withMessage("messages must be set");
 		assertThatNullPointerException().isThrownBy(() -> ResponsesRequest.builder().model("m").build())
 			.withMessage("input must be set");
+	}
+
+	@Test
+	void speechBuilderSetsEveryComponent() {
+		List<ContentPart> references = List.of(ContentPart.text("reference"));
+		SpeechRequest expected = new SpeechRequest("model", "input", "voice", "mp3", 1.5, "calm", PROVIDER, "user",
+				"session", Map.of("trace_id", "id"), references, "url", true, "sse", List.of("word"));
+
+		SpeechRequest built = SpeechRequest.builder()
+			.model("model")
+			.input("input")
+			.voice("voice")
+			.responseFormat("mp3")
+			.speed(1.5)
+			.instructions("calm")
+			.provider(PROVIDER)
+			.user("user")
+			.sessionId("session")
+			.trace(Map.of("trace_id", "id"))
+			.inputReferences(references)
+			.outputDelivery("url")
+			.separateTracks(true)
+			.streamFormat("sse")
+			.timestampGranularities(List.of("word"))
+			.build();
+
+		assertThat(built).isEqualTo(expected);
 	}
 
 }

@@ -54,7 +54,8 @@ public class OpenRouterImageProperties {
 	private @Nullable String quality;
 
 	/**
-	 * Image encoding, such as png or webp. Does not choose URL or base64 delivery.
+	 * Image encoding, such as png or webp. Use response-format to choose URL or base64
+	 * delivery.
 	 */
 	private @Nullable String outputFormat;
 
@@ -92,6 +93,34 @@ public class OpenRouterImageProperties {
 	private @Nullable OpenRouterTrace trace;
 
 	/**
+	 * How the image comes back: b64_json, the default, or url for a signed download URL.
+	 * OpenRouter still sends base64 when it cannot issue a URL.
+	 */
+	private @Nullable String responseFormat;
+
+	/**
+	 * End-user identifier that OpenRouter uses against abuse. Providers get at most a
+	 * hash of it.
+	 */
+	private @Nullable String user;
+
+	/**
+	 * Transparent PNG overlay, as an HTTP(S) or base64 data URL, that marks where to edit
+	 * the first reference image.
+	 */
+	private @Nullable String markup;
+
+	/**
+	 * Number of animation frames when the output format is gif.
+	 */
+	private @Nullable Integer frameCount;
+
+	/**
+	 * Display time of each animation frame in milliseconds when the output format is gif.
+	 */
+	private @Nullable Integer frameDurationMs;
+
+	/**
 	 * OpenRouter provider object as a raw map with wire field names, sent unchanged.
 	 * Settings for one upstream provider go under options, keyed by the provider slug. A
 	 * list binds as a map keyed by index, and properties files and environment variables
@@ -120,6 +149,11 @@ public class OpenRouterImageProperties {
 			.inputReferences(this.inputReferences)
 			.sessionId(this.sessionId)
 			.trace(this.trace)
+			.responseFormat(this.responseFormat)
+			.user(this.user)
+			.markup(this.markup)
+			.frameCount(this.frameCount)
+			.frameDurationMs(this.frameDurationMs)
 			.providerExtraBody(providerExtraBody())
 			.build();
 	}
@@ -234,6 +268,46 @@ public class OpenRouterImageProperties {
 
 	public void setTrace(@Nullable OpenRouterTrace trace) {
 		this.trace = trace;
+	}
+
+	public @Nullable String getResponseFormat() {
+		return this.responseFormat;
+	}
+
+	public void setResponseFormat(@Nullable String responseFormat) {
+		this.responseFormat = responseFormat;
+	}
+
+	public @Nullable String getUser() {
+		return this.user;
+	}
+
+	public void setUser(@Nullable String user) {
+		this.user = user;
+	}
+
+	public @Nullable String getMarkup() {
+		return this.markup;
+	}
+
+	public void setMarkup(@Nullable String markup) {
+		this.markup = markup;
+	}
+
+	public @Nullable Integer getFrameCount() {
+		return this.frameCount;
+	}
+
+	public void setFrameCount(@Nullable Integer frameCount) {
+		this.frameCount = frameCount;
+	}
+
+	public @Nullable Integer getFrameDurationMs() {
+		return this.frameDurationMs;
+	}
+
+	public void setFrameDurationMs(@Nullable Integer frameDurationMs) {
+		this.frameDurationMs = frameDurationMs;
 	}
 
 	public @Nullable Map<String, @Nullable Object> getProviderExtraBody() {

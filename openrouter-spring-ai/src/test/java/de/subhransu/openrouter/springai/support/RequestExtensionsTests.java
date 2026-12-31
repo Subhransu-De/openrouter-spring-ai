@@ -4,9 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import de.subhransu.openrouter.springai.api.dto.ChatCompletionRequest;
+import de.subhransu.openrouter.springai.api.dto.ProviderPreferences;
+import de.subhransu.openrouter.springai.api.dto.ResponsesRequest;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -69,13 +75,11 @@ class RequestExtensionsTests {
 	static Stream<Arguments> chatRejectsWrongTypes() {
 		return Stream.of(arguments("logprobs", 42, "extraBody logprobs must be a Boolean"),
 				arguments("prompt_cache_key", 123, "extraBody prompt_cache_key must be a String"),
-				arguments("logit_bias", "bad", "extraBody logit_bias must be a Map"),
-				arguments("transforms", List.of("middle-out", 1), "must contain transform name strings"));
+				arguments("logit_bias", "bad", "extraBody logit_bias must be a Map"));
 	}
 
 	@Test
-	void chatNormalizesEmptyTransformsAndRejectsNullKeyAndTopLogprobsWithoutLogprobs() {
-		assertThat(RequestExtensions.chat(Map.of("transforms", ""), false)).containsEntry("transforms", List.of());
+	void chatRejectsNullKeyAndTopLogprobsWithoutLogprobs() {
 		Map<String, Object> withNullKey = new LinkedHashMap<>();
 		withNullKey.put(null, "value");
 		assertThatIllegalArgumentException().isThrownBy(() -> RequestExtensions.chat(withNullKey, false));
@@ -90,6 +94,34 @@ class RequestExtensionsTests {
 			.withMessage("typed fields need alternating names and values");
 		assertThat(RequestExtensions.typed("logprobs", true, "verbosity", null))
 			.containsExactlyEntriesOf(Map.of("logprobs", true));
+	}
+
+	@Test
+	void everyWireFieldOfTheRequestsIsReservedOrCheckedAgainstItsTypedOption() {
+		Set<String> either = Set.of("logprobs", "top_logprobs", "logit_bias", "verbosity", "prompt_cache_key");
+		for (Class<?> request : List.of(ChatCompletionRequest.class, ResponsesRequest.class)) {
+			for (String field : wireFields(request)) {
+				if (!either.contains(field)) {
+					assertThatIllegalArgumentException().as("%s of %s", field, request.getSimpleName())
+						.isThrownBy(() -> RequestExtensions.chat(Map.of(field, "x"), false))
+						.withMessage("extraBody must not set \"%s\"; use the typed option instead", field);
+				}
+			}
+		}
+		for (String field : wireFields(ProviderPreferences.class)) {
+			assertThatIllegalArgumentException().as(field)
+				.isThrownBy(() -> RequestExtensions.provider(Map.of(field, "x"), "price"));
+		}
+	}
+
+	private static List<String> wireFields(Class<?> request) {
+		return Arrays.stream(request.getRecordComponents())
+			.filter(component -> !"extraBody".equals(component.getName()))
+			.map(component -> {
+				JsonProperty property = component.getAccessor().getAnnotation(JsonProperty.class);
+				return property != null ? property.value() : component.getName();
+			})
+			.toList();
 	}
 
 }

@@ -186,6 +186,12 @@ public final class OpenRouterMetadata {
 	 */
 	public static final String IMAGE_EVENT_TYPE = "openrouter.image.event_type";
 
+	/**
+	 * When the image URLs of a {@code url} response expire, in Unix seconds
+	 * ({@code Long}). Image response metadata.
+	 */
+	public static final String IMAGE_EXPIRES_AT = "openrouter.image.expires_at";
+
 	private OpenRouterMetadata() {
 	}
 

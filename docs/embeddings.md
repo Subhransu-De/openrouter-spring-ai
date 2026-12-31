@@ -38,8 +38,24 @@ EmbeddingResponse response =
     documentEmbeddingModel.call(new DocumentEmbeddingRequest(caption, photo));
 ```
 
+## Options
+
+Every option of `OpenRouterEmbeddingOptions`, for both models. Set it per request with the builder, or as a default under `spring.ai.openrouter.embedding`, in kebab case: `inputType` is `input-type`.
+
+| Option           | What it sets                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `model`          | Model id, such as `openai/text-embedding-3-small`                                                                            |
+| `dimensions`     | Length of each vector, for models that can shorten it                                                                        |
+| `inputType`      | Role of the text, such as `query` and `document`, or `search_query` and `search_document`. The values depend on the provider |
+| `encodingFormat` | Leave it unset or use `float`, the only format that the library decodes                                                      |
+| `provider`       | [Provider routing](chat.md#provider-routing) preferences                                                                     |
+| `user`           | End-user identifier for OpenRouter                                                                                           |
+| `sessionId`      | Groups related requests in OpenRouter's logs, at most 256 characters                                                         |
+| `trace`          | [Trace fields](chat.md#sessions-and-traces) for observability                                                                |
+
+`metadata-mode` is only a property; see below.
+
 ## Good to know
 
 - **Metadata:** documents embed their raw text by default (`metadata-mode: none`). Set `spring.ai.openrouter.embedding.metadata-mode: embed` to include the metadata, as Spring AI's OpenAI model does.
 - **Dimensions:** without configured dimensions, `dimensions()` makes a billable request to find them. Set `spring.ai.openrouter.embedding.dimensions` or the vector store's own setting.
-- **Input type:** models that distinguish queries from indexed content, or require OpenRouter's `input_type` field (for example `query` / `document` or `search_query` / `search_document`), can be configured via `spring.ai.openrouter.embedding.input-type` or per request with `OpenRouterEmbeddingOptions.builder().inputType(...)`.

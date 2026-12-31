@@ -18,7 +18,7 @@ public record ResponsesRequest(@Nullable String model, @Nullable List<String> mo
 		@Nullable Boolean stream, @Nullable Double temperature, @JsonProperty("top_p") @Nullable Double topP,
 		@JsonProperty("top_k") @Nullable Integer topK,
 		@JsonProperty("frequency_penalty") @Nullable Double frequencyPenalty,
-		@JsonProperty("presence_penalty") @Nullable Double presencePenalty,
+		@JsonProperty("presence_penalty") @Nullable Double presencePenalty, @Nullable List<String> stop,
 		@Nullable Map<String, @Nullable Object> metadata, @Nullable ProviderPreferences provider,
 		@Nullable ReasoningOptions reasoning, @Nullable String route,
 		@JsonProperty("service_tier") @Nullable String serviceTier, @Nullable String user,
@@ -68,6 +68,8 @@ public record ResponsesRequest(@Nullable String model, @Nullable List<String> mo
 		private @Nullable Double frequencyPenalty;
 
 		private @Nullable Double presencePenalty;
+
+		private @Nullable List<String> stop;
 
 		private @Nullable Map<String, @Nullable Object> metadata;
 
@@ -163,6 +165,11 @@ public record ResponsesRequest(@Nullable String model, @Nullable List<String> mo
 
 		public Builder presencePenalty(@Nullable Double presencePenalty) {
 			this.presencePenalty = presencePenalty;
+			return this;
+		}
+
+		public Builder stop(@Nullable List<String> stop) {
+			this.stop = stop;
 			return this;
 		}
 
@@ -264,7 +271,7 @@ public record ResponsesRequest(@Nullable String model, @Nullable List<String> mo
 			return new ResponsesRequest(this.model, this.models,
 					Objects.requireNonNull(this.input, "input must be set"), this.instructions, this.maxOutputTokens,
 					this.stream, this.temperature, this.topP, this.topK, this.frequencyPenalty, this.presencePenalty,
-					this.metadata, this.provider, this.reasoning, this.route, this.serviceTier, this.user,
+					this.stop, this.metadata, this.provider, this.reasoning, this.route, this.serviceTier, this.user,
 					this.parallelToolCalls, this.toolChoice, this.tools, this.modalities, this.imageConfig, this.text,
 					this.sessionId, this.trace, this.topLogprobs, this.promptCacheKey, this.promptCacheOptions,
 					this.extraBody);

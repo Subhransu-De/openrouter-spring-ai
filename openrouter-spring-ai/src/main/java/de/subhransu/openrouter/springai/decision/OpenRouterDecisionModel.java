@@ -20,8 +20,7 @@ import org.springframework.core.retry.RetryTemplate;
 import org.springframework.util.Assert;
 
 /**
- * OpenRouter {@link DecisionModel} backed by the Decisions API
- * ({@code POST /api/alpha/decisions}).
+ * OpenRouter {@link DecisionModel} backed by the Decisions API ({@code POST /decisions}).
  *
  * <p>
  * A {@code YesNoQuestion} is asked as a {@code noul}, a {@code ChoiceQuestion} as a
@@ -37,10 +36,6 @@ import org.springframework.util.Assert;
  * the top level of the request state, where every Decisions model reads them. An answer
  * that does not fit its question fails with an
  * {@link de.subhransu.openrouter.springai.errors.OpenRouterProtocolException}.
- *
- * <p>
- * <strong>Experimental:</strong> OpenRouter's Decisions API is in alpha and its shape may
- * change, so this model may change in a minor release.
  *
  * @author Subhransu De
  */

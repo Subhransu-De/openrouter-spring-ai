@@ -17,10 +17,15 @@ public final class OpenRouterImageRequestMapper {
 	public ImagesRequest map(ImagePrompt prompt, OpenRouterImageOptions options, boolean stream) {
 		String model = options.getModel();
 		Assert.hasText(model, "Image model must not be empty");
+		String markup = options.getMarkup();
 		return new ImagesRequest(model, promptText(prompt), options.getN(), size(options), options.getResolution(),
 				options.getAspectRatio(), options.getQuality(), options.getOutputFormat(), options.getBackground(),
 				options.getOutputCompression(), options.getSeed(), stream ? true : null, inputReferences(options),
-				options.getProviderExtraBody(), options.getSessionId(), TraceMapper.map(options.getTrace()));
+				options.getProviderExtraBody(), options.getSessionId(), TraceMapper.map(options.getTrace()),
+				// b64_json is the endpoint default, so only another format needs sending.
+				"b64_json".equals(options.getResponseFormat()) ? null : options.getResponseFormat(), options.getUser(),
+				markup != null ? ContentPart.image(markup) : null, options.getImageEditDetails(),
+				options.getFrameCount(), options.getFrameDurationMs());
 	}
 
 	// OpenRouter expects each reference as an image content object ({"type": "image_url",

@@ -47,6 +47,8 @@ final class OutputFormatMapper {
 			case JSON_OBJECT -> this.objectMapper.createObjectNode().put("type", "json_object");
 			case JSON_SCHEMA -> jsonSchemaFormat(StringUtils.hasText(format.name()) ? format.name() : "response",
 					format.strict(), format.schema());
+			case GRAMMAR -> this.objectMapper.createObjectNode().put("type", "grammar").put("grammar", format.schema());
+			case PYTHON -> this.objectMapper.createObjectNode().put("type", "python");
 		};
 	}
 
