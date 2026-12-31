@@ -14,7 +14,11 @@
   <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>
   <rule ref="category/java/bestpractices.xml/UnusedFormalParameter"/>
 
+  <rule ref="category/java/bestpractices.xml/ReplaceSystemPropertyCalls"/>
+  <rule ref="category/java/bestpractices.xml/UseInstanceofPattern"/>
+
   <rule ref="category/java/codestyle.xml/UnnecessaryCast"/>
+  <rule ref="category/java/codestyle.xml/UnnecessaryStringConcatenation"/>
 
   <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals">
     <properties>
