@@ -79,7 +79,19 @@ final class ResponsesStreamBudget {
 		return new OpenRouterLimitExceededException(limit, configured, observed, "/responses", null, null, null);
 	}
 
-	private final class Counter extends OutputStream {
+	private final class Counter {
+
+		private final OutputStream byteCounter = new OutputStream() {
+			@Override
+			public void write(int value) {
+				add(1);
+			}
+
+			@Override
+			public void write(byte[] value, int offset, int length) {
+				add(length);
+			}
+		};
 
 		private boolean active;
 
@@ -108,20 +120,10 @@ final class ResponsesStreamBudget {
 			}
 			// Count incoming JSON once, including duplicate snapshots. Never serialize
 			// growing accumulated state or allocate another full event-sized byte array.
-			objectMapper.writeValue(this, event);
+			objectMapper.writeValue(this.byteCounter, event);
 			if (this.bytes > maxBytes) {
 				throw limit(Limit.RESPONSES_STATE_BYTES, maxBytes, this.bytes);
 			}
-		}
-
-		@Override
-		public void write(int value) {
-			add(1);
-		}
-
-		@Override
-		public void write(byte[] value, int offset, int length) {
-			add(length);
 		}
 
 		private void add(int length) {
