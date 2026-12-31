@@ -62,10 +62,10 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <project.build.outputTimestamp>1980-02-01T00:00:00Z</project.build.outputTimestamp>
 
-    <spring-ai.version>2.1.0</spring-ai.version>
-    <spring-boot.version>4.2.0</spring-boot.version>
+    <spring-ai.version>2.1.1</spring-ai.version>
+    <spring-boot.version>4.2.1</spring-boot.version>
     <junit-jupiter.version>6.1.3</junit-jupiter.version>
-    <pitest.version>1.31.0</pitest.version>
+    <pitest.version>1.31.1</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
     <mutation.threads>2</mutation.threads>
     <mutation.threshold>80</mutation.threshold>
@@ -73,7 +73,7 @@
     <mutation.targets>de.subhransu.openrouter.springai.errors.OpenRouterRetryAfter*,de.subhransu.openrouter.springai.errors.OpenRouterHttpExceptionFactory*,de.subhransu.openrouter.springai.chat.mapper.ReasoningDetailsMerger*,de.subhransu.openrouter.springai.chat.mapper.OpenRouterStreamingToolCallAggregator*,de.subhransu.openrouter.springai.api.OpenRouterImageResponseValidator*</mutation.targets>
     <wiremock.version>3.13.3</wiremock.version>
 
-    <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
+    <flatten-maven-plugin.version>1.10.2</flatten-maven-plugin.version>
     <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     <coverage.line.minimum>0.90</coverage.line.minimum>
@@ -82,7 +82,7 @@
     <coverage.skip>true</coverage.skip>
     <skipTests>false</skipTests>
     <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
-    <maven-invoker-plugin.version>3.10.1</maven-invoker-plugin.version>
+    <maven-invoker-plugin.version>3.11.0</maven-invoker-plugin.version>
     <archunit.version>1.5.1</archunit.version>
     <error-prone.version>2.54.0</error-prone.version>
     <error-prone-gradle-plugin.version>5.1.1</error-prone-gradle-plugin.version>
@@ -97,9 +97,9 @@
     <spotbugs.correctness.skip>true</spotbugs.correctness.skip>
     <findsecbugs.version>1.14.0</findsecbugs.version>
     <findsecbugs.skip>true</findsecbugs.skip>
-    <pmd.version>7.30.0</pmd.version>
-    <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
-    <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
+    <pmd.version>7.31.0</pmd.version>
+    <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
+    <extra-enforcer-rules.version>1.15.0</extra-enforcer-rules.version>
     <forbiddenapis.version>3.11</forbiddenapis.version>
     <japicmp-maven-plugin.version>1.1.0</japicmp-maven-plugin.version>
     <!-- The last release on this line. The release follow-up PR moves it to the version just released. -->
@@ -1175,7 +1175,7 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-source-plugin</artifactId>
-            <version>3.4.0</version>
+            <version>3.5.0</version>
             <executions>
               <execution>
                 <id>release-sources</id>
