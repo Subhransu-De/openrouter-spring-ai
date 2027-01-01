@@ -47,10 +47,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # Trust the API, not the artifact: the open pull request whose head is the tested commit.
-          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --search "$HEAD_SHA" --json number,headRefOid \
+          # Trust the API, not the artifact: the pull request whose head is the tested commit. Auto-merge may have
+          # merged it by now, so closed ones count too.
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --search "$HEAD_SHA" --json number,headRefOid \
             --jq "[.[] | select(.headRefOid == \"$HEAD_SHA\")][0].number // empty")
-          [[ "$pr" =~ ^[0-9]+$ ]] || { echo "No open pull request for $HEAD_SHA."; exit 1; }
+          [[ "$pr" =~ ^[0-9]+$ ]] || { echo "No pull request for $HEAD_SHA."; exit 1; }
           base_sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .base.sha)
           { echo "PR=$pr"; echo "BASE_SHA=$base_sha"; } >> "$GITHUB_ENV"
 
