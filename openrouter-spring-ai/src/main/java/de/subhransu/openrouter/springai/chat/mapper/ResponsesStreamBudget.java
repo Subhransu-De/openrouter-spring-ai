@@ -71,6 +71,7 @@ final class ResponsesStreamBudget {
 				}
 			})
 				.takeUntilOther(Flux.merge(deadline, finishGrace))
+				.onErrorResume(error -> counter.terminated ? Flux.empty() : Flux.error(error))
 				.concatWith(Mono.defer(
 						() -> counter.expired && !counter.terminated ? Mono.error(limit(Limit.RESPONSES_STATE_DURATION,
 								Math.max(1, this.maxDuration.toMillis()), Math.max(1, this.maxDuration.toMillis())))

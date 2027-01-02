@@ -180,6 +180,18 @@ class ResponsesStreamLimitsTests {
 			.verify(VERIFY_TIMEOUT);
 	}
 
+	@Tag("streaming.limits")
+	@Test
+	void upstreamErrorAfterTerminalEventDoesNotFailCompletedResponse() {
+		StepVerifier
+			.create(mapper(10000, 10).map(Flux
+				.just(new ResponsesStreamEvent(TEXT_DELTA, "synthetic", null, null, null), textDone("synthetic"))
+				.concatWith(Flux.error(new IllegalStateException("post-terminal failure")))))
+			.expectNextCount(2)
+			.expectComplete()
+			.verify(VERIFY_TIMEOUT);
+	}
+
 	@Tag("streaming.lifecycle")
 	@Test
 	void overlappingSubscriptionsRetainIndependentReasoning() {
