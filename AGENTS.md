@@ -43,6 +43,14 @@ This library stays fully compatible with the newest Spring AI release. The [Upgr
 - japicmp compares the supported types in `docs/api.md` with the `japicmp.baseline` release. Make a breaking change only on purpose: name it in `CHANGELOG.md` and add the one old signature, not the whole type, to the japicmp `excludes` in the root `pom.xml`. A new component on an `api.dto` record is not a break: exclude its old canonical constructor without a changelog entry. A new supported package or type also needs a japicmp `include` and a `.qodana/weaker-access.yaml` ignore scope (checked by `CoreArchitectureTests`).
 - The Gradle build mirrors the compiler, Checkstyle, PMD, forbiddenapis and JaCoCo gates. Error Prone, SpotBugs, the enforcer, dependency analysis, modernizer, japicmp and the gate projects run in Maven only.
 
+## Dependency updates
+
+Dependabot pull requests squash-merge themselves once the required checks on `main` pass, major versions included. One with a failing check stays open. This needs:
+
+- **Allow auto-merge** in the repository settings.
+- Every CI job except `Test report comments`, and the CodeQL analysis, as a required check in the branch protection of `main`, with branches required to be up to date before merging. A job that is not required does not hold back a merge, so add new jobs there.
+- A `DEPENDABOT_MERGE_TOKEN` Dependabot secret: a fine-grained personal access token for this repository only, with read and write access to Contents, Pull requests and Workflows. When it expires, the `Auto-merge Dependabot pull requests` workflow fails and the pull requests wait for a manual merge.
+
 ## Releases
 
 Release only when the developer asks for a version. Pair minor and major upgrades of `spring-ai.version` and `spring-boot.version` in the same PR (compatible single-project patch bumps can land on their own). Never ship a final release against a Spring AI or Spring Boot pre-release: move `main` to Spring AI's `RC1` and release `-RC1`, then ship the final version after Spring AI GA. Only create an `N.N.x` maintenance branch from a previous release tag when that line needs a fix, and run the release workflow from that branch. A maintenance branch cut from a tag before `0.3.0` must cherry-pick the maintenance-branch `ci.yml` and `release.yml` changes in its first PR, and the GitHub `release` environment must allow `*.*.x` branches. On a branch cut from `0.4.0` or later, the first PR sets `japicmp.baseline` to the version of the tag it was cut from.

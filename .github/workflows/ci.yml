@@ -31,6 +31,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Maven Central throttles some GitHub runners (HTTP 429), so Maven and Gradle ask Google's mirror of it first.
+  MAVEN_ARGS: -gs ${{ github.workspace }}/.github/maven-ci-settings.xml
+  CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 jobs:
   mutation:
     name: Focused mutation gate
