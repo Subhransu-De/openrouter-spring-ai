@@ -49,4 +49,3 @@ updates:
       - "Subhransu-De"
     cooldown:
       default-days: 7
-      semver-major-days: 15
