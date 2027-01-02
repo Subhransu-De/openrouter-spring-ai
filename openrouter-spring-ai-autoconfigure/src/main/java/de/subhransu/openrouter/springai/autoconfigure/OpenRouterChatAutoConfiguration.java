@@ -36,7 +36,7 @@ public final class OpenRouterChatAutoConfiguration {
 			ObjectProvider<RetryTemplate> retryTemplateProvider, ObjectProvider<JsonMapper> jsonMapperProvider,
 			ObjectProvider<ObservationRegistry> observationRegistryProvider,
 			ObjectProvider<ChatModelObservationConvention> observationConventionProvider) {
-		OpenRouterChatModel chatModel = OpenRouterChatModel.builder()
+		OpenRouterChatModel.Builder chatModelBuilder = OpenRouterChatModel.builder()
 			.openRouterApi(openRouterApi)
 			.options(chatProperties.toOptions())
 			.toolCallingManager(toolCallingManagerProvider.getIfAvailable())
@@ -47,8 +47,18 @@ public final class OpenRouterChatAutoConfiguration {
 			.streamingStateMaxChoices(chatProperties.getStreamingState().getMaxChoices())
 			.toolCallAggregationMaxBytes(chatProperties.getToolCallAggregation().getMaxSize().toBytes())
 			.toolCallAggregationMaxChunks(chatProperties.getToolCallAggregation().getMaxChunks())
-			.toolCallAggregationMaxDuration(chatProperties.getToolCallAggregation().getMaxDuration())
-			.build();
+			.toolCallAggregationMaxDuration(chatProperties.getToolCallAggregation().getMaxDuration());
+		OpenRouterChatProperties.ResponsesStream responsesStream = chatProperties.getResponsesStream();
+		if (responsesStream.getMaxSize() != null) {
+			chatModelBuilder.responsesStreamMaxBytes(responsesStream.getMaxSize().toBytes());
+		}
+		if (responsesStream.getMaxChunks() != null) {
+			chatModelBuilder.responsesStreamMaxChunks(responsesStream.getMaxChunks());
+		}
+		if (responsesStream.getMaxDuration() != null) {
+			chatModelBuilder.responsesStreamMaxDuration(responsesStream.getMaxDuration());
+		}
+		OpenRouterChatModel chatModel = chatModelBuilder.build();
 		observationConventionProvider.ifAvailable(chatModel::setObservationConvention);
 		return chatModel;
 	}

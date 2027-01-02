@@ -85,7 +85,7 @@ public final class OpenRouterApiAutoConfiguration {
 			.getIfAvailable(ClientHttpRequestFactoryBuilder::detect);
 		HttpClientSettings httpClientSettings = httpClientSettingsProvider.getIfAvailable(HttpClientSettings::defaults);
 		applyTimeouts(restClientBuilder, requestFactoryBuilder, httpClientSettings, connectionProperties);
-		return OpenRouterApi.builder()
+		OpenRouterApi.Builder apiBuilder = OpenRouterApi.builder()
 			.baseUrl(connectionDetails.getBaseUrl())
 			.apiKey(apiKey)
 			.httpReferer(app != null ? app.getHttpReferer() : null)
@@ -93,11 +93,14 @@ public final class OpenRouterApiAutoConfiguration {
 			.appCategories(app != null ? categories(app.getCategories()) : null)
 			.restClientBuilder(restClientBuilder)
 			.webClientBuilder(webClientBuilder)
-			.objectMapper(jsonMapper(jsonMapperProvider, objectMapperProvider))
 			.timeout(connectionProperties.getTimeout())
 			.maxResponseBodyBytes(Math.toIntExact(connectionProperties.getMaxResponseBodySize().toBytes()))
-			.maxErrorBodyBytes(Math.toIntExact(connectionProperties.getMaxErrorBodySize().toBytes()))
-			.build();
+			.maxErrorBodyBytes(Math.toIntExact(connectionProperties.getMaxErrorBodySize().toBytes()));
+		JsonMapper jsonMapper = jsonMapper(jsonMapperProvider, objectMapperProvider);
+		if (jsonMapper != null) {
+			apiBuilder.objectMapper(jsonMapper);
+		}
+		return apiBuilder.build();
 	}
 
 	private void applyTimeouts(RestClient.Builder restClientBuilder,
@@ -129,7 +132,7 @@ public final class OpenRouterApiAutoConfiguration {
 	// wire protocol, and Boot's XmlMapper or CBORMapper must not make the lookup
 	// ambiguous. Falling back to a default mapper is not silent when the application
 	// has JSON mappers that we skip.
-	private static JsonMapper jsonMapper(ObjectProvider<JsonMapper> jsonMappers,
+	private static @Nullable JsonMapper jsonMapper(ObjectProvider<JsonMapper> jsonMappers,
 			ObjectProvider<ObjectMapper> objectMappers) {
 		JsonMapper jsonMapper = jsonMappers.getIfUnique();
 		if (jsonMapper != null) {
@@ -143,7 +146,7 @@ public final class OpenRouterApiAutoConfiguration {
 					+ skipped
 					+ " JSON ObjectMapper bean(s) are not used. Declare one JsonMapper bean or mark one @Primary.");
 		}
-		return new JsonMapper();
+		return null;
 	}
 
 	// These keys configure Spring AI's ResponseErrorHandler bean, which OpenRouterApi

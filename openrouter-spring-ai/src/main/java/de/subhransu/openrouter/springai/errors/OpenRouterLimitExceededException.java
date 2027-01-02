@@ -52,16 +52,16 @@ public final class OpenRouterLimitExceededException extends NonTransientAiExcept
 		CHAT_AUDIO_CHOICES("Chat Completions audio", "choices", null, true),
 
 		RESPONSES_STATE_BYTES("Responses cumulative state", "bytes",
-				"spring.ai.openrouter.chat.tool-call-aggregation.max-size", true),
+				"spring.ai.openrouter.chat.responses-stream.max-size", true),
 
 		RESPONSES_STATE_CHUNKS("Responses cumulative state", "chunks",
-				"spring.ai.openrouter.chat.tool-call-aggregation.max-chunks", true),
+				"spring.ai.openrouter.chat.responses-stream.max-chunks", true),
 
 		RESPONSES_STATE_ITEMS("Responses output snapshot", "items",
-				"spring.ai.openrouter.chat.tool-call-aggregation.max-chunks", true),
+				"spring.ai.openrouter.chat.responses-stream.max-chunks", true),
 
 		RESPONSES_STATE_DURATION("Responses cumulative state", "milliseconds",
-				"spring.ai.openrouter.chat.tool-call-aggregation.max-duration", true);
+				"spring.ai.openrouter.chat.responses-stream.max-duration", true);
 
 		private final String description;
 

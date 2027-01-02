@@ -70,6 +70,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Flux;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 public class OpenRouterApi {
 
@@ -789,7 +790,7 @@ public class OpenRouterApi {
 
 		private WebClient.@Nullable Builder webClientBuilder;
 
-		private ObjectMapper objectMapper = new ObjectMapper();
+		private ObjectMapper objectMapper = new JsonMapper();
 
 		private boolean customObjectMapper;
 
