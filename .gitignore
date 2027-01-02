@@ -17,10 +17,3 @@ openrouter.key
 
 ## Sample app run artifacts ##
 outputs/
-
-## Local-only documentation ##
-*.md
-!/README.md
-!/AGENTS.md
-!/CHANGELOG.md
-!/docs/*.md

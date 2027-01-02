@@ -12,6 +12,28 @@ A community library that implements OpenRouter as a native provider for Spring A
 
 I like ambitious ideas, simple systems, and software that feels obvious. Do not preserve complexity just because it already exists. Do not introduce machinery because it looks architecturally impressive. Understand the real constraint, then fight for the smallest model that makes the correct behavior unsurprising. Channel both "measure twice, cut once" and "YAGNI". Fight scope creep. Try to honor the developer's intent in both a minimal and realistic fashion.
 
+## Philosophy
+
+A developer should be able to move from any official Spring AI provider to this one and keep their code. So the Spring AI contract comes first: if we break it, nobody can use the library. Inside that contract, we give developers as much of OpenRouter as we can while keeping up with the Spring AI contract.
+
+Every piece of a change belongs to one of three perspectives. Break a problem down until each piece has one, then solve the piece from there.
+
+- **Spring AI contract**: what a Spring AI interface or type promises.
+- **Provider convention**: what Spring AI leaves open and the official Spring AI providers all do the same way. When they disagree with each other, or OpenRouter needs something different from them, ask me. The official providers limitations should not reflect here.
+- **OpenRouter**: what exists because OpenRouter has it. Follow the [OpenRouter API reference](https://openrouter.ai/docs/api_reference/overview).
+
+The wire layer mirrors OpenRouter field for field. The model layer speaks Spring AI.
+
+Before you add or change a supported type, read all three sources: Spring AI at the version in `pom.xml`, the matching class in the official Spring AI providers, and the current OpenRouter API reference. Say in the PR what you followed and where you differ on purpose.
+
+This library stays fully compatible with the newest Spring AI release. The [Upgrade Notes](https://docs.spring.io/spring-ai/reference/upgrade-notes.html) list what each release adds.
+
+## Project docs
+
+- [`docs/`](docs/README.md) is the user guide: one page of code examples for each model.
+- [`docs/development/glossary.md`](docs/development/glossary.md) holds the words we use for this project and the ones we avoid. It settles what a word means when you name a type, a property or a heading, and when you talk to me.
+- [`docs/development/testing.md`](docs/development/testing.md) names the kinds of tests we have and how we decide to add, change or delete one.
+
 ## Quality gates
 
 - A change is done when `mvn verify` passes. After changing production code, also run `mvn -Perrorprone -DskipTests compile` on JDK 25. After changing the build or anything under `config/`, also run `mvn -N -Pgate-its verify` on JDK 25.
