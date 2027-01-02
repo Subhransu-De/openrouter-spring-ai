@@ -44,14 +44,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2 # the merge commit and the base commit it is compared with
-      # The score depends on the core module and the mutation settings. A pull request that changes neither
+      # The score depends on the core module and the PIT settings in the root POM. A pull request that changes neither
       # skips the ten-minute run and the job still passes.
       - name: Check whether the pull request can change the mutation score
         id: scope
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]] \
             || ! git diff --quiet HEAD^1 HEAD -- openrouter-spring-ai build.gradle.kts settings.gradle.kts .github/workflows/ci.yml \
-            || grep -qE '^[+-].*(pitest|mutation\.)' <(git diff -U0 HEAD^1 HEAD -- pom.xml); then
+            || grep -qiE '^[+-].*(pitest|mutat|target(Classes|Tests))' <(git diff -U0 HEAD^1 HEAD -- pom.xml); then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Skipped: this pull request changes neither the core module nor the mutation settings."
