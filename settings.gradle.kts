@@ -9,6 +9,12 @@ pluginManagement {
 
 	repositories {
 		gradlePluginPortal()
+		System.getenv("CENTRAL_MIRROR")?.takeIf { it.isNotBlank() }?.let { mirror ->
+			maven(mirror) {
+				name = "CentralMirror"
+				allowInsecureContinueWhenDisabled = true
+			}
+		}
 		mavenCentral()
 	}
 	plugins {
@@ -21,12 +27,13 @@ dependencyResolutionManagement {
 	repositories {
 		// CI sets this because Maven Central throttles some GitHub runners. Central stays as the fallback, also
 		// when the mirror fails: both serve the same artifacts, so continuing past it is safe.
-		System.getenv("CENTRAL_MIRROR")?.let { mirror ->
+		System.getenv("CENTRAL_MIRROR")?.takeIf { it.isNotBlank() }?.let { mirror ->
 			maven(mirror) {
 				name = "CentralMirror"
 				allowInsecureContinueWhenDisabled = true
 				metadataSources {
 					mavenPom()
+					artifact()
 				}
 			}
 		}

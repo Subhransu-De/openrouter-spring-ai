@@ -26,6 +26,10 @@ defaults:
   run:
     shell: bash
 
+env:
+  # As in ci.yml, to avoid Maven Central HTTP 429 on GitHub runners; Central stays the fallback for new releases.
+  MAVEN_ARGS: -gs ${{ github.workspace }}/.github/maven-ci-settings.xml
+
 jobs:
   canary:
     name: Verify against Spring AI pre-release or latest

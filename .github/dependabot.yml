@@ -30,9 +30,8 @@ updates:
     assignees:
       - "Subhransu-De"
     cooldown:
-      default-days: 15
-      include:
-        - "com.puppycrawl.tools:checkstyle"
+      default-days: 7
+      semver-major-days: 15
 
   # Full commit pins retain same-line release comments for Dependabot updates.
   - package-ecosystem: "github-actions"
@@ -48,3 +47,6 @@ updates:
           - "github/codeql-action/*"
     assignees:
       - "Subhransu-De"
+    cooldown:
+      default-days: 7
+      semver-major-days: 15

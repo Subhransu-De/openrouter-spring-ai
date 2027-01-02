@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # As in ci.yml, to avoid Maven Central HTTP 429 on GitHub runners.
+  MAVEN_ARGS: -gs ${{ github.workspace }}/.github/maven-ci-settings.xml
+
 jobs:
   mutation-mappers:
     name: PIT mapper mutation sweep

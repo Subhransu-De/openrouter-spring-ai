@@ -48,7 +48,7 @@ This library stays fully compatible with the newest Spring AI release. The [Upgr
 Dependabot pull requests squash-merge themselves once the required checks on `main` pass, major versions included. One with a failing check stays open. This needs:
 
 - **Allow auto-merge** in the repository settings.
-- Every CI job except `Test report comments`, and the CodeQL analysis, as a required check in the branch protection of `main`. A job that is not required does not hold back a merge, so add new jobs there.
+- Every CI job except `Test report comments`, and the CodeQL analysis, as a required check in the branch protection of `main`, with branches required to be up to date before merging. A job that is not required does not hold back a merge, so add new jobs there.
 - A `DEPENDABOT_MERGE_TOKEN` Dependabot secret: a fine-grained personal access token for this repository only, with read and write access to Contents, Pull requests and Workflows. When it expires, the `Auto-merge Dependabot pull requests` workflow fails and the pull requests wait for a manual merge.
 
 ## Releases
