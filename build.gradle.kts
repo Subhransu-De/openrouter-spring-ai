@@ -1,6 +1,5 @@
 import de.thetaphi.forbiddenapis.gradle.CheckForbiddenApis
 import de.thetaphi.forbiddenapis.gradle.CheckForbiddenApisExtension
-import net.ltgt.gradle.errorprone.errorprone
 import org.gradle.api.plugins.quality.Checkstyle
 import org.gradle.api.plugins.quality.CheckstyleExtension
 import org.gradle.api.plugins.quality.Pmd
@@ -23,7 +22,6 @@ import org.gradle.testing.jacoco.plugins.JacocoPluginExtension
 plugins {
 	base
 	id("de.thetaphi.forbiddenapis") apply false
-	id("net.ltgt.errorprone") apply false
 }
 
 val pomText = file("pom.xml").readText()
@@ -33,11 +31,6 @@ fun pomProperty(name: String): String =
 		?.groupValues
 		?.get(1)
 		?: error("Missing <$name> in the authoritative Maven POM")
-
-val errorproneEnabled = providers.gradleProperty("errorprone").isPresent
-if (errorproneEnabled) {
-	require(JavaVersion.current() >= JavaVersion.VERSION_25) { "Error Prone and NullAway require build JDK 25 or newer; output remains Java 17" }
-}
 
 val javaVersion = pomProperty("java.version").toInt()
 val revision = pomProperty("revision")
@@ -75,80 +68,6 @@ subprojects {
 	apply(plugin = "de.thetaphi.forbiddenapis")
 	if (name in libraryProjects) {
 		apply(plugin = "maven-publish")
-	}
-
-	if (name in setOf("openrouter-spring-ai", "openrouter-spring-ai-autoconfigure")) {
-		val spotbugsEngine = configurations.create("spotbugsEngine") { isCanBeConsumed = false }
-		dependencies {
-			add(spotbugsEngine.name, "com.github.spotbugs:spotbugs:${pomProperty("spotbugs.version")}")
-		}
-		val main = extensions.getByType<SourceSetContainer>()["main"]
-		for (policy in listOf("correctness")) {
-			tasks.register<JavaExec>("spotbugs${policy.replaceFirstChar { it.uppercase() }}") {
-				group = "verification"
-				description = "Analyze production classes with the SpotBugs $policy policy"
-				dependsOn(tasks.named("classes"), main.compileClasspath)
-				classpath = spotbugsEngine
-				mainClass.set("edu.umd.cs.findbugs.FindBugs2")
-				maxHeapSize = "512m"
-				isIgnoreExitValue = true
-				val reportDir = layout.buildDirectory.dir("reports/spotbugs/$policy")
-				val include = rootProject.file("config/spotbugs/$policy-include.xml")
-				val exclude = rootProject.file("config/spotbugs/$policy-exclude.xml")
-				doFirst {
-					check(!main.output.classesDirs.asFileTree.matching {
-						include("**/*.class")
-						exclude("**/package-info.class", "**/module-info.class")
-					}.isEmpty) { "Empty required SpotBugs $policy analysis scope" }
-					val directory = reportDir.get().asFile.apply { mkdirs() }
-					val auxiliary = directory.resolve("classpath.txt")
-					auxiliary.writeText(main.compileClasspath.files.joinToString("\n") { it.absolutePath } + "\n")
-					setArgs(listOf("-effort:max", "-low", "-exitcode", "-nested:false",
-						"-include", include.absolutePath, "-exclude", exclude.absolutePath,
-						"-auxclasspathFromFile", auxiliary.absolutePath,
-						"-xml:withMessages=${directory.resolve("spotbugs.xml")}",
-						"-html=${directory.resolve("spotbugs.html")}"))
-					args(main.output.classesDirs.files.map { it.absolutePath })
-				}
-				doLast {
-					val exit = executionResult.get().exitValue
-					// SpotBugs returns 1 for findings, 2 for missing classes, and 4 for analysis errors.
-					check(exit == 0) {
-						"SpotBugs $policy failed with exit code $exit; see ${reportDir.get().asFile}"
-					}
-				}
-			}
-		}
-	}
-
-	if (errorproneEnabled) {
-		apply(plugin = "net.ltgt.errorprone")
-		dependencies {
-			"errorprone"("com.google.errorprone:error_prone_core:${pomProperty("error-prone.version")}")
-			"errorprone"("com.uber.nullaway:nullaway:${pomProperty("nullaway.version")}")
-		}
-		tasks.withType<JavaCompile>().configureEach {
-			// Analyze records and their callers together, including type-use annotations.
-			options.isIncremental = false
-			options.errorprone {
-				enabled.set(name == "compileJava" || name == "compileTestJava")
-				disableWarningsInGeneratedCode.set(true)
-				if (name == "compileJava") {
-					// Style, and an annotation dependency, as in the Maven errorprone profile.
-					disable("OperatorPrecedence", "InlineMeSuggester")
-					error("NullAway")
-					option("NullAway:OnlyNullMarked", "true")
-					option("NullAway:JSpecifyMode", "true")
-					option("NullAway:AcknowledgeRestrictiveAnnotations", "true")
-					option("NullAway:CustomContractAnnotations", "org.springframework.lang.Contract")
-				} else {
-					disableAllChecks.set(true)
-					error("JUnit4TestNotRun", "MissingFail", "AssertionFailureIgnored", "SelfAssertion",
-						"TestExceptionChecker")
-					disable("NullAway")
-				}
-			}
-		}
 	}
 
 	tasks.withType<JavaCompile>().configureEach {
