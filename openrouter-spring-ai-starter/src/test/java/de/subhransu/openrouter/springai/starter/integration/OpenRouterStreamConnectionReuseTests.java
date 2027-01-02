@@ -3,9 +3,12 @@ package de.subhransu.openrouter.springai.starter.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.subhransu.openrouter.springai.api.OpenRouterApi;
+import de.subhransu.openrouter.springai.api.OpenRouterRequestMode;
 import de.subhransu.openrouter.springai.api.dto.ChatCompletionRequest;
 import de.subhransu.openrouter.springai.api.dto.ChatMessage;
 import de.subhransu.openrouter.springai.api.dto.ResponsesRequest;
+import de.subhransu.openrouter.springai.chat.OpenRouterChatModel;
+import de.subhransu.openrouter.springai.chat.OpenRouterChatOptions;
 import io.netty.buffer.Unpooled;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
@@ -109,6 +113,41 @@ class OpenRouterStreamConnectionReuseTests {
 			for (int i = 0; i < 10; i++) {
 				var events = api.responsesStream(request).collectList().block(TIMEOUT);
 				assertThat(events).hasSize(2);
+			}
+			assertThat(requests).hasValue(10);
+			assertThat(peerPorts.size()).isLessThanOrEqualTo(2);
+		}
+		finally {
+			pool.disposeLater().block(TIMEOUT);
+			server.disposeNow(TIMEOUT);
+		}
+	}
+
+	@Test
+	void chatModelResponsesStreamsReuseHttp11ConnectionThroughStreamBudget() {
+		Set<Integer> peerPorts = ConcurrentHashMap.newKeySet();
+		AtomicInteger requests = new AtomicInteger();
+		DisposableServer server = HttpServer.create().host(LOOPBACK).port(0).handle((req, res) -> {
+			requests.incrementAndGet();
+			InetSocketAddress remote = req.remoteAddress();
+			if (remote != null) {
+				peerPorts.add(remote.getPort());
+			}
+			return res.header(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_EVENT_STREAM_VALUE)
+				.send(Flux.just(Unpooled.copiedBuffer(RESPONSES_SSE, StandardCharsets.UTF_8)));
+		}).bindNow(TIMEOUT);
+		ConnectionProvider pool = ConnectionProvider.builder("chat-model-responses-reuse-test")
+			.maxConnections(8)
+			.build();
+		try {
+			OpenRouterChatModel model = OpenRouterChatModel.builder().openRouterApi(apiFor(server, pool)).build();
+			OpenRouterChatOptions options = OpenRouterChatOptions.builder()
+				.model("synthetic")
+				.requestMode(OpenRouterRequestMode.RESPONSES)
+				.build();
+			for (int i = 0; i < 10; i++) {
+				var responses = model.stream(new Prompt("hi", options)).collectList().block(TIMEOUT);
+				assertThat(responses).hasSize(2);
 			}
 			assertThat(requests).hasValue(10);
 			assertThat(peerPorts.size()).isLessThanOrEqualTo(2);

@@ -159,9 +159,25 @@ class ResponsesStreamLimitsTests {
 			.expectNextCount(1)
 			.thenAwait(Duration.ofSeconds(1))
 			.expectNextCount(2)
+			.thenAwait(Duration.ofMillis(50))
 			.expectComplete()
 			.verify(VERIFY_TIMEOUT);
 		assertThat(cancelled).isTrue();
+	}
+
+	@Tag("streaming.limits")
+	@Test
+	void terminalEventDisarmsDeadlineWhileDrainingUpstreamCompletion() {
+		StepVerifier
+			.withVirtualTime(() -> new OpenRouterResponsesStreamingResponseMapper(this.json, 10000, 10,
+					Duration.ofMillis(10), OpenRouterDiagnosticSanitizer.keyless())
+				.map(Flux
+					.just(new ResponsesStreamEvent(TEXT_DELTA, "synthetic", null, null, null), textDone("synthetic"))
+					.concatWith(Mono.delay(Duration.ofMillis(25)).thenMany(Flux.empty()))))
+			.expectNextCount(2)
+			.thenAwait(Duration.ofMillis(25))
+			.expectComplete()
+			.verify(VERIFY_TIMEOUT);
 	}
 
 	@Tag("streaming.lifecycle")
