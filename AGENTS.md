@@ -19,7 +19,7 @@ I like ambitious ideas, simple systems, and software that feels obvious. Do not 
 - Run `mvn spring-javaformat:apply` to format Java sources.
 - The projects under `config/gate-its` prove that the gates still fail. When you change a gate, update or add its project in the same PR.
 - japicmp compares the supported types in `docs/api.md` with the `japicmp.baseline` release. Make a breaking change only on purpose: name it in `CHANGELOG.md` and add the one old signature, not the whole type, to the japicmp `excludes` in the root `pom.xml`. A new component on an `api.dto` record is not a break: exclude its old canonical constructor without a changelog entry. A new supported package or type also needs a japicmp `include` and a `.qodana/weaker-access.yaml` ignore scope (checked by `CoreArchitectureTests`).
-- The Gradle build mirrors the compiler, Error Prone, Checkstyle, PMD, forbiddenapis, JaCoCo and SpotBugs correctness gates. The enforcer, dependency analysis, modernizer, japicmp and the gate projects run in Maven only.
+- The Gradle build mirrors the compiler, Checkstyle, PMD, forbiddenapis and JaCoCo gates. Error Prone, SpotBugs, the enforcer, dependency analysis, modernizer, japicmp and the gate projects run in Maven only.
 
 ## Releases
 
