@@ -24,12 +24,16 @@ Notable changes in each release. The full notes for each release are on the [Rel
 - `SpeechRequest.builder()`, with `OpenRouterApi.speechResponse(...)` for speech with timings, a download URL or separated tracks, and `speechEvents(...)` for speech as events. See [Timings, download links and tracks](docs/audio.md#timings-download-links-and-tracks).
 - `assets` and `reference_date` on the low-level `DecisionsRequest`, and every answer field of the question types that Spring AI does not have. See [Other question types](docs/decisions.md#other-question-types).
 - `OpenRouterApi` methods for rerank, the model catalogue, `/generation`, `/credits`, `/key`, videos, asynchronous image and speech jobs, and batches. See [Other endpoints](docs/endpoints.md).
+- Independent Responses streaming limits under `spring.ai.openrouter.chat.responses-stream.{max-size,max-chunks,max-duration}` (and matching `OpenRouterChatModel.Builder.responsesStreamMax*` methods), inheriting from `tool-call-aggregation.*` when unset.
+- `OpenRouterProviderPreferences.mutate()` so per-request provider overrides can change individual preferences without discarding default restrictions.
 - Each published module includes a CycloneDX bill of materials, `-cyclonedx.json` and `-cyclonedx.xml`, beside its jar.
 
 ### Fixed
 
 - The `provider` properties of speech and transcription, such as `spring.ai.openrouter.audio.speech.provider.data-collection`, are in the configuration metadata, so IDEs complete them, and they bind in a native image.
 - Streams with logprobs, reasoning, reasoning details, refusals or annotations no longer cost more for each chunk received. A 4,000-token logprobs stream took 4.7 s and allocated 10 GiB in the mapper; it now takes 35 ms.
+- Completed SSE streams now allow a short bounded EOF drain after protocol termination so HTTP/1.1 keep-alive connections return to the pool instead of opening a fresh TCP/TLS connection per stream, while still cancelling promptly on held-open bodies or early subscriber cancellation.
+- Auto-configuration no longer marks the default `JsonMapper` fallback as a custom mapper when no unique `JsonMapper` bean is present, keeping the streaming blocking decoder and direct SSE event reader active.
 
 ## [0.4.0](https://github.com/Subhransu-De/openrouter-spring-ai/releases/tag/v0.4.0) - 2026-11-29
 

@@ -33,6 +33,20 @@ public record OpenRouterProviderPreferences(@Nullable Boolean allowFallbacks, @N
 	}
 
 	/**
+	 * Return a builder initialized with this instance's values so callers can override
+	 * individual fields without discarding defaults.
+	 */
+	public Builder mutate() {
+		return new Builder().allowFallbacks(this.allowFallbacks)
+			.requireParameters(this.requireParameters)
+			.dataCollection(this.dataCollection)
+			.order(this.order)
+			.ignore(this.ignore)
+			.quantizations(this.quantizations)
+			.sort(this.sort);
+	}
+
+	/**
 	 * The String setters also cover values that OpenRouter adds after this release. An
 	 * undocumented value is sent and logged once as a warning.
 	 */

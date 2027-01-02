@@ -6,6 +6,7 @@ import de.subhransu.openrouter.springai.api.dto.ResponsesStreamEvent;
 import de.subhransu.openrouter.springai.api.dto.SpeechStreamEvent;
 import de.subhransu.openrouter.springai.errors.OpenRouterTruncatedResponseException;
 import de.subhransu.openrouter.springai.errors.OpenRouterProtocolException;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -13,6 +14,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Sinks;
+import reactor.core.publisher.SynchronousSink;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.ObjectMapper;
@@ -25,6 +28,11 @@ import tools.jackson.databind.DeserializationFeature;
  * @author Subhransu De
  */
 final class EventStreamDecoder {
+
+	// Allow the transport a brief window to deliver the HTTP body EOF after protocol
+	// termination so HTTP/1.1 keep-alive connections return to the pool instead of being
+	// torn down by an immediate upstream cancel.
+	private static final Duration EOF_DRAIN_GRACE = Duration.ofMillis(25);
 
 	private final ObjectMapper objectMapper;
 
@@ -77,38 +85,52 @@ final class EventStreamDecoder {
 
 	<T> Flux<T> decode(Flux<ServerSentEvent<String>> events, Class<T> eventType, String uri) {
 		return Flux.defer(() -> {
-			AtomicBoolean protocolTerminated = new AtomicBoolean();
+			StreamState state = new StreamState(eventType);
 			ObjectReader reader = this.eventBinder.reader(eventType);
 			return eventData(events).concatMapIterable(this::streamPayloads)
 				.map(String::trim)
 				.map(line -> line.startsWith("data:") ? line.substring(5).trim() : line)
 				.filter(StringUtils::hasText)
-				// Termination belongs to the whole subscription, not an individual
-				// payload.
-				.takeWhile(line -> {
-					if ("[DONE]".equals(line)) {
-						// Responses and speech require their own terminal event before
-						// transport EOF.
-						if (eventType != ResponsesStreamEvent.class && eventType != SpeechStreamEvent.class) {
-							protocolTerminated.set(true);
-						}
-						return false;
-					}
-					return true;
-				})
-				.map(line -> readEvent(line, reader, eventType, uri))
-				.doOnNext(event -> {
-					if (isTerminalEvent(event) || event instanceof ChatCompletionChunk chunk && chunk.error() != null) {
-						protocolTerminated.set(true);
-					}
-				})
-				// Preserve final metadata and errors for the model-layer mappers.
-				.takeUntil(EventStreamDecoder::isTerminalEvent)
-				.concatWith(Flux.defer(() -> !protocolTerminated.get()
+				.<T>handle((line, sink) -> handleLine(line, reader, eventType, uri, state, sink))
+				.takeUntilOther(state.drain.asMono().delayElement(EOF_DRAIN_GRACE))
+				.onErrorResume(error -> state.stopDecoding.get() ? Flux.empty() : Flux.error(error))
+				.concatWith(Flux.defer(() -> !state.protocolTerminated.get()
 						? Flux.error(new OpenRouterTruncatedResponseException(
 								eventType.getSimpleName() + " stream ended before protocol termination"))
 						: Flux.empty()));
 		});
+	}
+
+	// Termination belongs to the whole subscription, not an individual payload. After
+	// protocol termination, stop decoding and let normal HTTP EOF arrive within
+	// EOF_DRAIN_GRACE so the connection can be reused; any trailing payload (other than
+	// one trailing [DONE] marker after a typed terminal event) or deadline expiry cancels
+	// upstream promptly.
+	private <T> void handleLine(String line, @Nullable ObjectReader reader, Class<T> eventType, String uri,
+			StreamState state, SynchronousSink<T> sink) {
+		if (state.stopDecoding.get()) {
+			if (!"[DONE]".equals(line) || !state.trailingDoneSeen.compareAndSet(false, true)) {
+				sink.complete();
+			}
+			return;
+		}
+		if ("[DONE]".equals(line)) {
+			if (state.requiresTypedTerminal) {
+				sink.complete();
+				return;
+			}
+			state.completeAfterDone();
+			return;
+		}
+		T event = readEvent(line, reader, eventType, uri);
+		if (event instanceof ChatCompletionChunk chunk && chunk.error() != null) {
+			state.protocolTerminated.set(true);
+		}
+		// Preserve final metadata and errors for the model-layer mappers.
+		sink.next(event);
+		if (isTerminalEvent(event)) {
+			state.completeAfterTypedTerminal();
+		}
 	}
 
 	private static boolean isTerminalEvent(Object event) {
@@ -142,6 +164,39 @@ final class EventStreamDecoder {
 			throw new OpenRouterProtocolException(OpenRouterProtocolException.Kind.DECODE, uri,
 					"Failed to decode OpenRouter stream chunk", ex);
 		}
+	}
+
+	private static final class StreamState {
+
+		private final boolean requiresTypedTerminal;
+
+		private final AtomicBoolean protocolTerminated = new AtomicBoolean();
+
+		private final AtomicBoolean stopDecoding = new AtomicBoolean();
+
+		private final AtomicBoolean trailingDoneSeen = new AtomicBoolean();
+
+		private final Sinks.One<Boolean> drain = Sinks.one();
+
+		private StreamState(Class<?> eventType) {
+			// Responses and speech require their own terminal event before transport EOF.
+			this.requiresTypedTerminal = eventType == ResponsesStreamEvent.class
+					|| eventType == SpeechStreamEvent.class;
+		}
+
+		private void completeAfterDone() {
+			this.protocolTerminated.set(true);
+			this.stopDecoding.set(true);
+			this.trailingDoneSeen.set(true);
+			this.drain.tryEmitValue(Boolean.TRUE);
+		}
+
+		private void completeAfterTypedTerminal() {
+			this.protocolTerminated.set(true);
+			this.stopDecoding.set(true);
+			this.drain.tryEmitValue(Boolean.TRUE);
+		}
+
 	}
 
 }

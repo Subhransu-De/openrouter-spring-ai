@@ -89,7 +89,19 @@ class OpenRouterAutoConfigurationBehaviorTests {
 					.isSameAs(context.getBean(JsonMapper.class));
 				assertThat(context.getBean(OpenRouterApi.class)).extracting("objectMapper")
 					.isSameAs(context.getBean(JsonMapper.class));
+				assertThat(context.getBean(OpenRouterApi.class)).extracting("customObjectMapper").isEqualTo(true);
 			});
+	}
+
+	@Tag("configuration.beans")
+	@Test
+	void keepsDefaultFastDecoderPathWhenNoJsonMapperBeanIsPresent() {
+		contextRunner.withPropertyValues(API_KEY).run(context -> {
+			assertThat(context).hasNotFailed();
+			OpenRouterApi api = context.getBean(OpenRouterApi.class);
+			assertThat(api).extracting("objectMapper").isInstanceOf(JsonMapper.class);
+			assertThat(api).extracting("customObjectMapper").isEqualTo(false);
+		});
 	}
 
 	@Tag("configuration.beans")

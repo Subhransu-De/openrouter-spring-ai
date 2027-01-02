@@ -62,6 +62,8 @@ A missing or empty API key still fails startup. An application-defined `OpenRout
 
 The provider decides how finely it splits tool-call arguments. A chunk with OpenRouter's usual id, model and provider fields serializes to about 250 to 300 bytes, so the 1 MB `tool-call-aggregation.max-size` usually applies after 3,500 to 4,200 chunks, before `max-chunks`. If your tools expect larger arguments, raise both, for example `max-chunks=32768` with `max-size=4MB`.
 
+Responses streaming counts every incoming event in the stream, including plain text deltas and the final snapshot, rather than only tool-call fragments. Configure `spring.ai.openrouter.chat.responses-stream.max-size`, `max-chunks` and `max-duration` to raise Responses limits without widening Chat Completions tool-call buffers; unset values inherit from `tool-call-aggregation.*`.
+
 When several choices buffer tool calls at once, a merged tool call leaves out usage older than what the stream already emitted, so its response can report no usage.
 
 ## Not supported
