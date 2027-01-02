@@ -105,6 +105,8 @@ class OpenRouterAutoConfigurationTests {
 			});
 	}
 
+	private static final String RESPONSES_STREAM_PREFIX = "spring.ai.openrouter.chat.responses-stream.";
+
 	@Tag("configuration.properties")
 	@ParameterizedTest
 	@ValueSource(strings = { "max-size=1B", "max-chunks=1", "max-duration=1s" })
@@ -129,10 +131,61 @@ class OpenRouterAutoConfigurationTests {
 					.expectErrorSatisfies(error -> assertThat(error)
 						.isInstanceOfSatisfying(OpenRouterLimitExceededException.class, failure -> {
 							assertThat(failure.getEndpoint()).isEqualTo("/responses");
-							assertThat(failure.getLimit().getProperty()).endsWith(setting.split("=")[0]);
+							assertThat(failure.getLimit().getProperty())
+								.isEqualTo(RESPONSES_STREAM_PREFIX + setting.split("=")[0]);
 						}))
 					.verify();
 			});
+	}
+
+	@Tag("configuration.properties")
+	@ParameterizedTest
+	@ValueSource(strings = { "max-size=1B", "max-chunks=1", "max-duration=1s" })
+	void appliesIndependentResponsesStreamLimitsWithoutChangingToolCallLimits(String setting) {
+		OpenRouterApi api = mock(OpenRouterApi.class);
+		when(api.responsesStream(any())).thenReturn(Flux.defer(() -> Flux
+			.just(new ResponsesStreamEvent("response.reasoning_text.delta", "synthetic", null, null, null))
+			.concatWith(Mono.delay(Duration.ofSeconds(2))
+				.map(ignored -> new ResponsesStreamEvent("response.completed", null, null, null, null)))));
+		this.contextRunner.withBean(OpenRouterApi.class, () -> api)
+			.withPropertyValues(API_KEY_PROPERTY, "spring.ai.openrouter.chat.tool-call-aggregation.max-size=2MB",
+					"spring.ai.openrouter.chat.tool-call-aggregation.max-chunks=200",
+					"spring.ai.openrouter.chat.tool-call-aggregation.max-duration=30s",
+					RESPONSES_STREAM_PREFIX + setting)
+			.run(context -> {
+				OpenRouterChatModel chatModel = context.getBean(OpenRouterChatModel.class);
+				OpenRouterStreamingToolCallAggregator aggregator = (OpenRouterStreamingToolCallAggregator) org.springframework.test.util.ReflectionTestUtils
+					.getField(chatModel, "streamingToolCallAggregator");
+				assertThat(org.springframework.test.util.ReflectionTestUtils.getField(aggregator, "maxBytes"))
+					.isEqualTo(2L * 1024 * 1024);
+				assertThat(org.springframework.test.util.ReflectionTestUtils.getField(aggregator, "maxChunks"))
+					.isEqualTo(200);
+				assertThat(org.springframework.test.util.ReflectionTestUtils.getField(aggregator, "maxDuration"))
+					.isEqualTo(Duration.ofSeconds(30));
+
+				var options = OpenRouterChatOptions.builder()
+					.model("synthetic")
+					.requestMode(OpenRouterRequestMode.RESPONSES)
+					.build();
+				StepVerifier.withVirtualTime(() -> chatModel.stream(new Prompt("synthetic", options)))
+					.thenAwait(Duration.ofSeconds(3))
+					.thenConsumeWhile(response -> true)
+					.expectErrorSatisfies(error -> assertThat(error)
+						.isInstanceOfSatisfying(OpenRouterLimitExceededException.class, failure -> {
+							assertThat(failure.getEndpoint()).isEqualTo("/responses");
+							assertThat(failure.getLimit().getProperty())
+								.isEqualTo(RESPONSES_STREAM_PREFIX + setting.split("=")[0]);
+						}))
+					.verify();
+			});
+	}
+
+	@Tag("configuration.properties")
+	@ParameterizedTest
+	@ValueSource(strings = { "max-size=0B", "max-chunks=0", "max-duration=0s" })
+	void rejectsInvalidResponsesStreamLimits(String setting) {
+		this.contextRunner.withPropertyValues(API_KEY_PROPERTY, RESPONSES_STREAM_PREFIX + setting)
+			.run(context -> assertThat(context).hasFailed());
 	}
 
 	@Tag("configuration.properties")

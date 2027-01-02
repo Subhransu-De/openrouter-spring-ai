@@ -15,6 +15,11 @@ import tools.jackson.databind.ObjectMapper;
 // Cumulative admission budget, independent of individual SSE event size.
 final class ResponsesStreamBudget {
 
+	// Exceeds EventStreamDecoder's EOF drain grace so the decoder finishes draining the
+	// HTTP body and returns keep-alive sockets to the pool, while still cancelling a
+	// direct caller's never-closing upstream promptly.
+	private static final Duration TERMINAL_COMPLETION_GRACE = Duration.ofMillis(50);
+
 	private final ObjectMapper objectMapper;
 
 	private final long maxBytes;
@@ -40,23 +45,37 @@ final class ResponsesStreamBudget {
 		return Flux.defer(() -> {
 			Counter counter = new Counter();
 			Sinks.One<Boolean> started = Sinks.one();
-			Mono<Long> deadline = started.asMono()
+			Sinks.One<Boolean> finished = Sinks.one();
+			Mono<Boolean> deadline = started.asMono()
 				.flatMap(ignored -> Mono.delay(this.maxDuration))
-				.doOnNext(ignored -> counter.expired = true);
-			return events.doOnNext(event -> {
+				.takeUntilOther(finished.asMono())
+				.doOnNext(ignored -> counter.expired = true)
+				.map(ignored -> Boolean.TRUE);
+			Mono<Boolean> finishGrace = finished.asMono().delayElement(TERMINAL_COMPLETION_GRACE);
+			return events.<ResponsesStreamEvent>handle((event, sink) -> {
+				if (counter.terminated) {
+					sink.complete();
+					return;
+				}
 				if (counter.active || retainsState(event)) {
 					if (!counter.active) {
 						counter.active = true;
-						started.tryEmitValue(true);
+						started.tryEmitValue(Boolean.TRUE);
 					}
 					counter.accept(event);
 				}
+				sink.next(event);
+				if (terminal(event)) {
+					counter.terminated = true;
+					finished.tryEmitValue(Boolean.TRUE);
+				}
 			})
-				.takeUntil(ResponsesStreamBudget::terminal)
-				.takeUntilOther(deadline)
-				.concatWith(Mono.defer(() -> counter.expired ? Mono.error(limit(Limit.RESPONSES_STATE_DURATION,
-						Math.max(1, this.maxDuration.toMillis()), Math.max(1, this.maxDuration.toMillis())))
-						: Mono.empty()));
+				.takeUntilOther(Flux.merge(deadline, finishGrace))
+				.onErrorResume(error -> counter.terminated ? Flux.empty() : Flux.error(error))
+				.concatWith(Mono.defer(
+						() -> counter.expired && !counter.terminated ? Mono.error(limit(Limit.RESPONSES_STATE_DURATION,
+								Math.max(1, this.maxDuration.toMillis()), Math.max(1, this.maxDuration.toMillis())))
+								: Mono.empty()));
 		});
 	}
 
@@ -94,6 +113,8 @@ final class ResponsesStreamBudget {
 		};
 
 		private boolean active;
+
+		private volatile boolean terminated;
 
 		private volatile boolean expired;
 

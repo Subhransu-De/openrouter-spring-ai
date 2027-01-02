@@ -876,6 +876,53 @@ class OpenRouterApiStreamingContractTests {
 		assertThat(requests).hasValue(6);
 	}
 
+	@Tag("streaming")
+	@Tag("streaming.lifecycle")
+	@Test
+	void upstreamErrorAfterProtocolTerminationDoesNotFailCompletedStream() {
+		Flux<DataBuffer> chatBody = Flux
+			.<DataBuffer>just(new DefaultDataBufferFactory()
+				.wrap(("data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"OK\"}}]}\n\n" + DONE_ONLY_SSE)
+					.getBytes(StandardCharsets.UTF_8)))
+			.concatWith(Flux.error(new java.io.IOException("connection reset after [DONE]")));
+		OpenRouterApi chatApi = OpenRouterApi.builder()
+			.apiKey("test-key")
+			.webClientBuilder(WebClient.builder()
+				.exchangeFunction(request -> Mono.just(ClientResponse.create(HttpStatus.OK)
+					.header(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_EVENT_STREAM_VALUE)
+					.body(chatBody)
+					.build())))
+			.build();
+		StepVerifier.create(chatApi.chatCompletionStream(chatRequest()))
+			.assertNext(chunk -> assertThat(chunk.choices().get(0).delta().content()).isEqualTo("OK"))
+			.expectComplete()
+			.verify(Duration.ofSeconds(3));
+
+		Flux<DataBuffer> responsesBody = Flux
+			.<DataBuffer>just(new DefaultDataBufferFactory()
+				.wrap((RESPONSES_COMPLETED_SSE + DONE_ONLY_SSE).getBytes(StandardCharsets.UTF_8)))
+			.concatWith(Flux.error(new java.io.IOException("connection reset after completion")));
+		OpenRouterApi responsesApi = OpenRouterApi.builder()
+			.apiKey("test-key")
+			.webClientBuilder(WebClient.builder()
+				.exchangeFunction(request -> Mono.just(ClientResponse.create(HttpStatus.OK)
+					.header(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_EVENT_STREAM_VALUE)
+					.body(responsesBody)
+					.build())))
+			.build();
+		StepVerifier.create(responsesApi.responsesStream(responsesRequest()))
+			.assertNext(event -> assertThat(event.type()).isEqualTo("response.completed"))
+			.expectComplete()
+			.verify(Duration.ofSeconds(3));
+	}
+
+	@Tag("streaming")
+	@Tag("streaming.lifecycle")
+	@Test
+	void responsesTrailingDoneThenInvalidStopsWithoutDecodingInvalid() {
+		assertTerminalBody("responses", false, RESPONSES_COMPLETED_SSE + DONE_ONLY_SSE + "data: {invalid}\n\n", 1);
+	}
+
 	private record Capture(OpenRouterApi api, AtomicReference<ClientRequest> request) {
 	}
 

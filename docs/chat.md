@@ -269,7 +269,7 @@ String answer =
 | `quantizations`     | Accepted quantization levels, such as `fp8`                           |
 | `sort`              | `price`, `throughput`, `latency` or `exacto`                          |
 
-The property is `spring.ai.openrouter.chat.provider`, with kebab case names such as `allow-fallbacks`. Set the other provider fields, such as zero data retention, an allowlist or a price cap in USD per million tokens, with `providerExtraBody`.
+The property is `spring.ai.openrouter.chat.provider`, with kebab case names such as `allow-fallbacks`. A per-request `provider` replaces the default `provider` object as a whole, while `providerExtraBody` merges by key; to change one field without dropping default restrictions such as `dataCollection` or `allowFallbacks`, start from `defaults.getProvider().mutate()` (for example `defaults.getProvider().mutate().sort(OpenRouterProviderSort.LATENCY).build()`). Set the other provider fields, such as zero data retention, an allowlist or a price cap in USD per million tokens, with `providerExtraBody`.
 
 ```java
 OpenRouterChatOptions.builder()

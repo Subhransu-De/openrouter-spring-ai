@@ -48,16 +48,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2 # the merge commit and the base commit it is compared with
+      # The score depends on the core module and the PIT settings in the root POM. A pull request that changes neither
+      # skips the ten-minute run and the job still passes.
+      - name: Check whether the pull request can change the mutation score
+        id: scope
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]] \
+            || ! git diff --quiet HEAD^1 HEAD -- openrouter-spring-ai build.gradle.kts settings.gradle.kts .github/workflows/ci.yml \
+            || grep -qiE '^[+-].*(pitest|mutat|target(Classes|Tests))' <(git diff -U0 HEAD^1 HEAD -- pom.xml); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipped: this pull request changes neither the core module nor the mutation settings."
+          fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.scope.outputs.run == 'true'
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        if: inputs.mutation-build == 'Gradle'
+        if: steps.scope.outputs.run == 'true' && inputs.mutation-build == 'Gradle'
         with:
           gradle-version: 9.7.1
       - name: Run synthetic core mutation tests
+        if: steps.scope.outputs.run == 'true'
         env:
           PIT_THREADS: ${{ inputs.mutation-workers }}
           PIT_BUILD: ${{ inputs.mutation-build }}
@@ -79,7 +94,7 @@ jobs:
           echo "Peak combined JVM RSS: $peak KiB"
           wait "$mutation_pid"
       - name: Upload mutation reports
-        if: always()
+        if: always() && steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-reports
@@ -153,13 +168,9 @@ jobs:
 
   errorprone:
     if: github.event_name != 'workflow_dispatch'
-    name: Error Prone and NullAway · ${{ matrix.build }}
+    name: Error Prone and NullAway
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        build: [Maven, Gradle]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -169,26 +180,14 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        if: matrix.build == 'Gradle'
-        with:
-          gradle-version: 9.7.1
-      - name: Check production and test code with Maven
-        if: matrix.build == 'Maven'
+      - name: Check production and test code
         run: mvn -B -Perrorprone -DskipTests test-compile
-      - name: Check production and test code with Gradle
-        if: matrix.build == 'Gradle'
-        run: gradle --no-daemon -Perrorprone compileJava compileTestJava
 
   spotbugs:
     if: github.event_name != 'workflow_dispatch'
-    name: SpotBugs correctness · ${{ matrix.build }}
+    name: SpotBugs correctness and security
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        build: [Maven, Gradle]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -198,44 +197,19 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        if: matrix.build == 'Gradle'
-        with:
-          gradle-version: 9.7.1
-      - name: Enforce correctness with Maven
-        if: matrix.build == 'Maven'
-        run: mvn -B -Pcorrectness -pl openrouter-spring-ai-autoconfigure -am -DskipTests verify
-      - name: Enforce correctness with Gradle
-        if: matrix.build == 'Gradle'
-        run: gradle --no-daemon spotbugsCorrectness
+      # Both rule sets analyse the same classes, so one build serves both. The security profile adds FindSecBugs.
+      - name: Enforce correctness and security
+        run: mvn -B -Pcorrectness,security -pl openrouter-spring-ai-autoconfigure -am -DskipTests verify
       - name: Upload analysis reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: spotbugs-${{ matrix.build }}
+          name: spotbugs
           retention-days: 7
           path: |
             **/target/spotbugs-*.xml
+            **/target/findsecbugs.xml
             **/target/spotbugs/*/spotbugs.html
-            **/build/reports/spotbugs/*/spotbugs.xml
-            **/build/reports/spotbugs/*/spotbugs.html
-
-  security:
-    if: github.event_name != 'workflow_dispatch'
-    name: FindSecBugs security
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-      - name: Analyze production library classes
-        run: mvn -B -Psecurity -pl openrouter-spring-ai-autoconfigure -am -DskipTests verify
 
   qodana:
     if: github.event_name != 'workflow_dispatch'

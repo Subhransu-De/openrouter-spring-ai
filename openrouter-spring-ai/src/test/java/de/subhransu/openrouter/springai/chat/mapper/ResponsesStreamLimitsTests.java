@@ -35,6 +35,8 @@ class ResponsesStreamLimitsTests {
 
 	private static final String REASONING_DELTA = "response.reasoning_text.delta";
 
+	private static final String TEXT_DELTA = "response.output_text.delta";
+
 	private final ObjectMapper json = new ObjectMapper();
 
 	private final ResponsesStreamEvent done = event("""
@@ -44,10 +46,10 @@ class ResponsesStreamLimitsTests {
 	@Tag("streaming.limits")
 	@ParameterizedTest
 	@ValueSource(strings = { REASONING_DELTA, "response.reasoning_summary_text.delta",
-			"response.function_call_arguments.delta", "response.refusal.delta", "response.output_text.delta" })
+			"response.function_call_arguments.delta", "response.refusal.delta", TEXT_DELTA })
 	void manySmallFragmentsRespectExactByteBoundary(String type) {
 		ResponsesStreamEvent fragment = new ResponsesStreamEvent(type, "é", null, null, null);
-		var terminal = "response.output_text.delta".equals(type) ? textDone(fragment.delta().repeat(10)) : this.done;
+		var terminal = TEXT_DELTA.equals(type) ? textDone(fragment.delta().repeat(10)) : this.done;
 		long bytes = 10L * this.json.writeValueAsBytes(fragment).length + this.json.writeValueAsBytes(terminal).length;
 		Flux<ResponsesStreamEvent> events = Flux.range(0, 10).map(i -> fragment).concatWithValues(terminal);
 		StepVerifier.create(mapper(bytes, 11).map(events)).expectNextCount(11).verifyComplete();
@@ -62,9 +64,8 @@ class ResponsesStreamLimitsTests {
 	void chunksIncludeTextAndKeepalives() {
 		var fragment = new ResponsesStreamEvent(REASONING_DELTA, "a", null, null, null);
 		var ping = new ResponsesStreamEvent("ping", null, null, null, null);
-		Flux<ResponsesStreamEvent> events = Flux.just(
-				new ResponsesStreamEvent("response.output_text.delta", "a", null, null, null), fragment, ping,
-				textDone("a"));
+		Flux<ResponsesStreamEvent> events = Flux.just(new ResponsesStreamEvent(TEXT_DELTA, "a", null, null, null),
+				fragment, ping, textDone("a"));
 		StepVerifier.create(mapper(10000, 4).map(events)).expectNextCount(4).verifyComplete();
 		StepVerifier.create(mapper(10000, 3).map(events))
 			.expectNextCount(3)
@@ -149,7 +150,7 @@ class ResponsesStreamLimitsTests {
 		AtomicBoolean cancelled = new AtomicBoolean();
 		StepVerifier
 			.withVirtualTime(() -> mapper(10000, 10)
-				.map(Flux.just(new ResponsesStreamEvent("response.output_text.delta", "synthetic", null, null, null))
+				.map(Flux.just(new ResponsesStreamEvent(TEXT_DELTA, "synthetic", null, null, null))
 					.concatWith(Mono.delay(Duration.ofSeconds(1))
 						.map(ignored -> new ResponsesStreamEvent(REASONING_DELTA, "reasoning", null, null, null)))
 					.concatWithValues(textDone("synthetic"))
@@ -158,9 +159,37 @@ class ResponsesStreamLimitsTests {
 			.expectNextCount(1)
 			.thenAwait(Duration.ofSeconds(1))
 			.expectNextCount(2)
+			.thenAwait(Duration.ofMillis(50))
 			.expectComplete()
 			.verify(VERIFY_TIMEOUT);
 		assertThat(cancelled).isTrue();
+	}
+
+	@Tag("streaming.limits")
+	@Test
+	void terminalEventDisarmsDeadlineWhileDrainingUpstreamCompletion() {
+		StepVerifier
+			.withVirtualTime(() -> new OpenRouterResponsesStreamingResponseMapper(this.json, 10000, 10,
+					Duration.ofMillis(10), OpenRouterDiagnosticSanitizer.keyless())
+				.map(Flux
+					.just(new ResponsesStreamEvent(TEXT_DELTA, "synthetic", null, null, null), textDone("synthetic"))
+					.concatWith(Mono.delay(Duration.ofMillis(25)).thenMany(Flux.empty()))))
+			.expectNextCount(2)
+			.thenAwait(Duration.ofMillis(25))
+			.expectComplete()
+			.verify(VERIFY_TIMEOUT);
+	}
+
+	@Tag("streaming.limits")
+	@Test
+	void upstreamErrorAfterTerminalEventDoesNotFailCompletedResponse() {
+		StepVerifier
+			.create(mapper(10000, 10).map(Flux
+				.just(new ResponsesStreamEvent(TEXT_DELTA, "synthetic", null, null, null), textDone("synthetic"))
+				.concatWith(Flux.error(new IllegalStateException("post-terminal failure")))))
+			.expectNextCount(2)
+			.expectComplete()
+			.verify(VERIFY_TIMEOUT);
 	}
 
 	@Tag("streaming.lifecycle")
@@ -193,6 +222,28 @@ class ResponsesStreamLimitsTests {
 			.expectNextCount(1)
 			.expectErrorSatisfies(error -> assertLimit(error, Limit.RESPONSES_STATE_CHUNKS, 1))
 			.verify();
+	}
+
+	@Tag("streaming.limits")
+	@Test
+	void modelBuilderResponsesStreamLimitsOverrideToolCallAggregationDefaults() {
+		OpenRouterApi api = mock(OpenRouterApi.class);
+		var delta = new ResponsesStreamEvent(TEXT_DELTA, "abcdefgh", null, null, null);
+		when(api.responsesStream(any())).thenReturn(Flux.just(delta, delta, delta, textDone("abcdefgh".repeat(3))));
+		var model = OpenRouterChatModel.builder()
+			.openRouterApi(api)
+			.toolCallAggregationMaxChunks(1)
+			.toolCallAggregationMaxBytes(16)
+			.toolCallAggregationMaxDuration(Duration.ofMillis(1))
+			.responsesStreamMaxChunks(4)
+			.responsesStreamMaxBytes(10_000)
+			.responsesStreamMaxDuration(Duration.ofSeconds(5))
+			.build();
+		var options = OpenRouterChatOptions.builder()
+			.model("synthetic")
+			.requestMode(OpenRouterRequestMode.RESPONSES)
+			.build();
+		StepVerifier.create(model.stream(new Prompt("synthetic", options))).expectNextCount(4).verifyComplete();
 	}
 
 	@Tag("streaming.limits")

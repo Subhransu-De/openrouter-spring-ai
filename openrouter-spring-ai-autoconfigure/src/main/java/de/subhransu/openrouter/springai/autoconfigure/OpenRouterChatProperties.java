@@ -273,9 +273,16 @@ public class OpenRouterChatProperties {
 	private StreamingState streamingState = new StreamingState();
 
 	/**
-	 * Limits for assembling streamed tool calls and for Responses stream state.
+	 * Limits for assembling streamed tool calls. Responses streams also inherit these
+	 * limits when the corresponding {@code responses-stream} setting is unset.
 	 */
 	private ToolCallAggregation toolCallAggregation = new ToolCallAggregation();
+
+	/**
+	 * Per-stream cumulative limits for Responses streams. Unset fields inherit from
+	 * {@code tool-call-aggregation}.
+	 */
+	private ResponsesStream responsesStream = new ResponsesStream();
 
 	/**
 	 * Whether to allow a custom tool calling manager whose provider-visible failure
@@ -694,6 +701,14 @@ public class OpenRouterChatProperties {
 		this.toolCallAggregation = toolCallAggregation;
 	}
 
+	public ResponsesStream getResponsesStream() {
+		return this.responsesStream;
+	}
+
+	public void setResponsesStream(ResponsesStream responsesStream) {
+		this.responsesStream = responsesStream;
+	}
+
 	public StreamingState getStreamingState() {
 		return this.streamingState;
 	}
@@ -773,6 +788,55 @@ public class OpenRouterChatProperties {
 		}
 
 		public void setMaxDuration(Duration maxDuration) {
+			this.maxDuration = maxDuration;
+		}
+
+	}
+
+	public static class ResponsesStream {
+
+		/**
+		 * Maximum cumulative serialized event bytes admitted in one Responses stream.
+		 * Unset inherits
+		 * {@code spring.ai.openrouter.chat.tool-call-aggregation.max-size}.
+		 */
+		private @Nullable DataSize maxSize;
+
+		/**
+		 * Maximum number of events or output items admitted in one Responses stream.
+		 * Unset inherits
+		 * {@code spring.ai.openrouter.chat.tool-call-aggregation.max-chunks}.
+		 */
+		private @Nullable Integer maxChunks;
+
+		/**
+		 * Maximum time a Responses stream may stay open after its first stateful event.
+		 * Unset inherits
+		 * {@code spring.ai.openrouter.chat.tool-call-aggregation.max-duration}.
+		 */
+		private @Nullable Duration maxDuration;
+
+		public @Nullable DataSize getMaxSize() {
+			return this.maxSize;
+		}
+
+		public void setMaxSize(@Nullable DataSize maxSize) {
+			this.maxSize = maxSize;
+		}
+
+		public @Nullable Integer getMaxChunks() {
+			return this.maxChunks;
+		}
+
+		public void setMaxChunks(@Nullable Integer maxChunks) {
+			this.maxChunks = maxChunks;
+		}
+
+		public @Nullable Duration getMaxDuration() {
+			return this.maxDuration;
+		}
+
+		public void setMaxDuration(@Nullable Duration maxDuration) {
 			this.maxDuration = maxDuration;
 		}
 

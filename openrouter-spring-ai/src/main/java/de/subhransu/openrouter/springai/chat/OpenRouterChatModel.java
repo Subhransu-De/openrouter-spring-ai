@@ -106,9 +106,14 @@ public class OpenRouterChatModel implements ChatModel {
 				builder.toolCallAggregationMaxDuration);
 		this.responsesRequestMapper = new OpenRouterResponsesRequestMapper(objectMapper);
 		this.responsesResponseMapper = new OpenRouterResponsesResponseMapper(sanitizer);
+		long responsesMaxBytes = builder.responsesStreamMaxBytes != null ? builder.responsesStreamMaxBytes
+				: builder.toolCallAggregationMaxBytes;
+		int responsesMaxChunks = builder.responsesStreamMaxChunks != null ? builder.responsesStreamMaxChunks
+				: builder.toolCallAggregationMaxChunks;
+		Duration responsesMaxDuration = builder.responsesStreamMaxDuration != null ? builder.responsesStreamMaxDuration
+				: builder.toolCallAggregationMaxDuration;
 		this.responsesStreamingResponseMapper = new OpenRouterResponsesStreamingResponseMapper(objectMapper,
-				builder.toolCallAggregationMaxBytes, builder.toolCallAggregationMaxChunks,
-				builder.toolCallAggregationMaxDuration, sanitizer);
+				responsesMaxBytes, responsesMaxChunks, responsesMaxDuration, sanitizer);
 	}
 
 	@Override
@@ -273,6 +278,12 @@ public class OpenRouterChatModel implements ChatModel {
 
 		private Duration toolCallAggregationMaxDuration = OpenRouterStreamingToolCallAggregator.DEFAULT_MAX_DURATION;
 
+		private @Nullable Long responsesStreamMaxBytes;
+
+		private @Nullable Integer responsesStreamMaxChunks;
+
+		private @Nullable Duration responsesStreamMaxDuration;
+
 		private Builder() {
 		}
 
@@ -354,6 +365,34 @@ public class OpenRouterChatModel implements ChatModel {
 
 		public Builder toolCallAggregationMaxDuration(Duration maxDuration) {
 			this.toolCallAggregationMaxDuration = maxDuration;
+			return this;
+		}
+
+		/**
+		 * Set the cumulative serialized event byte budget for a Responses stream. When
+		 * unset, falls back to {@link #toolCallAggregationMaxBytes(long)}.
+		 */
+		public Builder responsesStreamMaxBytes(long maxBytes) {
+			this.responsesStreamMaxBytes = maxBytes;
+			return this;
+		}
+
+		/**
+		 * Set the maximum number of events or output items for a Responses stream. When
+		 * unset, falls back to {@link #toolCallAggregationMaxChunks(int)}.
+		 */
+		public Builder responsesStreamMaxChunks(int maxChunks) {
+			this.responsesStreamMaxChunks = maxChunks;
+			return this;
+		}
+
+		/**
+		 * Set the maximum duration a Responses stream may stay open after its first
+		 * stateful event. When unset, falls back to
+		 * {@link #toolCallAggregationMaxDuration(Duration)}.
+		 */
+		public Builder responsesStreamMaxDuration(Duration maxDuration) {
+			this.responsesStreamMaxDuration = maxDuration;
 			return this;
 		}
 
